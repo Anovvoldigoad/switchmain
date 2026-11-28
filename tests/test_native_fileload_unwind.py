@@ -18,6 +18,7 @@ from portlib.native_fileload_unwind import (
     map_addresses_to_fdes,
     decode_cfi_state,
     map_callers_to_cfi_states,
+    recover_sp_relative_register_slots,
 )
 
 
@@ -129,6 +130,57 @@ def synthetic_header_positive_and_boundaries():
     assert [row["mapping_status"] for row in anchors] == [
         "UNIQUE_FDE_COVERAGE", "UNIQUE_FDE_COVERAGE", "UNMAPPED"
     ]
+
+
+def synthetic_sp_relative_recovery():
+    positive = recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": 32},
+        "register_rules": {
+            "19": {"kind": "offset", "cfa_offset": -8},
+            "20": {"kind": "offset", "cfa_offset": -16},
+            "21": {"kind": "same_value"},
+            "30": {"kind": "offset", "cfa_offset": -32},
+        },
+    })
+    assert positive["status"] == "SP_RELATIVE_RECOVERY_AVAILABLE"
+    assert positive["cfa_sp_offset"] == 32
+    assert {
+        row["register"]: row["sp_offset"] for row in positive["stack_slots"]
+    } == {"x19": 24, "x20": 16, "x30": 0}
+    assert positive["non_stack_rules"] == [{
+        "dwarf_register": 21, "register": "x21", "rule_kind": "same_value"
+    }]
+
+    negative = recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 29, "offset": 32},
+        "register_rules": {"19": {"kind": "offset", "cfa_offset": -8}},
+    })
+    assert negative["status"] == "CFA_NOT_SP_BASED"
+    assert negative["stack_slots"] == []
+
+    boundary = recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": 0},
+        "register_rules": {"19": {"kind": "offset", "cfa_offset": -8}},
+    })
+    assert boundary["stack_slots"][0]["sp_offset"] == -8
+    assert boundary["stack_slots"][0]["sp_offset_hex"] == "-0x8"
+
+    expect_reject(lambda: recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": 32},
+        "register_rules": {"19": {"kind": "offset"}},
+    }), "offset rule without CFA offset")
+    expect_reject(lambda: recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": "32"},
+        "register_rules": {},
+    }), "non-integer CFA offset")
+    expect_reject(lambda: recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": 32},
+        "register_rules": [],
+    }), "non-object register rules")
+    expect_reject(lambda: recover_sp_relative_register_slots({
+        "cfa": {"kind": "register_offset", "register": 31, "offset": 32},
+        "register_rules": {"not-a-register": {"kind": "same_value"}},
+    }), "non-numeric register key")
 
 
 def synthetic_cfi_register_rules_and_rejections():
@@ -324,6 +376,7 @@ def synthetic_caller_cfi_mapping_fail_closed():
 
 def run(main, output):
     synthetic_header_positive_and_boundaries()
+    synthetic_sp_relative_recovery()
     synthetic_cfi_register_rules_and_rejections()
     synthetic_linear_fde_sequence()
     synthetic_rejections()
@@ -374,6 +427,12 @@ def run(main, output):
         row = table_path_cfi[site]
         assert row["status"] == "DECODED_CFI_STATE"
         assert row["cfi"] == anchor_cfi[site]["cfi"]
+        recovery = row["cfi"]["sp_relative_recovery"]
+        assert recovery["status"] == "SP_RELATIVE_RECOVERY_AVAILABLE"
+        assert {
+            item["register"]: item["sp_offset"]
+            for item in recovery["stack_slots"]
+        } == {"x19": 0x18, "x20": 0x10, "x30": 0}
     assert [row["call_site"] for row in report["table_path_callers"]] == [
         "0x116b8a4", "0x116b928"
     ]
@@ -400,6 +459,26 @@ def run(main, output):
     assert branch_cfi["return_register_rule"] == {
         "kind": "offset", "cfa_offset": -32
     }
+    branch_recovery = branch_cfi["sp_relative_recovery"]
+    assert branch_recovery["status"] == "SP_RELATIVE_RECOVERY_AVAILABLE"
+    assert branch_recovery["cfa_sp_offset"] == 0x20
+    assert {
+        row["register"]: row["sp_offset"]
+        for row in branch_recovery["stack_slots"]
+    } == {"x19": 0x18, "x20": 0x10, "x30": 0}
+    assert report["stack_layout_crosscheck"]["status"] == (
+        "CFI_MATCHES_PINNED_STACK_SAVE_RESTORE"
+    )
+    assert report["stack_layout_crosscheck"]["recovered_stack_slots"] == {
+        "x20": "SP+0x10", "x19": "SP+0x18", "x30": "SP+0x0"
+    }
+    stack_summary = report["caller_cfi_sp_recovery_summary"]
+    assert stack_summary["total"] == 114
+    assert stack_summary["sp_relative_available"] == 114
+    assert stack_summary["unavailable_or_non_sp_based"] == 0
+    assert stack_summary["register_slot_rule_counts"]["x19"] == 112
+    assert stack_summary["register_slot_rule_counts"]["x20"] == 84
+    assert stack_summary["register_slot_rule_counts"]["x30"] == 112
     assert report["cfi_state_counts"] == {
         "decoded": 6, "unsupported": 0, "unmapped": 0, "ambiguous": 0
     }

@@ -8,6 +8,7 @@ import struct
 
 from .native_cpk_graph import MAIN_SHA256, direct_branch
 from .native_fileload_helper_callers import inspect as inspect_callers
+from .native_fileload_registration_dispatch import inspect as inspect_dispatch
 from .nso_profile import segments
 
 MAX_RECORD_BYTES = 1 << 20
@@ -899,6 +900,101 @@ def _run_cfi_program(data, start, end, cie, initial_state=None,
     return rows, instruction_count
 
 
+def _dwarf_register_name(register):
+    if 0 <= register <= 30:
+        return "x%d" % register
+    if register == 31:
+        return "sp"
+    return "dwarf_reg_%d" % register
+
+
+def _signed_hex(value):
+    return ("-" if value < 0 else "") + "0x%x" % abs(value)
+
+
+def recover_sp_relative_register_slots(cfi_state):
+    """Translate DWARF offset rules to current-SP coordinates when CFA is SP-based.
+
+    These are unwind recovery locations, not captured runtime register values.
+    A non-SP CFA is preserved as unresolved rather than guessed.
+    """
+    if not isinstance(cfi_state, dict):
+        raise ValueError("CFI state must be an object")
+    cfa = cfi_state.get("cfa")
+    if not isinstance(cfa, dict):
+        return {
+            "status": "CFA_UNAVAILABLE",
+            "stack_slots": [],
+            "non_stack_rules": [],
+        }
+    if cfa.get("kind") != "register_offset":
+        return {
+            "status": "CFA_NOT_REGISTER_OFFSET",
+            "cfa_kind": cfa.get("kind"),
+            "stack_slots": [],
+            "non_stack_rules": [],
+        }
+    cfa_register = cfa.get("register")
+    cfa_offset = cfa.get("offset")
+    if type(cfa_register) is not int or type(cfa_offset) is not int:
+        raise ValueError("Register-offset CFA has invalid register or offset")
+    if cfa_register != 31:
+        return {
+            "status": "CFA_NOT_SP_BASED",
+            "cfa_register": cfa_register,
+            "cfa_offset": cfa_offset,
+            "cfa_offset_hex": _signed_hex(cfa_offset),
+            "stack_slots": [],
+            "non_stack_rules": [],
+        }
+
+    rules = cfi_state.get("register_rules", {})
+    if not isinstance(rules, dict):
+        raise ValueError("CFI register rules must be an object")
+    parsed_rules = []
+    for key, rule in rules.items():
+        try:
+            register = int(key)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("DWARF register key is not an integer") from exc
+        if not 0 <= register <= 1023 or not isinstance(rule, dict):
+            raise ValueError("Malformed DWARF register rule")
+        parsed_rules.append((register, rule))
+
+    slots = []
+    non_stack = []
+    for register, rule in sorted(parsed_rules):
+        kind = rule.get("kind", "unspecified")
+        if kind == "offset":
+            rule_offset = rule.get("cfa_offset")
+            if type(rule_offset) is not int:
+                raise ValueError("DW_CFA_offset rule has no integer CFA offset")
+            sp_offset = cfa_offset + rule_offset
+            slots.append({
+                "dwarf_register": register,
+                "register": _dwarf_register_name(register),
+                "rule_kind": kind,
+                "cfa_offset": rule_offset,
+                "sp_offset": sp_offset,
+                "sp_offset_hex": _signed_hex(sp_offset),
+            })
+        else:
+            non_stack.append({
+                "dwarf_register": register,
+                "register": _dwarf_register_name(register),
+                "rule_kind": kind,
+            })
+    return {
+        "status": "SP_RELATIVE_RECOVERY_AVAILABLE",
+        "cfa_register": "sp",
+        "cfa_sp_offset": cfa_offset,
+        "cfa_sp_offset_hex": _signed_hex(cfa_offset),
+        "stack_slots": slots,
+        "non_stack_rules": non_stack,
+        "semantics": "UNWIND_RECOVERY_LOCATIONS_NOT_RUNTIME_REGISTER_CAPTURE",
+    }
+
+
 def decode_cfi_state(segment_data, segment_va, text_va, text_size,
                      fde, query_pc):
     if not isinstance(query_pc, int) or not fde["start"] <= query_pc < fde["end"]:
@@ -952,6 +1048,10 @@ def decode_cfi_state(segment_data, segment_va, text_va, text_size,
             str(cie["return_register"]), {"kind": "unspecified"}
         ),
         "register_rules": state["registers"],
+        "sp_relative_recovery": recover_sp_relative_register_slots({
+            "cfa": state["cfa"],
+            "register_rules": state["registers"],
+        }),
         "ra_state_negated": state["ra_state_negated"],
         "args_size": state["args_size"],
         "cie_program_sha256": cie["instructions_sha256"],
@@ -1053,6 +1153,7 @@ def inspect(nso):
         raise ValueError("Original Switch v1.70 main SHA256 mismatch")
     rows = segments(nso)
     caller_report = inspect_callers(nso)
+    dispatch_report = inspect_dispatch(nso)
     metadata = discover_metadata(rows)
     text_va, text, _ = rows[0]
     mappings, ranges = map_callers_to_fdes(
@@ -1117,6 +1218,76 @@ def inspect(nso):
         row for row in caller_cfi_states
         if int(row["call_site"], 16) in TABLE_PATH_CALLS
     ]
+
+    helper_branch = next(
+        (row for row in cfi_states if row["name"] == "fileload_helper_br_x2"),
+        None,
+    )
+    if helper_branch is None or helper_branch.get("status") != "DECODED_CFI_STATE":
+        raise ValueError("Pinned BR X2 CFI state is unavailable")
+    helper_recovery = helper_branch["cfi"]["sp_relative_recovery"]
+    helper_slots = {
+        row["register"]: row["sp_offset"]
+        for row in helper_recovery["stack_slots"]
+    }
+    stack_observations = dispatch_report["dispatch_flow"]["stack_observations"]
+    expected_helper_slots = {"x19": 0x18, "x20": 0x10, "x30": 0}
+    if (helper_recovery["status"] != "SP_RELATIVE_RECOVERY_AVAILABLE"
+            or helper_recovery["cfa_sp_offset"] != 0x20
+            or helper_slots != expected_helper_slots
+            or stack_observations["entry_sp_displacement"] != -0x20
+            or stack_observations["saved_x20_x19_offset"] != 0x10
+            or stack_observations["stack_frame_size_observed"] != 0x20):
+        raise ValueError("CFI stack recovery disagrees with pinned BR X2 save frame")
+    stack_layout_crosscheck = {
+        "status": "CFI_MATCHES_PINNED_STACK_SAVE_RESTORE",
+        "pc": "0x116b3d0",
+        "cfa": "SP+0x20",
+        "recovered_stack_slots": {
+            "x20": "SP+0x10",
+            "x19": "SP+0x18",
+            "x30": "SP+0x0",
+        },
+        "instruction_observations": {
+            "entry_sp_writeback_site": stack_observations["entry_sp_writeback_site"],
+            "entry_sp_displacement": stack_observations["entry_sp_displacement"],
+            "saved_x20_x19_site": stack_observations["saved_x20_x19_site"],
+            "saved_x20_x19_offset": stack_observations["saved_x20_x19_offset"],
+            "normal_restore_pair_site": stack_observations["normal_restore_pair_site"],
+            "normal_restore_lr_site": stack_observations["normal_restore_lr_site"],
+            "stack_frame_size_observed": stack_observations["stack_frame_size_observed"],
+        },
+        "matches": {
+            "cfa_matches_frame_size": True,
+            "x20_matches_pair_store": True,
+            "x19_matches_pair_store": True,
+            "x30_matches_preindexed_lr_store": True,
+        },
+        "unwind_metadata_is_not_runtime_register_capture": True,
+    }
+
+    sp_recovery_available = 0
+    sp_recovery_unavailable = 0
+    register_slot_counts = {}
+    for row in caller_cfi_states:
+        if row["status"] != "DECODED_CFI_STATE":
+            sp_recovery_unavailable += 1
+            continue
+        recovery = row["cfi"]["sp_relative_recovery"]
+        if recovery["status"] != "SP_RELATIVE_RECOVERY_AVAILABLE":
+            sp_recovery_unavailable += 1
+            continue
+        sp_recovery_available += 1
+        for slot in recovery["stack_slots"]:
+            name = slot["register"]
+            register_slot_counts[name] = register_slot_counts.get(name, 0) + 1
+
+    caller_cfi_sp_recovery_summary = {
+        "total": len(caller_cfi_states),
+        "sp_relative_available": sp_recovery_available,
+        "unavailable_or_non_sp_based": sp_recovery_unavailable,
+        "register_slot_rule_counts": dict(sorted(register_slot_counts.items())),
+    }
     return {
         "status": "PINNED_FILELOAD_UNWIND_METADATA_STATIC_ONLY",
         "original_main_sha256": digest,
@@ -1154,8 +1325,10 @@ def inspect(nso):
         "caller_cfi_state_counts": caller_cfi_counts,
         "caller_cfi_x19_rule_kind_counts": x19_rule_kinds,
         "caller_cfi_cfa_rule_kind_counts": cfa_rule_kinds,
+        "caller_cfi_sp_recovery_summary": caller_cfi_sp_recovery_summary,
         "caller_cfi_states": caller_cfi_states,
         "table_path_cfi_states": table_path_cfi_states,
+        "stack_layout_crosscheck": stack_layout_crosscheck,
         "limits": {
             "fde_range_is_exact_cfi_coverage_only": True,
             "function_entry_identity_verified": False,
