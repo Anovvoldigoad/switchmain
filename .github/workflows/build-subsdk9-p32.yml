@@ -116,7 +116,7 @@ jobs:
           compression-level: 9
 
   unwind-proof:
-    if: ${{ (github.event_name != 'push' || !contains(github.event.head_commit.message, 'P32 artifact packaging')) && (github.event_name != 'push' || !contains(github.event.head_commit.message, 'X20 reaching-definition')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, 'tools/portlib/native_fileload_unwind.py') || contains(github.event.head_commit.added, 'tools/portlib/native_fileload_unwind.py') || contains(github.event.head_commit.modified, 'tests/test_native_fileload_unwind.py') || contains(github.event.head_commit.added, 'tests/test_native_fileload_unwind.py') || contains(github.event.head_commit.modified, 'original/atmosphere/contents/0100FA10190A0000/exefs/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -136,7 +136,6 @@ jobs:
 
 
   x20-proof:
-    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'X20 reaching-definition') || contains(github.event.head_commit.modified, 'tools/portlib/fileload_x20_provenance.py') || contains(github.event.head_commit.added, 'tools/portlib/fileload_x20_provenance.py') || contains(github.event.head_commit.modified, 'tests/test_fileload_x20_provenance.py') || contains(github.event.head_commit.added, 'tests/test_fileload_x20_provenance.py') || contains(github.event.head_commit.modified, 'original/atmosphere/contents/0100FA10190A0000/exefs/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
