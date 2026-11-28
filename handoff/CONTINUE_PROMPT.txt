@@ -3,40 +3,40 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the branch HEAD directly before every edit. The last verified code commit is `d0e9b2630bd4fbefcad4765ae66a0797244f383e`; the current branch may contain a documentation/workflow sync commit after it. Read `handoff/checkpoint.json` -> `latest_execution`, `latest_verified_code_ci`, and `next_execution` for exact evidence. Never overwrite a changed HEAD.
+Resolve the branch ref directly before every edit. The latest verified code head is `985b189beef1306b413dced9263d0bd88733d5ab`, parent `bb4b9a825ffcf006955968c47ef68c29d42ae50e`; the following handoff/status sync is documentation-only. Never overwrite a moved HEAD; use expected SHA and force=false.
 
-## Verified latest slice
+## Latest verified engineering slice
 
-Read-only FileLoad direct caller-context analysis for target `0x116b82c`:
-- 26/26 direct BL word candidates mapped to unique FDE unwind coverage.
-- 26/26 callsite CFI states decoded.
-- 26/26 bounded X0/X1/X8 traces completed.
-- X0: 19 unique explicit definitions, 7 opaque-call barriers.
-- X1: 19 register copies, 5 immediate copies, 2 memory loads.
-- X8: 26 opaque-call barriers.
-- Dedicated push workflow run [46187233478](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233478), job `141109750984`, completed success; raw log inspected.
-- Machine-readable artifact [FILELOAD_CALLER_CONTEXTS_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233478/artifacts/15279759015), artifact ID `15279759015`, ZIP SHA-256 `b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea`.
-- Release-flag guard run [46187233345](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233345), job `141109750595`, completed success; raw log inspected.
-- The broad foundation workflow was incidentally triggered by the old wildcard (run `46187233311`, job `141109750569`); it was still running when this checkpoint was written. Do not claim it passed without reading its completed raw log.
+Read-only exact-main FileLoad return-to-`CBZ X0` partition:
+- Outer direct BL: `0x116b3b0 -> 0x116b82c`.
+- Bounded outer CFG: 18 instructions, two returns, unique FDE unwind coverage `[0x116b82c,0x116b874)`; FDE is not function identity.
+- Return `0x116b870` writes `X0=XZR` at `0x116b868`; the caller's `CBZ X0` at `0x116b3b8` therefore takes `0x116b3e0` if the earlier `CBZ X19` falls through. This return cannot reach the indirect dispatch.
+- Return `0x116b858` loads X0 from `[X8,#0x28]`; loaded value is unknown. The `BR X2` corridor is only possible if both X19 and loaded X0 are nonzero.
+- `CBZ X19` at `0x116b3b4` remains opaque across `BL` sites `0x116b39c`, `0x116b3a4`, `0x116b3b0`. Do not assume AAPCS callee-saved preservation or runtime values.
+- Nested target `0x12155a0`: 11 reachable instructions, one RET, eight SP-relative writes; no function identity, callback or consumer claim.
+
+Dedicated workflow [46191683169](https://github.com/Anovvoldigoad/switchmain/actions/runs/46191683169), job `141123666493`, completed success; raw log inspected. Marker: `PINNED_FILELOAD_NESTED_CALL_PASS`. Artifact ID `15282266507`, ZIP SHA-256 `c79f2744b77096eb2d2a551ee060b79588b0f02e367a08f410917ce7d76e50c7`; report JSON SHA-256 `3f3f37657fee9af2115b9556e685529acffef110e4a678952ea059b3cb9b7773`. Evidence note: `handoff/evidence_fileload_return_branch_partition_20261129.md`.
+
+## Research references
+
+- NSC-ModManager 2.1.2.1 tag `502c38d3ee832509f9ee3951b7d3339826538fec`, main `276116ebf5ba398a867793cb02ee6c33c0927645`.
+- NSC-Toolbox 2.1.2.1 tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`, main `6f780cb6814f07e03c16b3e78d97dde4e4368983`.
+- UltimateStormAPI `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`; command 29 is PC Windows-specific and not a Switch ABI.
+- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111`; cpk.py blob `2ed2cbb2c6112124013ab52755dba8a443e91306`.
+- cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe`; CPK/@UTF format references only. REA is a general reverse-engineering agent, not a CRI CPK spec.
+- Original Switch v1.70 main: blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`, 27,701,509 bytes, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
 
 ## Next engineering slice
 
-Use the 26-caller artifact to prioritize unresolved contexts, then separately trace nested direct call `0x12155a0` and both conditional edges around the FileLoad `LDR X2,[X8,#0x58]` / `BR X2` corridor. Keep calls opaque, retain branch/decode gaps and per-window hashes, and avoid function-identity/ABI inference. Continue the incomplete BSS [0x4371800,0x4371A00) writer census after the call graph is sufficiently bounded.
+Continue the incomplete BSS writer census for `[0x4371800,0x4371A00)`:
+- preserve the 61,914 ADRP candidates and the remaining unknown-bound loop states, copy-back widenings and state-budget-exhausted references;
+- do not relabel sampled page/alias evidence as a complete writer census;
+- then trace the memory source feeding `LDR X2,[X8,#0x58]` at `0x116b3c4` and `BR X2` at `0x116b3d0`, using only pinned byte/relocation/call-graph evidence.
 
 ## Safety invariants
 
-- Original Switch v1.70 `main` SHA-256: `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
-- Direct BL candidates are not reachability proof; FDEs are unwind coverage, not function identity; GPR definitions are not runtime values or semantic arguments.
-- No runtime hook or game-byte modification until callback, object type, ABI, ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are proven from pinned Switch evidence.
-- Preserve Sakura aura107 and Event236 marker `0x4E53 + 0x2A`, including Event236 without marker.
-- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false` until the specific installable artifact passes Uzuy.
-
-## Final verification of the 2026-11-29 caller-context slice
-
-The strengthened exact-main regression is verified on code head `69ae9b86b9796697c0b82082461a0e2b6a159ebb`:
-- Caller workflow [46188056319](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319), job `141112317692`, success; raw log inspected.
-- Release-flag guard [46188056334](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056334), job `141112317557`, success; raw log inspected.
-- Broad foundation [46187233311](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233311), job `141109750569`, 97/97 success; raw log inspected.
-- Machine-readable report artifact [15281095143](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319/artifacts/15281095143), ZIP SHA-256 `af4b66328c7a598c2185f029e0da3a9c62d5c9e23015c6d29d320f8c739e2f24`.
-
-Next: trace nested direct call `0x12155a0` and both conditional edges around the FileLoad `LDR X2,[X8,#0x58]` / `BR X2` corridor, then continue the incomplete BSS writer census. Do not repeat the 26-caller slice unless the source, tests or pinned main change. All native ABI, ownership/lifecycle, archive-precedence and Uzuy gates remain unresolved.
+- Original main SHA-256 must remain `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Preserve Sakura aura107 and Event236 marker `0x4E53 + 0x2A`, including unmarked Event236.
+- No runtime hook until ABI, ownership/lifecycle, callback, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence.
+- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false` until a specific installable artifact passes Uzuy.
+- Host/static success is not emulated ARM64, Uzuy or gameplay proof.

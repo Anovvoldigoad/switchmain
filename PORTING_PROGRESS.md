@@ -1705,3 +1705,21 @@ The release-flag guard also completed success on the same code head: run [461872
 The hardening commit `69ae9b86b9796697c0b82082461a0e2b6a159ebb` completed the pinned-main regression on run [46188056319](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319), job `141112317692`, success; raw log inspected. Marker: `PINNED_FILELOAD_CALLER_CONTEXTS_PASS direct_bl 26 unique_fde 26 unmapped 0 ambiguous 0 traced 26 cfi 26`. Exact assertions passed for the 26/26 FDE/CFI mappings, X0/X1/X8 status distributions, zero decode gaps, one out-of-window edge per register and CFA offsets. Artifact [FILELOAD_CALLER_CONTEXTS_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319/artifacts/15281095143), ID `15281095143`, ZIP SHA-256 `af4b66328c7a598c2185f029e0da3a9c62d5c9e23015c6d29d320f8c739e2f24`.
 
 The release-flag guard on the same head passed: run [46188056334](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056334), job `141112317557`, raw log inspected. The broad foundation run [46187233311](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233311), job `141109750569`, completed 97/97 steps success; raw log inspected. Its ARM64/modelled checks are not Uzuy or gameplay proof. No runtime hook, game-byte modification, native consumer ABI or ownership claim. All release flags remain false.
+
+
+## 2026-11-29 — FileLoad return-to-CBZ-X0 partition VERIFIED_STATIC_CI_ONLY
+
+The code commit `985b189beef1306b413dced9263d0bd88733d5ab` (parent `bb4b9a825ffcf006955968c47ef68c29d42ae50e`) adds a compositional return-to-guard analysis to the existing exact-main FileLoad corridor. It correlates the outer direct BL `0x116b3b0 -> 0x116b82c` with the caller's `CBZ X19` at `0x116b3b4` and `CBZ X0` at `0x116b3b8`, without assuming callee-saved registers or evaluating runtime predicates.
+
+- Outer bounded CFG: 18 instructions, two returns, FDE unwind coverage `[0x116b82c,0x116b874)` (72 bytes), complete only within that bounded tail.
+- Return `0x116b870`: `MOV X0,XZR` at `0x116b868`; if the first guard falls through, the X0 guard must take `0x116b3e0`. This return cannot fall through to `BR X2`.
+- Return `0x116b858`: `LDR X0,[X8,#0x28]` at `0x116b844`; the loaded value remains unknown. Dispatch is only possible if X19 and loaded X0 are nonzero.
+- X19 at the first guard remains opaque across calls `0x116b39c`, `0x116b3a4`, `0x116b3b0`. No ABI, object or callback identity is inferred.
+- Synthetic positive/negative/boundary regressions cover zero-vs-memory return partition, wrong target/register, missing/duplicate return rows and incomplete CFG. Exact-main regression verifies the pinned SHA, both return sites, guard PCs and the zero-return fallback.
+- Nested target `0x12155a0` remains a bounded 11-instruction/one-return static trace; it is not a proven engine consumer.
+
+Dedicated workflow [46191683169](https://github.com/Anovvoldigoad/switchmain/actions/runs/46191683169), job `141123666493`, completed **success**; raw job log inspected. Marker: `PINNED_FILELOAD_NESTED_CALL_PASS nested_target 0x12155a0 ... outer_zero_return 0x116b870 cbz_x0 TAKEN_TO_TARGET memory_return 0x116b858 ...`. Artifact [FILELOAD_NESTED_CALL_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46191683169/artifacts/15282266507), ID `15282266507`, ZIP SHA-256 `c79f2744b77096eb2d2a551ee060b79588b0f02e367a08f410917ce7d76e50c7`; report JSON SHA-256 `3f3f37657fee9af2115b9556e685529acffef110e4a678952ea059b3cb9b7773`. The parent push run `46190484468`/job `141119893561` was also completed success with its raw log inspected.
+
+Research refresh consulted immutable NSC-ModManager 2.1.2.1, NSC-Toolbox 2.1.2.1, UltimateStormAPI, PyCriCodecs and cpk-runtime sources plus the pinned original Switch main. PC XFBIN/CPK references remain format evidence only; they do not establish Switch ABI, archive precedence or async lifecycle. Full research hashes and byte-level evidence are in `handoff/evidence_fileload_return_branch_partition_20261129.md`.
+
+This remains host/static evidence only. No emulated ARM64, Uzuy, gameplay, native consumer ABI, ownership/lifecycle, archive precedence, runtime hook or game-byte modification. Release flags remain false.
