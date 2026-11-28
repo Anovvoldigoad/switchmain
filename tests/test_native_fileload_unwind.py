@@ -365,7 +365,7 @@ def run(main, output):
     for site in ("0x116b8a4", "0x116b928"):
         row = table_path_cfi[site]
         assert row["status"] == "DECODED_CFI_STATE"
-        assert row["cfi"] == anchor_cfi[site]
+        assert row["cfi"] == anchor_cfi[site]["cfi"]
     assert [row["call_site"] for row in report["table_path_callers"]] == [
         "0x116b8a4", "0x116b928"
     ]
