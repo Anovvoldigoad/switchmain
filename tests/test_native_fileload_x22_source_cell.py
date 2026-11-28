@@ -1,4 +1,4 @@
-"""Synthetic relocation/boundary regressions and pinned-main X22 cell probe."""
+"""Synthetic relocation/boundary regressions and pinned-main X22/X20 probe."""
 import argparse
 import hashlib
 import json
@@ -9,6 +9,10 @@ from portlib.native_fileload_x22_source_cell import (
     SOURCE_ADRP_PC,
     SOURCE_CELL,
     SOURCE_REGISTER,
+    SOURCE_X20_DISPLACEMENT,
+    SOURCE_X20_REGISTER,
+    decode_ldr64,
+    derive_field_cell,
     derive_source_cell,
     inspect,
     probe_cell,
@@ -83,6 +87,39 @@ def synthetic_address_decode():
     )
 
 
+def synthetic_x20_load_decode():
+    word = encode_ldr64(
+        SOURCE_X20_REGISTER, SOURCE_REGISTER, SOURCE_X20_DISPLACEMENT
+    )
+    assert decode_ldr64(word) == (
+        SOURCE_X20_REGISTER, SOURCE_REGISTER, SOURCE_X20_DISPLACEMENT
+    )
+    expect_reject(
+        lambda: decode_ldr64(
+            0xB9400000 | ((SOURCE_X20_DISPLACEMENT // 4) << 10)
+            | (SOURCE_REGISTER << 5) | SOURCE_X20_REGISTER
+        ),
+        "32-bit X20 load",
+    )
+    expect_reject(
+        lambda: decode_ldr64(0xFFFFFFFF),
+        "invalid LDR opcode",
+    )
+    expect_reject(
+        lambda: derive_field_cell(0x21A5710, 0x6DA9),
+        "unaligned derived field",
+    )
+    expect_reject(
+        lambda: derive_field_cell(-8, 8),
+        "negative link-time addend",
+    )
+    expect_reject(
+        lambda: derive_field_cell(0xFFFFFFFFFFFFFFFF, 8),
+        "64-bit address overflow",
+    )
+    assert derive_field_cell(0x21A5710, 0x6DA8) == 0x21AD4B8
+
+
 def synthetic_cell_probe():
     regions = [("data", 0, 0x100)]
     memory = bytearray(0x100)
@@ -135,19 +172,28 @@ def synthetic_cell_probe():
 
 def run(main, output):
     synthetic_address_decode()
+    synthetic_x20_load_decode()
     synthetic_cell_probe()
 
     report = inspect(main.read_bytes())
     assert report["original_main_sha256"] == MAIN_SHA256
     assert report["original_main_bytes"] == 27701509
     assert report["source"]["computed_cell"] == "0x2143488"
-    assert report["cell"]["address"] == "0x2143488"
-    assert report["cell"]["region"] not in (
+    assert report["x22_source_cell"]["address"] == "0x2143488"
+    assert report["x22_source_cell"]["region"] == "data"
+    assert report["x22_source_cell"]["raw_bytes_hex"] == "0000000000000000"
+    assert report["x22_source_cell"]["raw_bytes_sha256"] == (
+        "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    )
+    assert report["x22_source_cell"]["relocation_status"] == "one_record"
+    source_relocation = report["x22_source_cell"]["relocations"][0]
+    assert source_relocation["type_name"] == "R_AARCH64_RELATIVE"
+    assert source_relocation["symbol_index"] == 0
+    assert source_relocation["addend"] == 0x21A5710
+    assert report["x20_derived_field"]["derived_link_time_cell"] == "0x21ad4b8"
+    assert report["x20_derived_field"]["cell"]["region"] not in (
         "outside_main_image", "crosses_image_region_boundary"
     )
-    raw = bytes.fromhex(report["cell"]["raw_bytes_hex"])
-    assert len(raw) == 8
-    assert hashlib.sha256(raw).hexdigest() == report["cell"]["raw_bytes_sha256"]
     assert report["limits"]["runtime_relocated_value_verified"] is False
     assert report["limits"]["object_identity_verified"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
@@ -158,19 +204,21 @@ def run(main, output):
     (output / "native_fileload_x22_source_cell.json").write_text(
         json.dumps(report, indent=2) + "\n"
     )
-    addends = ",".join(report["cell"]["relocation_addends"]) or "none"
+    derived = report["x20_derived_field"]["cell"]
+    addends = ",".join(derived["relocation_addends"]) or "none"
     print(
-        "PINNED_FILELOAD_X22_SOURCE_CELL_PASS",
-        "cell", report["cell"]["address"],
-        "region", report["cell"]["region"],
-        "raw", report["cell"]["raw_u64"],
-        "bytes", report["cell"]["raw_bytes_hex"],
-        "relocation", report["cell"]["relocation_status"],
-        "addends", addends,
-        "raw_matches_registration_base",
-        report["cell"]["raw_value_matches_registration_record_base_candidate"],
-        "relocation_matches_registration_base",
-        report["cell"]["relocation_addend_matches_registration_record_base_candidate"],
+        "PINNED_FILELOAD_X22_X20_SOURCE_CHAIN_PASS",
+        "x22_cell", report["x22_source_cell"]["address"],
+        "x22_region", report["x22_source_cell"]["region"],
+        "x22_raw", report["x22_source_cell"]["raw_u64"],
+        "x22_rela_addend", report["x20_derived_field"]["link_time_base_addend"],
+        "x22_addend_region", report["x20_derived_field"]["link_time_base_addend_region"],
+        "x20_cell", report["x20_derived_field"]["derived_link_time_cell"],
+        "x20_region", derived["region"],
+        "x20_raw", derived["raw_u64"],
+        "x20_bytes", derived["raw_bytes_hex"],
+        "x20_relocation", derived["relocation_status"],
+        "x20_addends", addends,
         "NO_RUNTIME_VALUE_NO_OBJECT_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
     )
 

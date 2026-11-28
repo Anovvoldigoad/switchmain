@@ -1,4 +1,4 @@
-"""Exact-main read-only probe for the X22 source cell at 0x2143488.
+"""Exact-main read-only probe for the X22 source cell and its X20 field.
 
 The report records file-backed bytes and matching dynamic RELA rows only. It
 does not treat a link-time addend as a runtime pointer or identify an object.
@@ -7,13 +7,20 @@ import hashlib
 import struct
 
 from .native_cpk_graph import MAIN_SHA256
-from .native_fileload_guard_state import _cell_evidence, _decode_adrp_ldr_words
+from .native_fileload_guard_state import (
+    _cell_evidence,
+    _classify_range,
+    _decode_adrp_ldr_words,
+)
 from .native_fileopen_import import _read_image, _tags
 
 SOURCE_ADRP_PC = 0x45B684
 SOURCE_LDR_PC = 0x45B688
+SOURCE_X20_LOAD_PC = 0x45B690
 SOURCE_CELL = 0x2143488
 SOURCE_REGISTER = 22
+SOURCE_X20_REGISTER = 20
+SOURCE_X20_DISPLACEMENT = 0x6DA8
 REGISTRATION_RECORD_BASE_CANDIDATE = 0x2161230
 
 
@@ -26,6 +33,28 @@ def derive_source_cell(adrp_pc, adrp_word, ldr_word):
     if target_register != SOURCE_REGISTER:
         raise ValueError("LDR destination register changed")
     return cell
+
+
+def decode_ldr64(word):
+    if not isinstance(word, int) or word < 0 or word > 0xFFFFFFFF:
+        raise ValueError("Invalid AArch64 instruction word")
+    if word & 0xFFC00000 != 0xF9400000:
+        raise ValueError("Expected 64-bit unsigned-offset LDR")
+    target = word & 31
+    base = (word >> 5) & 31
+    displacement = ((word >> 10) & 0xFFF) * 8
+    return target, base, displacement
+
+
+def derive_field_cell(relative_addend, displacement):
+    if (not isinstance(relative_addend, int) or relative_addend < 0
+            or not isinstance(displacement, int) or displacement < 0
+            or relative_addend > 0xFFFFFFFFFFFFFFFF - displacement):
+        raise ValueError("Invalid link-time base/addend or field displacement")
+    address = relative_addend + displacement
+    if address & 7:
+        raise ValueError("Derived 64-bit field address is unaligned")
+    return address
 
 
 def probe_cell(memory, tags, address, regions):
@@ -57,6 +86,34 @@ def _regions(nso, rows):
     return regions
 
 
+def _cell_report(evidence, memory, address, regions):
+    raw_bytes = bytes(memory[address:address + 8])
+    addends = sorted({row["addend"] for row in evidence["relocations"]})
+    return {
+        **evidence,
+        "raw_bytes_hex": raw_bytes.hex(),
+        "raw_bytes_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+        "relocation_addends": [hex(value) for value in addends],
+        "relocation_addend_regions": [
+            {
+                "value": hex(row["addend"]),
+                "type_name": row["type_name"],
+                "symbol_index": row["symbol_index"],
+                "region": _classify_range(row["addend"], 1, regions),
+            }
+            for row in evidence["relocations"]
+        ],
+    }
+
+
+def _one_relative_addend(cell):
+    rows = cell["relocations"]
+    if (len(rows) != 1 or rows[0]["type_name"] != "R_AARCH64_RELATIVE"
+            or rows[0]["symbol_index"] != 0):
+        raise ValueError("X22 source cell lacks one unambiguous RELATIVE relocation")
+    return rows[0]["addend"]
+
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -65,8 +122,8 @@ def inspect(nso):
     if len(rows) != 3 or rows[0][0] != 0:
         raise ValueError("Original NSO segment layout changed")
     text = rows[0][1]
-    if SOURCE_LDR_PC + 4 > len(text):
-        raise ValueError("Pinned X22 source instructions are outside text")
+    if SOURCE_X20_LOAD_PC + 4 > len(text):
+        raise ValueError("Pinned X22/X20 source instructions are outside text")
 
     adrp_word = struct.unpack_from("<I", text, SOURCE_ADRP_PC)[0]
     ldr_word = struct.unpack_from("<I", text, SOURCE_LDR_PC)[0]
@@ -74,16 +131,35 @@ def inspect(nso):
     if cell_address != SOURCE_CELL:
         raise ValueError("Pinned X22 source cell address changed")
 
+    x20_word = struct.unpack_from("<I", text, SOURCE_X20_LOAD_PC)[0]
+    x20_target, x20_base, x20_displacement = decode_ldr64(x20_word)
+    if (x20_target, x20_base, x20_displacement) != (
+        SOURCE_X20_REGISTER, SOURCE_REGISTER, SOURCE_X20_DISPLACEMENT
+    ):
+        raise ValueError("Pinned X20 load register or displacement changed")
+
     regions = _regions(nso, rows)
-    evidence = probe_cell(memory, _tags(memory), cell_address, regions)
-    raw_bytes = bytes(memory[cell_address:cell_address + 8])
-    if evidence["region"] in ("outside_main_image", "crosses_image_region_boundary"):
+    tags = _tags(memory)
+    source_evidence = probe_cell(memory, tags, cell_address, regions)
+    source_cell = _cell_report(source_evidence, memory, cell_address, regions)
+    if source_cell["region"] in (
+        "outside_main_image", "crosses_image_region_boundary"
+    ):
         raise ValueError("X22 source cell is not wholly inside a mapped image region")
 
-    relocation_addends = sorted({row["addend"] for row in evidence["relocations"]})
-    raw_value = int(evidence["raw_u64"], 16)
+    relative_addend = _one_relative_addend(source_cell)
+    derived_address = derive_field_cell(relative_addend, x20_displacement)
+    derived_evidence = probe_cell(memory, tags, derived_address, regions)
+    derived_cell = _cell_report(
+        derived_evidence, memory, derived_address, regions
+    )
+    if derived_cell["region"] in (
+        "outside_main_image", "crosses_image_region_boundary"
+    ):
+        raise ValueError("Derived X20 field is not wholly inside a mapped image region")
+
     return {
-        "status": "PINNED_FILELOAD_X22_SOURCE_CELL_STATIC_ONLY",
+        "status": "PINNED_FILELOAD_X22_SOURCE_AND_X20_FIELD_STATIC_ONLY",
         "original_main_sha256": digest,
         "original_main_bytes": len(nso),
         "source": {
@@ -99,22 +175,37 @@ def inspect(nso):
             "instruction_pair_sha256": hashlib.sha256(
                 text[SOURCE_ADRP_PC:SOURCE_LDR_PC + 4]
             ).hexdigest(),
+            "x20_load_site": hex(SOURCE_X20_LOAD_PC),
+            "x20_load_word_le": text[SOURCE_X20_LOAD_PC:SOURCE_X20_LOAD_PC + 4].hex(),
+            "x20_load_target_register": "x20",
+            "x20_load_base_register": "x22",
+            "x20_load_displacement": hex(x20_displacement),
         },
-        "cell": {
-            **evidence,
-            "raw_bytes_hex": raw_bytes.hex(),
-            "raw_bytes_sha256": hashlib.sha256(raw_bytes).hexdigest(),
-            "relocation_addends": [hex(value) for value in relocation_addends],
-            "raw_value_matches_registration_record_base_candidate": (
-                raw_value == REGISTRATION_RECORD_BASE_CANDIDATE
+        "x22_source_cell": source_cell,
+        "x20_derived_field": {
+            "link_time_base_addend": hex(relative_addend),
+            "link_time_base_addend_region": _classify_range(
+                relative_addend, 1, regions
             ),
-            "relocation_addend_matches_registration_record_base_candidate": (
-                REGISTRATION_RECORD_BASE_CANDIDATE in relocation_addends
-            ),
+            "field_displacement": hex(x20_displacement),
+            "derived_link_time_cell": hex(derived_address),
+            "runtime_base_addition_verified": False,
+            "cell": derived_cell,
         },
         "cross_reference": {
             "registration_record_base_candidate": hex(
                 REGISTRATION_RECORD_BASE_CANDIDATE
+            ),
+            "x22_addend_matches_registration_record_base_candidate": (
+                relative_addend == REGISTRATION_RECORD_BASE_CANDIDATE
+            ),
+            "x20_cell_raw_matches_registration_record_base_candidate": (
+                int(derived_cell["raw_u64"], 16)
+                == REGISTRATION_RECORD_BASE_CANDIDATE
+            ),
+            "x20_cell_relocation_matches_registration_record_base_candidate": (
+                REGISTRATION_RECORD_BASE_CANDIDATE
+                in [row["addend"] for row in derived_cell["relocations"]]
             ),
             "candidate_match_is_link_time_evidence_only": True,
             "registration_table_or_object_identity_verified": False,
