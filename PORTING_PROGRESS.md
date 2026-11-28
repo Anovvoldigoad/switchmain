@@ -1723,3 +1723,22 @@ Dedicated workflow [46191683169](https://github.com/Anovvoldigoad/switchmain/act
 Research refresh consulted immutable NSC-ModManager 2.1.2.1, NSC-Toolbox 2.1.2.1, UltimateStormAPI, PyCriCodecs and cpk-runtime sources plus the pinned original Switch main. PC XFBIN/CPK references remain format evidence only; they do not establish Switch ABI, archive precedence or async lifecycle. Full research hashes and byte-level evidence are in `handoff/evidence_fileload_return_branch_partition_20261129.md`.
 
 This remains host/static evidence only. No emulated ARM64, Uzuy, gameplay, native consumer ABI, ownership/lifecycle, archive precedence, runtime hook or game-byte modification. Release flags remain false.
+
+## 2026-11-29 — FileLoad direct table write-footprint slice VERIFIED_STATIC_CI_ONLY
+
+Code head `dcb2e682dcfa2251ab0c140029ede8e0e701f5c2` (parent `ebed8155b553033b39e2b38f558d03617554f27f`) adds `summarize_table_write_footprints` to the pinned FileLoad table CFG analyzer. It converts bounded direct memory-access rows into byte intervals grouped by branch-path witness, computes unique coverage/gaps/overlaps/out-of-range stores, and refuses to call the result a complete writer census while target-page edges or global pointer aliases remain unresolved.
+
+- Original main: 27,701,509 bytes; SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Table range `[0x4371800,0x4371A00)`, 512 bytes (64 × 8-byte slots).
+- All 61,914 ADRP candidates were traced with zero sampled/skipped pages. For the target page `0x4371000`, all 89 ADRP references are inventoried; there are 96 out-of-window edges, zero target-page state-budget failures and zero undecodable target-page words.
+- 34 direct table accesses: 2 reads (`0x116b8a0`, `0x116b924`) and 32 writes. The writes partition into two witnessed paths (`0x116b8b0`, `0x116b934`), each with 16 × 32-byte stores covering all 512 bytes exactly once, with no gap, overlap or out-of-range write.
+- Nine indexed candidates are reads only (seven W1/UXTW × 8; two X20 loop-induction candidates with stride 8 and a 0x200 limit conditional on X20 preservation); zero indexed writes were observed.
+- Global limits remain: 1,032 unknown-bound-loop reference states, 1,432 widenings, five copy-back widenings, three state-budget-exhausted references, incomplete cross-page pointer aliases, unrelocated BSS/heap pointer cells and unresolved runtime pointer values. Both `complete_target_page_direct_writer_census` and `complete_global_writer_census` remain false.
+
+Synthetic tests cover exact sweeps, missing ranges, overlapping writes, partial out-of-range writes, indexed write candidates, out-of-window edges, state-budget exhaustion, invalid widths/directions, and alignment/empty-range boundaries.
+
+Dedicated push workflow [46197217086](https://github.com/Anovvoldigoad/switchmain/actions/runs/46197217086), job `141141030843`, completed **success** on the exact code head; raw log inspected. Marker: `PINNED_FILELOAD_TABLE_CFG_PASS ... direct_table_write_sweeps 2 direct_sweep_bytes_each 512 ... NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM`. Artifact [FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46197217086/artifacts/15284347002), ID `15284347002`, ZIP SHA-256 `30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da`; report JSON SHA-256 `54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b`. CI attempt 46197173028 failed on a variable-name typo and was repaired in dcb2; attempt 46197075203 completed success with proof steps skipped and is not counted.
+
+Research-first refresh verified NSC-ModManager and NSC-Toolbox 2.1.2.1 release/tag/source pins, UltimateStormAPI command 27/28/29 delta, PyCriCodecs and cpk-runtime CPK/@UTF references, REA offline ELF scope, and the pinned original main. PC parser/container sources do not establish Switch consumer ABI or archive precedence. Full immutable source references and byte-level proof are in `handoff/evidence_fileload_direct_write_sweeps_20261129.md`.
+
+Next: trace the 96 out-of-window edges leaving the table-page references and isolate the three state-budget pointer-page references using targeted branch/basic-block slicing. Do not repeat the direct-sweep proof or the failed global 1,024-state retry. Keep the global writer census incomplete; no hook or runtime mutation.

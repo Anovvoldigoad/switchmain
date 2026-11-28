@@ -1,6 +1,6 @@
 # FileLoad direct table-write sweep evidence — 2026-11-29
 
-**State before this commit:** implementation added; exact-main regression and CI are pending. This note records the primary-source refresh and the falsifiable byte-level assertions; it must not be read as a completed CI result until the push workflow log is inspected.
+**State:** VERIFIED_STATIC_CI_ONLY on code head `dcb2e682dcfa2251ab0c140029ede8e0e701f5c2` (parent `ebed8155b553033b39e2b38f558d03617554f27f`). The dedicated push workflow completed success and its raw job log plus uploaded report were inspected. This is not a runtime/consumer proof.
 
 ## Research-first source refresh
 

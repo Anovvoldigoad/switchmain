@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Verified static return-to-CBZ-X0 path partition for FileLoad: the 0x116b870 return writes X0 from XZR and must take the caller's CBZ X0 fallback; the 0x116b858 memory-loaded return remains value-unknown; X19 remains blocked by opaque calls. Dedicated exact-main CI passed; no runtime hook or ABI claim.",
+  "implemented_this_change": "Added a bounded FileLoad table write-footprint summarizer and synthetic positive/negative/boundary regressions. Exact-main CI now proves two observed 512-byte direct write sweeps (16 x 32-byte stores each) over [0x4371800,0x4371A00), while explicitly retaining the 96 out-of-window edges, 1,032 unknown-bound-loop references, 1,432 widenings, five copy-back widenings and three state-budget references as unresolved. No global writer census or native consumer ABI claim.",
   "blocking_gaps": [
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -45,7 +45,7 @@
     "Source-bound CRILAYLA candidate verifier has synthetic compressed CI proof only; original game PRM fixture, native consumer ABI, archive precedence and Uzuy remain unverified.",
     "FileLoad status service targets 0x1215358/0x1215374 are direct call/branch candidates only; their lock/unlock semantics, function boundaries and runtime binding remain unproven.",
     "FileLoad status service dispatch targets 0x1158c90/0x1158d10/0x1158d30 are now bounded read-only analysis candidates; actual lock/unlock semantics, function extents, object ownership/lifecycle and async teardown remain unresolved.",
-    "FileLoad table [0x4371800,0x4371A00) still lacks a complete producer/writer census. Latest pinned-main CFG selects all 61,914 ADRP candidates with zero sampled/skipped pages, but 1,032 unknown-bound-loop reference states (1,432 widenings), five copy-back widenings and three state-budget-exhausted references remain; 34 direct accesses, nine indexed candidates and 32 branch-path write rows are static candidates only. Dynamic BSS/heap pointer cells, runtime table values, producer identity, BR X2 target, object type, native consumer ABI, ownership/lifecycle and archive precedence remain unverified.",
+    "FileLoad table [0x4371800,0x4371A00) still lacks a complete producer/writer census. Verified bounded static evidence now inventories all 89 ADRP references to page 0x4371000 and observes 34 direct accesses (2 reads, 32 writes) plus 9 indexed read candidates; the 32 direct writes form two exact 512-byte sweeps (16 x 32-byte stores each, no gaps/overlaps). This is not a complete writer census: 96 target-page out-of-window edges, 1,032 unknown-bound-loop reference states / 1,432 widenings, five copy-back widenings, three state-budget-exhausted references, dynamic BSS/heap pointer cells and runtime pointer values remain unresolved; producer identity, BR X2 target, object type, native consumer ABI, ownership/lifecycle and archive precedence are unverified.",
     "FileLoad helper 0x116b390 has a VERIFIED_STATIC_CI_ONLY caller prelude/signature census: 114 direct B/BL candidates, 114 Capstone-confirmed, 86 clusters. Function extents, actual reaching definitions, BR X2 target, producer/writer, ABI, ownership and lifecycle remain unresolved.",
     "Upstream source comparison confirms the repository pins NSC-ModManager 2.1.2.1 and NSC-Toolbox 2.1.2.1 (each one commit ahead of its release tag); PC API 2.1.2.1 command 29 TakeOverEnemyProjectiles is present in Windows source but has no proven Switch consumer ABI and is not ported.",
     "Five X20 memory-load address-base registers now have bounded static source-chain tracing pending CI; loaded memory values, object identity, producer ownership, native consumer ABI, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
@@ -129,7 +129,8 @@
     "https://github.com/Anovvoldigoad/switchmain/actions/runs/46160285661/artifacts/15269024276",
     "handoff/evidence_fileload_x22_bss_field_anchor_20261128.md",
     "handoff/evidence_fileload_br_x2_source_20261129.md",
-    "handoff/evidence_fileload_return_branch_partition_20261129.md"
+    "handoff/evidence_fileload_return_branch_partition_20261129.md",
+    "handoff/evidence_fileload_direct_write_sweeps_20261129.md"
   ],
   "parameter_family_coverage": {
     "conditionprmManager.xfbin": "PARTIAL: validated appended descriptors; stock edits and raw 176-byte companion integration pending",
@@ -2126,45 +2127,65 @@
     "uzuy_verified": false,
     "next": "Inspect exact SP-relative X19 save/restore and all return paths in 0x120a6c8; require path-sensitive same-slot proof for every return and recursively apply only to exact direct targets. Preserve barriers for all unproven callees; no AAPCS64 assumption, no runtime hook."
   },
-  "latest_verified_code_commit": "985b189beef1306b413dced9263d0bd88733d5ab",
-  "latest_verified_code_parent": "bb4b9a825ffcf006955968c47ef68c29d42ae50e",
+  "latest_verified_code_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+  "latest_verified_code_parent": "ebed8155b553033b39e2b38f558d03617554f27f",
   "latest_verified_code_ci": {
-    "name": "Verify pinned FileLoad registration lifecycle evidence",
-    "run_id": 46167858188,
-    "job_id": 141049311614,
-    "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
-    "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+    "workflow": "Verify pinned FileLoad direct table write footprints",
+    "run_id": 46197217086,
+    "job_id": 141141030843,
+    "head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+    "parent": "ebed8155b553033b39e2b38f558d03617554f27f",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_markers": [
-      "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
-      "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
-    ],
-    "artifacts": [
-      {
-        "id": 15271434792,
-        "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
-        "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
-        "report": "native_fileload_x22_source_cell.json",
-        "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
-        "report_bytes": 9947901
-      },
-      {
-        "id": 15271554827,
-        "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
-        "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
-        "report": "native_fileload_table_cfg.json",
-        "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
-        "report_bytes": 43873176,
-        "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
-      }
-    ],
-    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-    "original_main_bytes": 27701509,
+    "success_marker": "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+    "artifact_id": 15284347002,
+    "artifact_name": "FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE",
+    "artifact_zip_sha256": "30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da",
+    "artifact_bytes": 9294534,
+    "report_json_sha256": "54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b",
+    "report_json_bytes": 123738564,
+    "source_sha256sums_sha256": "6b25b2b0faaa0abf959edc0d37464e3174bf2b6cb424dec24ad49c9270c12328",
+    "source_sha256": {
+      "analyzer": "9783c9ca9c968d5675fa3a544bf6a0b501348bbf7e12b593ccd9509a031f8a71",
+      "test": "0e2eabff5966ce416471f7a9ac359fe58f36ec9e83f22b956ed1d5032416a9aa",
+      "workflow": "5dd544868753e5e8bfe0021f679cfbeeb5e011577fcca0825fd0d21bcc870e64",
+      "evidence_note_at_run": "bb812d7edd6d06b5cacf06052528704f7e525333618ae3a09d0b0cb0b10dfd21",
+      "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+    },
+    "metrics": {
+      "original_main_bytes": 27701509,
+      "table_base": "0x4371800",
+      "table_end_exclusive": "0x4371a00",
+      "table_bytes": 512,
+      "target_page_adrp_candidates": 89,
+      "target_page_adrp_refs": 89,
+      "direct_reads": 2,
+      "direct_writes": 32,
+      "indexed_access_candidates": 9,
+      "indexed_reads": 9,
+      "indexed_writes": 0,
+      "observed_write_sweeps": 2,
+      "writes_per_sweep": 16,
+      "bytes_per_sweep": 512,
+      "target_page_out_of_window_edges": 96,
+      "global_state_budget_refs": 3,
+      "unknown_bound_loop_refs": 1032,
+      "unknown_bound_loop_widenings": 1432,
+      "copy_back_loop_widenings": 5,
+      "static_pointer_cells": 214,
+      "loaded_aliases": 4485,
+      "x29_aliases": 13,
+      "ambiguous_pointer_loads": 0
+    },
     "limits": {
+      "complete_target_page_direct_writer_census": false,
+      "complete_global_writer_census": false,
       "native_consumer_abi_verified": false,
       "ownership_lifecycle_verified": false,
-      "br_x2_target_resolved": false,
+      "callbacks_verified": false,
+      "lock_unlock_verified": false,
+      "async_teardown_verified": false,
+      "rollback_unbind_destructor_verified": false,
       "archive_precedence_verified": false,
       "emulated_arm64_analyzer_test": false,
       "uzuy_runtime_tested": false,
@@ -2537,15 +2558,16 @@
       "native_consumer_abi_verified": false
     }
   },
-  "latest_failed_code_commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+  "latest_failed_code_commit": "ebed8155b553033b39e2b38f558d03617554f27f",
   "latest_failed_ci": {
-    "run_id": 46178770661,
-    "job_id": 141083384612,
-    "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+    "workflow": "Verify pinned FileLoad direct table write footprints",
+    "run_id": 46197173028,
+    "job_id": 141140895065,
+    "head": "ebed8155b553033b39e2b38f558d03617554f27f",
     "conclusion": "failure",
     "raw_job_log_inspected": true,
-    "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
-    "fixed_in": "THIS_COMMIT"
+    "root_cause": "NameError: target_page_out_of_window_edges was referenced instead of target_out_of_window_edges in summarize_table_write_footprints.",
+    "fixed_in_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2"
   },
   "native_fileload_registration_callee_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY",
@@ -3531,60 +3553,28 @@
     "repaired_run": 46100950488
   },
   "latest_pending_head_ci": null,
-  "next_action": "Continue the incomplete BSS writer census for [0x4371800,0x4371A00), preserving unknown-bound loop and state-budget widenings; then trace the memory source for [X8,#0x58] -> BR X2 at 0x116b3d0. The X19 guard and memory-loaded X0 remain unresolved; no hooks.",
+  "next_action": "Continue the incomplete BSS writer census for [0x4371800,0x4371A00): do not repeat the direct-write sweep proof. Resolve the 96 target-page out-of-window edges and the three state-budget-exhausted pointer-page references with targeted branch/basic-block slicing, not the previously failed 1,024-state retry. Preserve unknown-bound/copy-back widenings and keep the global writer census incomplete. Then resolve the opaque X0 value at the 0x116b82c memory return and X19 guard; do not repeat the already verified X8+0x58 -> BR X2 source chain.",
   "next_execution": {
-    "date": "2026-11-28",
-    "implementation_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
-    "implementation_parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
-    "verification_head": "d6e03f3a027203704e11ad55306a61da492ade5b",
-    "ci": {
-      "name": "Verify pinned FileLoad registration lifecycle evidence",
-      "run_id": 46167858188,
-      "job_id": 141049311614,
-      "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
-      "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_markers": [
-        "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
-        "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
-      ],
-      "artifacts": [
-        {
-          "id": 15271434792,
-          "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
-          "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
-          "report": "native_fileload_x22_source_cell.json",
-          "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
-          "report_bytes": 9947901
-        },
-        {
-          "id": 15271554827,
-          "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
-          "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
-          "report": "native_fileload_table_cfg.json",
-          "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
-          "report_bytes": 43873176,
-          "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
-        }
-      ],
-      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-      "original_main_bytes": 27701509,
-      "limits": {
-        "native_consumer_abi_verified": false,
-        "ownership_lifecycle_verified": false,
-        "br_x2_target_resolved": false,
-        "archive_precedence_verified": false,
-        "emulated_arm64_analyzer_test": false,
-        "uzuy_runtime_tested": false,
-        "gameplay_tested": false,
-        "native_hook_added": false
-      }
-    },
-    "release_flags": {
-      "full_moddingapi": false,
-      "ready_for_gameplay_test": false,
-      "emulator_tested": false
+    "date": "2026-11-29",
+    "branch_head_before": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+    "slice": "Continue the incomplete FileLoad BSS writer census after exact direct sweep proof",
+    "state": "PENDING_IMPLEMENTATION",
+    "next": "Trace the 96 out-of-window edges from the 89 references to page 0x4371000, prioritizing edges leaving the two witnessed sweep paths at 0x116b8b0 and 0x116b934. Separately isolate the three state-budget-exhausted pointer-page references with targeted basic-block/branch slicing; do not repeat the failed global 1,024-state retry. Keep unknown-bound and copy-back widenings symbolic. Afterward resolve the opaque X0 value and X19 guard in the FileLoad dispatch corridor; do not repeat the already verified X8+0x58 source chain.",
+    "do_not_repeat": [
+      "Direct table write sweep footprint summary on original main SHA 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9; run 46197217086/job 141141030843; repeat only if analyzer/test/pinned bytes change.",
+      "FileLoad X8+0x58 -> BR X2 exact-byte source trace, run 46179735007; do not repeat unless source/test/pinned main changes.",
+      "FileLoad direct callee 0x116b82c bounded CFG/CFI/X0 trace, run 46181554033; do not repeat unless source/test/pinned main changes.",
+      "FileLoad 26 direct caller-context inventory, run 46188056319; do not repeat unless source/test/pinned main changes.",
+      "Return-to-CBZ-X0 partition, run 46191683169; do not repeat unless source/test/pinned main changes."
+    ],
+    "limits": {
+      "host_static_only": true,
+      "emulated_arm64": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_abi": false,
+      "ownership_lifecycle": false,
+      "archive_precedence": false
     }
   },
   "latest_release_flags_ci": {
@@ -3602,7 +3592,7 @@
       "emulator_tested": false
     }
   },
-  "documentation_commit": "2026-11-28 VERIFIED_STATIC_CI_ONLY: FileLoad X20 CMP alias correction and prior load-source recovery; implementation 248d90ab827bc6cc01c2e77717a9ce48f1aec84d, regression head 925d67ed9752858ba416de5e570c04daf74dc3d7, targeted CI 46157923589/job 141018565245 success. Documentation sync parent 925d67ed9752858ba416de5e570c04daf74dc3d7.",
+  "documentation_commit": "2026-11-29 VERIFIED_STATIC_CI_ONLY: FileLoad direct table write sweep summary; code head dcb2e682dcfa2251ab0c140029ede8e0e701f5c2 (parent ebed8155b553033b39e2b38f558d03617554f27f), dedicated CI 46197217086/job 141141030843 success. Documentation sync parent is the verified code head.",
   "native_fileload_table_cfg_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "parent_sha": "d1d6a77b0ae1c006b6313534a4206a2e9b055c6d",
@@ -4926,79 +4916,76 @@
     }
   },
   "current_head_ci": {
-    "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-    "targeted_call_target": {
-      "run_id": 46182131162,
-      "job_id": 141093828888,
-      "head": "8e193643769cd4b369b59820134bb283d22e32d3",
+    "head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+    "dedicated": {
+      "workflow": "Verify pinned FileLoad direct table write footprints",
+      "run_id": 46197217086,
+      "job_id": 141141030843,
+      "head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+      "parent": "ebed8155b553033b39e2b38f558d03617554f27f",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "steps_completed": 10,
-      "artifact_id": 15278003580,
-      "artifact_zip_sha256": "3d06961fa2fd7a308e3802c95189b44bb26a2fbf7ca89c8a01e52488007a3471",
-      "report_json_sha256": "00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88",
-      "source_sha256sums_sha256": "808ca61e148c0448abde2237d4b4fc2cac01a4ff90165240b00a6e5a007121de"
-    },
-    "targeted_br_x2": {
-      "run_id": 46182131243,
-      "job_id": 141093829289,
-      "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 10,
-      "artifact_id": 15278182103,
-      "artifact_zip_sha256": "e487a985384f6ea41e82ac81987361cf1744f340a80f2715c45ece963c18b14b",
-      "report_json_sha256": "3bf244e467705d237656adae5b5773cb0da5a81c1b2d947086d943e7aedc2f75",
-      "source_sha256sums_sha256": "1bcaa5228a050d97935b86e452b359a202eccc42e3fbef7fffeafe33cfa781e7"
-    },
-    "release_flags": {
-      "run_id": 46182131203,
-      "job_id": 141093829212,
-      "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 8,
-      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-      "artifact_id": 15278096627,
-      "artifact_zip_sha256": "479c443e66f90104a5e4089b0da6200e0ccd83fb23a6eebb2794c3de5d821a14",
-      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
-      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
-      "negative_invalid_statuses_rejected": 26,
-      "flags": {
-        "full_moddingapi": false,
-        "ready_for_gameplay_test": false,
-        "emulator_tested": false
+      "success_marker": "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+      "artifact_id": 15284347002,
+      "artifact_name": "FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE",
+      "artifact_zip_sha256": "30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da",
+      "artifact_bytes": 9294534,
+      "report_json_sha256": "54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b",
+      "report_json_bytes": 123738564,
+      "source_sha256sums_sha256": "6b25b2b0faaa0abf959edc0d37464e3174bf2b6cb424dec24ad49c9270c12328",
+      "source_sha256": {
+        "analyzer": "9783c9ca9c968d5675fa3a544bf6a0b501348bbf7e12b593ccd9509a031f8a71",
+        "test": "0e2eabff5966ce416471f7a9ac359fe58f36ec9e83f22b956ed1d5032416a9aa",
+        "workflow": "5dd544868753e5e8bfe0021f679cfbeeb5e011577fcca0825fd0d21bcc870e64",
+        "evidence_note_at_run": "bb812d7edd6d06b5cacf06052528704f7e525333618ae3a09d0b0cb0b10dfd21",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "metrics": {
+        "original_main_bytes": 27701509,
+        "table_base": "0x4371800",
+        "table_end_exclusive": "0x4371a00",
+        "table_bytes": 512,
+        "target_page_adrp_candidates": 89,
+        "target_page_adrp_refs": 89,
+        "direct_reads": 2,
+        "direct_writes": 32,
+        "indexed_access_candidates": 9,
+        "indexed_reads": 9,
+        "indexed_writes": 0,
+        "observed_write_sweeps": 2,
+        "writes_per_sweep": 16,
+        "bytes_per_sweep": 512,
+        "target_page_out_of_window_edges": 96,
+        "global_state_budget_refs": 3,
+        "unknown_bound_loop_refs": 1032,
+        "unknown_bound_loop_widenings": 1432,
+        "copy_back_loop_widenings": 5,
+        "static_pointer_cells": 214,
+        "loaded_aliases": 4485,
+        "x29_aliases": 13,
+        "ambiguous_pointer_loads": 0
+      },
+      "limits": {
+        "complete_target_page_direct_writer_census": false,
+        "complete_global_writer_census": false,
+        "native_consumer_abi_verified": false,
+        "ownership_lifecycle_verified": false,
+        "callbacks_verified": false,
+        "lock_unlock_verified": false,
+        "async_teardown_verified": false,
+        "rollback_unbind_destructor_verified": false,
+        "archive_precedence_verified": false,
+        "emulated_arm64_analyzer_test": false,
+        "uzuy_runtime_tested": false,
+        "gameplay_tested": false,
+        "native_hook_added": false
       }
     },
-    "foundation_on_code_head": {
-      "run_id": 46181554061,
-      "job_id": 141092023014,
-      "head": "4d24234b943c32b399cd001b9f46371616e48aa2",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "artifact_id": 15277598079,
-      "artifact_zip_sha256": "3888220e6599103a0715a0cf7c657cba6213f5f7ca579edd7a5f250679fa76db",
-      "markers": [
-        "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI",
-        "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      ],
-      "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
-    },
-    "superseded_foundation": {
-      "run_id": 46181506170,
-      "job_id": 141091882983,
-      "head": "a8b0d9cec10c36533ee9b728540ed6dee7833c0b",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "artifact_id": 15278122154,
-      "artifact_zip_sha256": "0ad0c8d5eb0637df54f6ff4bf7eccd736f8a2a74a8083f3a53ab44e22ec2f18a",
-      "superseded": true
-    }
+    "release_flags_unchanged": true,
+    "foundation_not_rerun": "Read-only FileLoad analyzer paths remain excluded from the broad foundation lane; no foundation/runtime source was changed."
   },
-  "current_head": "985b189beef1306b413dced9263d0bd88733d5ab",
-  "latest_documentation_sync_head": "8e193643769cd4b369b59820134bb283d22e32d3",
+  "current_head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+  "latest_documentation_sync_head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
   "foundation_ci": {
     "run_id": 46181554061,
     "job_id": 141092023014,
@@ -5033,7 +5020,7 @@
       "emulator_tested": false
     }
   },
-  "last_checkpoint_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+  "last_checkpoint_parent_sha": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
   "final_release_guard_ci": {
     "run_id": 46182328543,
     "job_id": 141094454743,
@@ -5053,7 +5040,7 @@
       "emulator_tested": false
     }
   },
-  "latest_evidence_head": "985b189beef1306b413dced9263d0bd88733d5ab",
+  "latest_evidence_head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
   "latest_static_evidence": {
     "name": "FileLoad return-to-CBZ-X0 branch partition",
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -5205,5 +5192,103 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     }
+  },
+  "native_fileload_direct_write_sweeps_20261129": {
+    "status": "VERIFIED_STATIC_CI_ONLY",
+    "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+    "implementation_parent": "ebed8155b553033b39e2b38f558d03617554f27f",
+    "earlier_slice_commit": "6b3edae1e4daf14cd2667d1521ed6d750940d2c2",
+    "workflow": "Verify pinned FileLoad direct table write footprints",
+    "ci": {
+      "workflow": "Verify pinned FileLoad direct table write footprints",
+      "run_id": 46197217086,
+      "job_id": 141141030843,
+      "head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+      "parent": "ebed8155b553033b39e2b38f558d03617554f27f",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+      "artifact_id": 15284347002,
+      "artifact_name": "FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE",
+      "artifact_zip_sha256": "30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da",
+      "artifact_bytes": 9294534,
+      "report_json_sha256": "54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b",
+      "report_json_bytes": 123738564,
+      "source_sha256sums_sha256": "6b25b2b0faaa0abf959edc0d37464e3174bf2b6cb424dec24ad49c9270c12328",
+      "source_sha256": {
+        "analyzer": "9783c9ca9c968d5675fa3a544bf6a0b501348bbf7e12b593ccd9509a031f8a71",
+        "test": "0e2eabff5966ce416471f7a9ac359fe58f36ec9e83f22b956ed1d5032416a9aa",
+        "workflow": "5dd544868753e5e8bfe0021f679cfbeeb5e011577fcca0825fd0d21bcc870e64",
+        "evidence_note_at_run": "bb812d7edd6d06b5cacf06052528704f7e525333618ae3a09d0b0cb0b10dfd21",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "metrics": {
+        "original_main_bytes": 27701509,
+        "table_base": "0x4371800",
+        "table_end_exclusive": "0x4371a00",
+        "table_bytes": 512,
+        "target_page_adrp_candidates": 89,
+        "target_page_adrp_refs": 89,
+        "direct_reads": 2,
+        "direct_writes": 32,
+        "indexed_access_candidates": 9,
+        "indexed_reads": 9,
+        "indexed_writes": 0,
+        "observed_write_sweeps": 2,
+        "writes_per_sweep": 16,
+        "bytes_per_sweep": 512,
+        "target_page_out_of_window_edges": 96,
+        "global_state_budget_refs": 3,
+        "unknown_bound_loop_refs": 1032,
+        "unknown_bound_loop_widenings": 1432,
+        "copy_back_loop_widenings": 5,
+        "static_pointer_cells": 214,
+        "loaded_aliases": 4485,
+        "x29_aliases": 13,
+        "ambiguous_pointer_loads": 0
+      },
+      "limits": {
+        "complete_target_page_direct_writer_census": false,
+        "complete_global_writer_census": false,
+        "native_consumer_abi_verified": false,
+        "ownership_lifecycle_verified": false,
+        "callbacks_verified": false,
+        "lock_unlock_verified": false,
+        "async_teardown_verified": false,
+        "rollback_unbind_destructor_verified": false,
+        "archive_precedence_verified": false,
+        "emulated_arm64_analyzer_test": false,
+        "uzuy_runtime_tested": false,
+        "gameplay_tested": false,
+        "native_hook_added": false
+      }
+    },
+    "ci_attempts": [
+      {
+        "run_id": 46197075203,
+        "job_id": 141140592583,
+        "head": "6b3edae1e4daf14cd2667d1521ed6d750940d2c2",
+        "conclusion": "success",
+        "counted_as_test_pass": false,
+        "reason": "The path-only step conditions evaluated false on the API push payload; table CFG and X22 proof steps were skipped. The workflow was split so the table CFG proof now has a dedicated push path."
+      },
+      {
+        "workflow": "Verify pinned FileLoad direct table write footprints",
+        "run_id": 46197173028,
+        "job_id": 141140895065,
+        "head": "ebed8155b553033b39e2b38f558d03617554f27f",
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "root_cause": "NameError: target_page_out_of_window_edges was referenced instead of target_out_of_window_edges in summarize_table_write_footprints.",
+        "fixed_in_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2"
+      }
+    ],
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "table_range": "[0x4371800,0x4371A00)",
+    "direct_page_inventory_complete": true,
+    "observed_sweep_footprint_exact": true,
+    "complete_target_page_direct_writer_census": false,
+    "complete_global_writer_census": false,
+    "next_action": "Continue the incomplete BSS writer census by resolving the 96 target-page out-of-window edges and three state-budget-exhausted pointer-page references; do not repeat the direct-sweep analyzer."
   }
 }

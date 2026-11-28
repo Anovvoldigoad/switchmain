@@ -3,40 +3,41 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the branch ref directly before every edit. The latest verified code head is `985b189beef1306b413dced9263d0bd88733d5ab`, parent `bb4b9a825ffcf006955968c47ef68c29d42ae50e`; the following handoff/status sync is documentation-only. Never overwrite a moved HEAD; use expected SHA and force=false.
+Resolve the branch ref directly before every edit. The latest verified code head is `dcb2e682dcfa2251ab0c140029ede8e0e701f5c2`, parent `ebed8155b553033b39e2b38f558d03617554f27f`. The documentation sync is a child of that code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Latest verified engineering slice
 
-Read-only exact-main FileLoad return-to-`CBZ X0` partition:
-- Outer direct BL: `0x116b3b0 -> 0x116b82c`.
-- Bounded outer CFG: 18 instructions, two returns, unique FDE unwind coverage `[0x116b82c,0x116b874)`; FDE is not function identity.
-- Return `0x116b870` writes `X0=XZR` at `0x116b868`; the caller's `CBZ X0` at `0x116b3b8` therefore takes `0x116b3e0` if the earlier `CBZ X19` falls through. This return cannot reach the indirect dispatch.
-- Return `0x116b858` loads X0 from `[X8,#0x28]`; loaded value is unknown. The `BR X2` corridor is only possible if both X19 and loaded X0 are nonzero.
-- `CBZ X19` at `0x116b3b4` remains opaque across `BL` sites `0x116b39c`, `0x116b3a4`, `0x116b3b0`. Do not assume AAPCS callee-saved preservation or runtime values.
-- Nested target `0x12155a0`: 11 reachable instructions, one RET, eight SP-relative writes; no function identity, callback or consumer claim.
+Read-only FileLoad direct table write-footprint summary for `[0x4371800,0x4371A00)`:
+- Pinned original main SHA-256: `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`, 27,701,509 bytes.
+- All 61,914 ADRP candidates were traced; zero pages sampled/skipped. The target page `0x4371000` has 89/89 ADRP references inventoried, zero target-page state-budget failures and zero undecodable words, but 96 out-of-window edges remain un-followed.
+- 34 direct table accesses: 2 reads (`0x116b8a0`, `0x116b924`) and 32 writes.
+- The 32 writes form two witnessed sweeps (`0x116b8b0`, `0x116b934`), each 16 × 32-byte stores and exact 512-byte coverage with no gaps/overlap/out-of-range writes.
+- Nine indexed candidates are reads only (7 W1/UXTW × 8, 2 X20 loop-induction stride-8 candidates with limit 0x200 conditional on X20 preservation); no indexed write candidate.
+- Global limits remain 1,032 unknown-bound-loop references / 1,432 widenings, five copy-back widenings, three state-budget-exhausted references, incomplete cross-page pointer aliases, unrelocated BSS/heap pointer cells and unresolved runtime pointer values. Both target-page and global writer-census completion flags remain false.
 
-Dedicated workflow [46191683169](https://github.com/Anovvoldigoad/switchmain/actions/runs/46191683169), job `141123666493`, completed success; raw log inspected. Marker: `PINNED_FILELOAD_NESTED_CALL_PASS`. Artifact ID `15282266507`, ZIP SHA-256 `c79f2744b77096eb2d2a551ee060b79588b0f02e367a08f410917ce7d76e50c7`; report JSON SHA-256 `3f3f37657fee9af2115b9556e685529acffef110e4a678952ea059b3cb9b7773`. Evidence note: `handoff/evidence_fileload_return_branch_partition_20261129.md`.
+Dedicated push CI [46197217086](https://github.com/Anovvoldigoad/switchmain/actions/runs/46197217086), job `141141030843`, completed success on code head `dcb2e682dcfa2251ab0c140029ede8e0e701f5c2`; raw job log inspected. Artifact [FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46197217086/artifacts/15284347002), ID `15284347002`, ZIP SHA-256 `30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da`; report JSON SHA-256 `54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b`.
 
-## Research references
+## Research-first source refresh
 
-- NSC-ModManager 2.1.2.1 tag `502c38d3ee832509f9ee3951b7d3339826538fec`, main `276116ebf5ba398a867793cb02ee6c33c0927645`.
-- NSC-Toolbox 2.1.2.1 tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`, main `6f780cb6814f07e03c16b3e78d97dde4e4368983`.
-- UltimateStormAPI `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`; command 29 is PC Windows-specific and not a Switch ABI.
-- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111`; cpk.py blob `2ed2cbb2c6112124013ab52755dba8a443e91306`.
-- cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe`; CPK/@UTF format references only. REA is a general reverse-engineering agent, not a CRI CPK spec.
-- Original Switch v1.70 main: blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`, 27,701,509 bytes, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- NSC-ModManager latest release 2.1.2.1, tag `502c38d3ee832509f9ee3951b7d3339826538fec`, main `276116ebf5ba398a867793cb02ee6c33c0927645`.
+- NSC-Toolbox latest release 2.1.2.1, tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`, main `6f780cb6814f07e03c16b3e78d97dde4e4368983`.
+- UltimateStormAPI `MovesetPlus.cpp`: current commit `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`, parent `1c3460573fa70b595e6bfa70e52f83f1c3f74f12`. Commands 27/28 already existed in the parent; command 29 `TakeOverEnemyProjectiles` is new in 2.1.2.1. The implementation is Windows x64 PC-specific (`GetTickCount64`, `std::mutex`, PC offsets) and is not a Switch ABI.
+- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111` and cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe` provide CPK/@UTF format references only.
+- REA `8ff3570430ad682061b7932b9953d45b904cb487` documents offline ELF diagnostics; it does not provide live Switch runtime/consumer evidence.
+- Original main Git blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`; SHA-256 above.
 
 ## Next engineering slice
 
-Continue the incomplete BSS writer census for `[0x4371800,0x4371A00)`:
-- preserve the 61,914 ADRP candidates and the remaining unknown-bound loop states, copy-back widenings and state-budget-exhausted references;
-- do not relabel sampled page/alias evidence as a complete writer census;
-- then trace the memory source feeding `LDR X2,[X8,#0x58]` at `0x116b3c4` and `BR X2` at `0x116b3d0`, using only pinned byte/relocation/call-graph evidence.
+Continue the incomplete BSS writer census:
+1. Resolve the 96 out-of-window edges from the 89 target-page references, prioritizing those leaving the two observed sweep paths at `0x116b8b0` and `0x116b934`.
+2. Isolate the three state-budget-exhausted pointer-page references with targeted branch/basic-block slicing. Do **not** repeat the earlier failed global 1,024-state retry.
+3. Keep unknown-bound/copy-back widenings symbolic. Do not call the result a complete writer census until dynamic BSS/heap aliases and out-of-window paths are resolved.
+4. Afterward resolve the opaque X0 memory-return value and X19 guard in the FileLoad dispatch corridor. Do not repeat the already verified X8+0x58 -> BR X2 source trace (run 46179735007).
 
 ## Safety invariants
 
-- Original main SHA-256 must remain `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Preserve original main SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
 - Preserve Sakura aura107 and Event236 marker `0x4E53 + 0x2A`, including unmarked Event236.
-- No runtime hook until ABI, ownership/lifecycle, callback, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence.
+- No runtime hook until ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence.
 - Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false` until a specific installable artifact passes Uzuy.
 - Host/static success is not emulated ARM64, Uzuy or gameplay proof.
