@@ -146,6 +146,8 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
     ):
         raise ValueError("X22 source relocation is absent from pointer-cell map")
 
+    # Keep this targeted cross-page probe on its original bounded budget.
+    # The broader table CFG has a separate exhaustive candidate-selection budget.
     cross_scan = scan_address_pages_cfg(
         text,
         {source_page, object_page},
@@ -154,6 +156,8 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
         target_end=field_address + 8,
         pointer_value_pages=pointer_value_pages,
         required_reference_sites={(SOURCE_ADRP_PC, SOURCE_REGISTER)},
+        max_references=32768,
+        max_references_per_page=4096,
     )
     try:
         field_scan = scan_address_pages_cfg(
@@ -163,6 +167,8 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
             target_start=field_address,
             target_end=field_address + 8,
             pointer_value_pages={field_page},
+            max_references=32768,
+            max_references_per_page=4096,
         )
         field_scan_error = None
     except ValueError as exc:

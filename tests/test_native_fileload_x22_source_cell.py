@@ -206,7 +206,12 @@ def run(main, output):
     assert census["selected_page_cfg_complete"] is False
     cross_scan = census["cross_page_provenance_scan"]
     assert cross_scan["cross_page_pointer_aliasing_enabled"] is True
+    assert cross_scan["reference_budget"] == 32768
+    assert cross_scan["per_page_reference_budget"] == 4096
     assert cross_scan["pointer_alias_trace_complete"] is False
+    field_scan = census["field_page_direct_scan"]
+    assert field_scan["reference_budget"] == 32768
+    assert field_scan["per_page_reference_budget"] == 4096
     source_page_sample = next(
         row for row in cross_scan["pages_sampled"]
         if row["page"] == "0x2143000"
