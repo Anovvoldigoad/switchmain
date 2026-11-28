@@ -326,6 +326,45 @@ def _unknown_loop_induction_state(summary):
     }
 
 
+
+def _matches_widened_backedge(summary, state):
+    """Recognize the exact update suffix of an already widened counter."""
+    counter = summary["counter_register"]
+    update_kind = summary.get("update_kind", "SELF_ADD_IMMEDIATE")
+    terms = state.get("dynamic_terms", [])
+    if not any(
+        term.get("register") == counter
+        and term.get("extension") == "LOOP_INDUCTION_UNKNOWN_BOUND"
+        and term.get("stride") == summary["stride"]
+        and term.get("update_kind", "SELF_ADD_IMMEDIATE") == update_kind
+        for term in terms
+    ):
+        return False
+    chain = state.get("chain", [])
+    if update_kind == "COPY_BACK_ADD_IMMEDIATE":
+        if len(chain) < 2:
+            return False
+        add, move = chain[-2:]
+        return (
+            add.get("kind") == "ADD_IMMEDIATE"
+            and add.get("site") == summary["update_site"]
+            and add.get("source_register") == counter
+            and add.get("immediate") == summary["stride"]
+            and move.get("kind") == "MOV_REGISTER"
+            and move.get("source_register") == add.get("destination_register")
+            and move.get("destination_register") == counter
+        )
+    if not chain:
+        return False
+    update = chain[-1]
+    return (
+        update.get("kind") == "ADD_IMMEDIATE"
+        and update.get("site") == summary["update_site"]
+        and update.get("source_register") == counter
+        and update.get("destination_register") == counter
+        and update.get("immediate") == summary["stride"]
+    )
+
 def _chain_sources(chain):
     sources = set()
     for step in chain:
@@ -826,6 +865,16 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                                 ).append(summary)
                                 existing = summary
                             state_for_target[existing["counter_register"]] = (
+                                _unknown_loop_induction_state(existing)
+                            )
+                    for existing in dynamic_loop_widenings.values():
+                        if existing["backedge_target"] != _hex(target):
+                            continue
+                        counter = existing["counter_register"]
+                        current_counter = state_for_target.get(counter)
+                        if (current_counter is not None
+                                and _matches_widened_backedge(existing, current_counter)):
+                            state_for_target[counter] = (
                                 _unknown_loop_induction_state(existing)
                             )
                 queue.append((target, state_for_target, next_branches))

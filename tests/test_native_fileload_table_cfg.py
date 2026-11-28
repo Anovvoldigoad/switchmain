@@ -652,10 +652,7 @@ def synthetic_copy_back_loop_induction_widening():
         build(), {pointer_page}, {}, window_bytes=0x30, max_states=64,
         target_start=target_start, target_end=target_end,
     )
-    print("COPY_BACK_DEBUG", positive["state_budget_exceeded"],
-          positive["page_references"][0]["reachable_state_count"],
-          positive["dynamic_loop_widening_count"],
-          positive["page_references"][0].get("dynamic_loop_widenings"))
+    assert positive["state_budget_exceeded"] is False
     assert positive["dynamic_loop_widening_reference_count"] == 1
     assert positive["dynamic_loop_widening_count"] == 1
     reference = positive["page_references"][0]
@@ -923,10 +920,10 @@ def run(main, output):
         and widening["stride"] == 0x1C
         for site, widening in copy_back_widenings
     )
-    assert "0x3c1f0" not in {row["site"] for row in remaining_budget}
     remaining_budget = [
         row for row in cfg["page_references"] if row["state_budget_exceeded"]
     ]
+    assert "0x3c1f0" not in {row["site"] for row in remaining_budget}
     pointer_references = [
         row for row in cfg["page_references"]
         if row["target_page"] != hex(TABLE_PAGE)
