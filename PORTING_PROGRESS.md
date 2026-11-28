@@ -1664,7 +1664,7 @@ The first R277H6 documentation sync made `checkpoint.port_status` a compact summ
 - Return 0x116b858: X0 last defined by LDR X0,[X8,#0x28] at 0x116b844; X8 is formed by ADD X8,X8,W1,UXTW #3 at 0x116b840, but incoming X8 base and loaded value are unknown. Return 0x116b870: X0 is written from XZR at 0x116b868 after opaque BL 0x12155a0. These are static register definitions, not runtime values or proven C++ return semantics.
 - First attempt 46181506220/job 141091883071 failed with NameError in stack-memory projection; the raw log was inspected and the list-comprehension bug was fixed in 4d242.
 - Final run 46181554033/job 141092023096 on code head 4d242 COMPLETED SUCCESS; raw job log inspected; marker PINNED_FILELOAD_CALL_TARGET_PASS. Artifact 15277063354, ZIP SHA256 33382fa5dcdd44498061a68d73cc73ffde7776350eda3231759baaf2cd6d234e; report JSON SHA256 00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88 (35,996 bytes); SOURCE_SHA256SUMS SHA256 4558dc0a1109d4d292b0326b4f7eaa97a5fdc30ca80e64cab4061eae3abf5f72.
-- Broad foundation run 46181554061/job 141092023014 on 4d242 was still in progress at this documentation-sync preparation; a superseded run 46181506170/job 141091882983 on a8b0 was also in progress. Neither is counted as PASS here.
+- Broad foundation run 46181554061/job 141092023014 on code head 4d242 subsequently completed 97/97 SUCCESS; raw log inspected; artifact and markers are recorded below. Superseded run 46181506170/job 141091882983 on a8b0 also completed 97/97 SUCCESS, but is not used as current-code proof.
 - Limits: no function identity/extent, callback/object type, native consumer ABI, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No hook or game-byte change.
 - Next: trace all 26 direct caller contexts for 0x116b82c (especially X0/X1/X8 at 0x116b3b0), follow 0x12155a0 and both conditional edges around the dispatch corridor, then continue the incomplete BSS writer census. Keep calls opaque and FDE-as-unwind-coverage-only semantics.
 
@@ -1677,3 +1677,9 @@ The first R277H6 documentation sync made `checkpoint.port_status` a compact summ
 - Broad foundation: 46181554061/job 141092023014 on code head 4d242 completed 97/97 SUCCESS; raw log inspected; artifact 15277598079, ZIP SHA256 3888220e6599103a0715a0cf7c657cba6213f5f7ca579edd7a5f250679fa76db. It reproduced the existing FileLoad stack census and release guard markers. Superseded parent run 46181506170/job 141091882983 also completed 97/97 SUCCESS; not used as current-head proof.
 - The foundation workflow now excludes the dedicated FileLoad direct-callee analyzer/test paths, preventing an unrelated 97-step rerun for future changes to this dedicated slice. Evidence-head commit changed documentation/workflow routing only; no game binary or runtime hook was changed.
 - Release flags remain false. Static host proof only; no emulated ARM64 execution, Uzuy install/launch or gameplay test.
+
+## 2026-11-29 — Final checkpoint-parent release guard
+
+- Parent 0312d4fd8cc3bf7515715c956e17babd92adaa1a was checked by release-flag run 46182328543/job 141094454743: 8/8 steps COMPLETED SUCCESS; raw log inspected; marker RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF.
+- Artifact 15278525057, ZIP SHA256 d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355; report JSON SHA256 fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773. Guard confirms full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false and 26 invalid statuses rejected.
+- This is a documentation/checkpoint-only parent; the latest verified code head remains 4d242 and evidence head remains 8e193. No code or game binary changed.

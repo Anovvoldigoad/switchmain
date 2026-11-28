@@ -1,25 +1,20 @@
-Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Read the actual branch ref before any write. Latest documentation/evidence head: 8e193643769cd4b369b59820134bb283d22e32d3. Latest verified code head: 4d24234b943c32b399cd001b9f46371616e48aa2.
+Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Read the actual branch ref before any write. Latest verified code head: 4d24234b943c32b399cd001b9f46371616e48aa2. Latest evidence head: 8e193643769cd4b369b59820134bb283d22e32d3. Last checkpoint parent: 0312d4fd8cc3bf7515715c956e17babd92adaa1a.
 
-Completed slice: FileLoad direct callee at 0x116b82c.
-- Added tools/portlib/native_fileload_call_target.py, tests/test_native_fileload_call_target.py and dedicated workflow.
-- Parent 6508905a7fcc12d5c519e33a5f5d01aa04d862d9; implementation a8b0d9cec10c36533ee9b728540ed6dee7833c0b; corrective code commit 4d24234b943c32b399cd001b9f46371616e48aa2.
-- Exact pinned-main BL 0x116b3b0 -> 0x116b82c. Unique FDE unwind coverage [0x116b82c,0x116b874), 72 bytes; 18 reachable instructions; two RETs at 0x116b858/0x116b870; 26 direct BL inbound sites; nested direct call 0x116b864 -> 0x12155a0; three SP-relative memory operands.
-- Caller CFI at 0x116b3b0: CFA SP+0x20; X19/X20/X30 at SP+0x18/+0x10/+0. Target CFA SP. Return CFI CFA SP+0x10; X30 at SP+0.
-- At 0x116b858, X0 last defined by LDR X0,[X8,#0x28] at 0x116b844; X8 formed by ADD X8,X8,W1,UXTW #3 at 0x116b840, incoming X8 base/value unknown. At 0x116b870, X0 is written from XZR at 0x116b868 after opaque BL 0x12155a0. Static register effects only; FDE is not function identity and no C++ return semantics are inferred.
-- Targeted run 46181554033/job 141092023096 passed on code head 4d242; evidence-head rerun 46182131162/job 141093828888 passed. Raw logs inspected. Latest artifact 15278003580, ZIP SHA256 3d06961fa2fd7a308e3802c95189b44bb26a2fbf7ca89c8a01e52488007a3471; report JSON SHA256 00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88.
-- BR X2 chain is verified: exact load 0x116b3c4 LDR X2,[X8,#0x58], branch 0x116b3d0 BR X2; X8 loaded at 0x116b3bc from unresolved X0 behind BL 0x116b3b0. Run 46182131243/job 141093829289 passed on evidence head; raw log inspected.
-- Release guard 46182131203/job 141093829212 passed on evidence head; all flags false. Broad 97-step foundation 46181554061/job 141092023014 passed on code head 4d242; raw log inspected. Older 46181506170 on a8b0 also passed but is superseded.
-- First direct-callee attempt 46181506220/job 141091883071 failed with a NameError in stack-memory projection; raw log inspected and fixed in 4d242. Do not repeat.
+The FileLoad direct-callee slice at 0x116b82c is VERIFIED_STATIC_CI_ONLY:
+- Direct BL 0x116b3b0 -> 0x116b82c.
+- Unique FDE unwind coverage [0x116b82c,0x116b874), 72 bytes; 18 reachable instructions; two RET sites 0x116b858 and 0x116b870; 26 direct BL inbound sites; nested direct call 0x116b864 -> 0x12155a0; three SP-relative memory operands.
+- Caller CFI at 0x116b3b0: CFA SP+0x20; X19/X20/X30 saved at SP+0x18/+0x10/+0. Target CFA SP. Return sites CFA SP+0x10; X30 at SP+0.
+- At 0x116b858, X0 last defined by LDR X0,[X8,#0x28] at 0x116b844; X8 is formed by ADD X8,X8,W1,UXTW #3 at 0x116b840, but incoming X8 base/value remain unknown. At 0x116b870, X0 is written from XZR at 0x116b868 after opaque BL 0x12155a0. Static register effects only; no C++ return semantics.
+- Code-head targeted run 46181554033/job 141092023096 and evidence-head rerun 46182131162/job 141093828888 both passed with raw logs inspected. BR X2 evidence-head rerun 46182131243/job 141093829289 passed. Broad 97-step foundation run 46181554061/job 141092023014 passed on code head 4d242. Release guard on evidence head 46182131203/job 141093829212 and checkpoint-parent guard 46182328543/job 141094454743 passed; raw logs inspected. All artifacts/hashes are in checkpoint.json and PORTING_PROGRESS.md.
+- Exact BR X2 chain: LDR X2,[X8,#0x58] at 0x116b3c4, BR X2 at 0x116b3d0. X8 comes from LDR X8,[X0] at 0x116b3bc; X0 remains opaque behind BL 0x116b3b0. Loaded branch target unresolved.
+- Initial call-target CI failure 46181506220/job 141091883071 was a NameError in stack-memory projection; fixed in 4d242 and successful runs above supersede it.
 
 Next engineering:
-1. Trace all 26 direct BL caller contexts for 0x116b82c. For each, require unique FDE unwind coverage and trace X0/X1/X8 to the callsite with opaque call-clobber barriers, per-window hashes, branch/decode gaps. Never infer AAPCS64 or function identity from FDE.
+1. Trace all 26 direct caller contexts for 0x116b82c. For each, require unique FDE unwind coverage and trace X0/X1/X8 to the callsite with opaque call-clobber barriers, per-window hashes, branch/decode gaps. Never infer AAPCS64 or function identity from FDE.
 2. Follow nested direct call 0x116b864 -> 0x12155a0 and both conditional edges around the 0x116b3b0 dispatch corridor.
-3. Continue BSS [0x4371800,0x4371A00) direct/indirect writer census; preserve unknown-bound-loop and state-budget limitations.
+3. Continue BSS [0x4371800,0x4371A00) direct/indirect writer census.
 4. Do not install native hooks until callback/object identity, ABI, owner/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are independently proven.
 
-Research rechecked:
-- NSC-ModManager and NSC-Toolbox latest 2.1.2.1 releases, published 2026-08-30; tag commits 502c38d3ee832509f9ee3951b7d3339826538fec and 789fe96f99cdaa77f952b90b563c6e3f49b6d697; parser blobs faf79d588fd8beb3f5761faebedd2252853b2f2b and 86c63708edf2698b5bc1c2a54c0480cce014b525.
-- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc: commands 27/28 pre-exist; new command 29 uses PC Windows mutex/timer/player-offset code, not Switch ABI.
-- PyCriCodecs 755055ee7b056c9c1aefc6505a3daa3e45e2e111 and cpk-runtime 82488818cd72f65c30328a4df6734708366d1ffe disagree on TOC base assumptions; neither proves Storm archive precedence. REA 21cfc809bc9465b4c39d0f14874bdbbd58159f44 is offline ELF64 AArch64 reference only.
+Research pins rechecked: NSC-ModManager and NSC-Toolbox latest 2.1.2.1 releases (2026-08-30), commits 502c38d3ee832509f9ee3951b7d3339826538fec and 789fe96f99cdaa77f952b90b563c6e3f49b6d697; UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc; PyCriCodecs 755055ee7b056c9c1aefc6505a3daa3e45e2e111; cpk-runtime 82488818cd72f65c30328a4df6734708366d1ffe; REA 21cfc809bc9465b4c39d0f14874bdbbd58159f44. Command 29 is PC Windows mutex/timer code, not Switch ABI. PyCriCodecs and cpk-runtime TOC base approaches differ; neither proves Storm archive precedence.
 
-Original main SHA256: 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9. Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.
+Original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9. Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.

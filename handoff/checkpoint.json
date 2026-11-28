@@ -4938,6 +4938,26 @@
         "ready_for_gameplay_test": false,
         "emulator_tested": false
       }
+    },
+    "last_checkpoint_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+    "final_release_guard_ci": {
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "ci": {
@@ -5010,7 +5030,7 @@
       "Keep native consumer ABI, owner/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence false until independently proven."
     ]
   },
-  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Documentation/evidence head 8e193643769cd4b369b59820134bb283d22e32d3; latest verified code head 4d24234b943c32b399cd001b9f46371616e48aa2. The FileLoad direct-callee bounded CFG/CFI/X0 trace is VERIFIED_STATIC_CI_ONLY: run 46181554033/job 141092023096 passed on code head; rerun 46182131162/job 141093828888 passed on evidence head. The BR X2 source chain is VERIFIED_STATIC_CI_ONLY: run 46179735007/job 141086355348 passed on 6508905; evidence-head rerun 46182131243/job 141093829289 passed. Release guard run 46182131203/job 141093829212 passed on evidence head, flags remain false. The broad 97-step foundation run 46181554061/job 141092023014 passed on code head 4d242; raw log inspected. The older broad run 46181506170/job 141091882983 on a8b0 also passed but is superseded. The first direct-callee run 46181506220 failed with a NameError in stack-memory projection and was fixed in 4d242; do not repeat it. Next: trace all 26 direct callers of 0x116b82c, especially X0/X1/X8 at 0x116b3b0; follow 0x116b864 -> 0x12155a0 and both conditional edges; continue the incomplete BSS writer census. Keep FDE as unwind coverage only and calls as opaque clobber barriers. Do not install runtime hooks. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.",
+  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Documentation/evidence head 8e193643769cd4b369b59820134bb283d22e32d3; latest verified code head 4d24234b943c32b399cd001b9f46371616e48aa2. The FileLoad direct-callee bounded CFG/CFI/X0 trace is VERIFIED_STATIC_CI_ONLY: run 46181554033/job 141092023096 passed on code head; rerun 46182131162/job 141093828888 passed on evidence head. The BR X2 source chain is VERIFIED_STATIC_CI_ONLY: run 46179735007/job 141086355348 passed on 6508905; evidence-head rerun 46182131243/job 141093829289 passed. Release guard run 46182131203/job 141093829212 passed on evidence head, flags remain false. The broad 97-step foundation run 46181554061/job 141092023014 passed on code head 4d242; raw log inspected. The older broad run 46181506170/job 141091882983 on a8b0 also passed but is superseded. The first direct-callee run 46181506220 failed with a NameError in stack-memory projection and was fixed in 4d242; do not repeat it. Next: trace all 26 direct callers of 0x116b82c, especially X0/X1/X8 at 0x116b3b0; follow 0x116b864 -> 0x12155a0 and both conditional edges; continue the incomplete BSS writer census. Keep FDE as unwind coverage only and calls as opaque clobber barriers. Do not install runtime hooks. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. The final checkpoint-parent release guard also passed on 0312d4fd8cc3bf7515715c956e17babd92adaa1a: run 46182328543/job 141094454743, 8/8 steps, raw log inspected, marker RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF. This parent is recorded for the next execution; it must still read the actual branch ref before writing.",
   "verified_component_commit": "2b06a49730dc3bdf9816cc7f4f984231aa34b4fe",
   "progress_since_previous_handoff": "The live branch advanced from a620bcb through an AArch64 CMP alias correction in FileLoad X20 reaching-definition analysis. CMP is now recorded as a non-writing instruction; the authentic report contains 11 compare-alias occurrences across 9 unique sites and exposes three previously masked LDP X20 sources (0xb93d4, 0xbb298, 0xbc06c), plus LDR at 0x45b690 and LDRH at 0x1194114. Unknown entry paths and opaque calls remain explicit. Targeted run 46157923589/job 141018565245 completed success; raw log and artifact hashes inspected. No runtime values, object identities, consumer ABI or lifecycle are inferred.",
   "native_fileopen_branch_dependency_checkpoint": {
@@ -5496,7 +5516,7 @@
     "next": "Inspect real unique external target path summaries, choose semantically likely caller/callee provenance; no hook until ABI and lifecycle proven."
   },
   "pending_ci": null,
-  "last_parent_sha": "8e193643769cd4b369b59820134bb283d22e32d3",
+  "last_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
   "native_fileopen_call_free_witness": {
     "status": "PENDING_CI",
     "parent_sha": "91325517c4ff7b4eedfef0ce55bfdbf18a66c8fb",
@@ -6442,6 +6462,25 @@
         "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
       ],
       "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
+    },
+    "final_release_guard_ci": {
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "latest_slice": {
@@ -6544,6 +6583,25 @@
         "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
       ],
       "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
+    },
+    "final_release_guard_ci": {
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "compressed_prm_noop_20261123": {
@@ -7489,6 +7547,26 @@
         "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
       ],
       "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
+    },
+    {
+      "name": "release_flags_final_checkpoint_parent",
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   ],
   "native_fileload_x19_stack_restore_20261128": {
@@ -7769,6 +7847,25 @@
       "artifact_id": 15278122154,
       "artifact_zip_sha256": "0ad0c8d5eb0637df54f6ff4bf7eccd736f8a2a74a8083f3a53ab44e22ec2f18a",
       "superseded": true
+    },
+    "final_release_guard_ci": {
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "native_fileload_x19_recursive_proofs_20261128": {
@@ -9077,7 +9174,7 @@
     "proof_json_files": 74,
     "release_guard_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773"
   },
-  "checkpoint_update_parent_sha": "8e193643769cd4b369b59820134bb283d22e32d3",
+  "checkpoint_update_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
   "latest_p32_build": {
     "state": "BUILD_ARTIFACT_CI_PASS_NOT_GAMEPLAY",
     "commit": "fbd13b35c07e88642ba3e5afb5818e678176807a",
@@ -10126,7 +10223,7 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "8e193643769cd4b369b59820134bb283d22e32d3",
+    "branch_head_before": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
     "slice": "Trace the 26 direct caller contexts for 0x116b82c and resolve the BR X2 X8 source without assuming ABI",
     "state": "PENDING_IMPLEMENTATION",
     "source_targets": [
@@ -10827,15 +10924,15 @@
   },
   "pending_ci_note": null,
   "release_flags_ci": {
-    "run_id": 46182131203,
-    "job_id": 141093829212,
-    "head": "8e193643769cd4b369b59820134bb283d22e32d3",
+    "run_id": 46182328543,
+    "job_id": 141094454743,
+    "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
     "conclusion": "success",
     "raw_job_log_inspected": true,
     "steps_completed": 8,
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15278096627,
-    "artifact_zip_sha256": "479c443e66f90104a5e4089b0da6200e0ccd83fb23a6eebb2794c3de5d821a14",
+    "artifact_id": 15278525057,
+    "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
     "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
     "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
     "negative_invalid_statuses_rejected": 26,
@@ -11217,6 +11314,25 @@
       "artifact_id": 15278122154,
       "artifact_zip_sha256": "0ad0c8d5eb0637df54f6ff4bf7eccd736f8a2a74a8083f3a53ab44e22ec2f18a",
       "superseded": true
+    },
+    "final_release_guard": {
+      "run_id": 46182328543,
+      "job_id": 141094454743,
+      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 8,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "artifact_id": 15278525057,
+      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "foundation_ci": {
@@ -11234,5 +11350,25 @@
     ],
     "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
   },
-  "latest_documentation_sync_head": "8e193643769cd4b369b59820134bb283d22e32d3"
+  "latest_documentation_sync_head": "8e193643769cd4b369b59820134bb283d22e32d3",
+  "last_checkpoint_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+  "final_release_guard_ci": {
+    "run_id": 46182328543,
+    "job_id": 141094454743,
+    "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+    "conclusion": "success",
+    "raw_job_log_inspected": true,
+    "steps_completed": 8,
+    "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+    "artifact_id": 15278525057,
+    "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+    "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+    "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+    "negative_invalid_statuses_rejected": 26,
+    "flags": {
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
+  }
 }

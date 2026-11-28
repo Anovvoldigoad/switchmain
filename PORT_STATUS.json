@@ -5014,15 +5014,15 @@
     "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
   },
   "release_flags_ci": {
-    "run_id": 46182131203,
-    "job_id": 141093829212,
-    "head": "8e193643769cd4b369b59820134bb283d22e32d3",
+    "run_id": 46182328543,
+    "job_id": 141094454743,
+    "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
     "conclusion": "success",
     "raw_job_log_inspected": true,
     "steps_completed": 8,
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15278096627,
-    "artifact_zip_sha256": "479c443e66f90104a5e4089b0da6200e0ccd83fb23a6eebb2794c3de5d821a14",
+    "artifact_id": 15278525057,
+    "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
     "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
     "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
     "negative_invalid_statuses_rejected": 26,
@@ -5031,5 +5031,26 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     }
-  }
+  },
+  "last_checkpoint_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+  "final_release_guard_ci": {
+    "run_id": 46182328543,
+    "job_id": 141094454743,
+    "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+    "conclusion": "success",
+    "raw_job_log_inspected": true,
+    "steps_completed": 8,
+    "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+    "artifact_id": 15278525057,
+    "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
+    "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+    "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+    "negative_invalid_statuses_rejected": 26,
+    "flags": {
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
+  },
+  "latest_evidence_head": "8e193643769cd4b369b59820134bb283d22e32d3"
 }
