@@ -116,9 +116,12 @@ def synthetic_cell_probe():
         lambda: probe_cell(memory, {}, 0x21, regions),
         "unaligned pointer cell",
     )
+    end_cell = probe_cell(memory, {}, 0xF8, regions)
+    assert end_cell["region"] == "data"
+    assert end_cell["raw_u64"] == "0x0"
     expect_reject(
-        lambda: probe_cell(memory, {}, 0xF8, regions),
-        "cell at exclusive image end",
+        lambda: probe_cell(memory, {}, 0xF9, regions),
+        "cell crossing exclusive image end",
     )
     expect_reject(
         lambda: probe_cell(memory, {7: 0x80}, 0x20, regions),
