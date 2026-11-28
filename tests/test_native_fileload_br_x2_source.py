@@ -50,7 +50,7 @@ def synthetic_dispatch_pair():
                    if row.get("site") == "0x4"]
     assert len(target_load) == 1
     assert target_load[0]["kind"] == "MEMORY_LOAD_DEFINITION"
-    assert target_load[0]["memory_operands"][0]["base_register"] == "x8"
+    assert target_load[0]["memory_operands"][0]["base"] == "x8"
     x8 = next(row["origin"] for row in trace["source_chains"]
               if row["definition_site"] == "0x4" and row["source_register"] == "x8")
     assert x8["trace"]["reaching_definitions"][0]["site"] == "0x0"
