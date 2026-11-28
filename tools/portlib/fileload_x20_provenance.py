@@ -216,6 +216,7 @@ def trace_x20_reaching_definitions(text, base_address, coverage_start,
     out_of_window_edges = []
     unresolved_control_flow = []
     call_barriers = []
+    non_writing_compare_sites = []
     state_budget_exceeded = False
     register_effect_unknown = []
 
@@ -253,6 +254,12 @@ def trace_x20_reaching_definitions(text, base_address, coverage_start,
             else:
                 if ins.mnemonic.lower() == "cmp":
                     # AArch64 CMP aliases update NZCV only; X20 is a source, not a destination.
+                    if any(
+                        operand.type == ARM64_OP_REG
+                        and _reg_name(ins, operand.reg) == "x20"
+                        for operand in ins.operands
+                    ):
+                        non_writing_compare_sites.append(hex(pc))
                     writes_x20 = False
                 else:
                     try:
@@ -364,6 +371,7 @@ def trace_x20_reaching_definitions(text, base_address, coverage_start,
         ),
         "x20_runtime_value_resolved": False,
         "call_barrier_sites": sorted(set(call_barriers)),
+        "non_writing_compare_sites": sorted(set(non_writing_compare_sites)),
         "out_of_window_edges": [
             {"site": site, "target": target, "kind": kind}
             for site, target, kind in sorted(

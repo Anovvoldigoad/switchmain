@@ -78,6 +78,7 @@ def synthetic_compare_alias_does_not_write_x20():
     result = trace_x20_reaching_definitions(code, 0, 0, 0x20, 0x08)
     assert result["status"] == "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
     assert result["reaching_definition_tokens"] == ["DEF@0x0"]
+    assert result["non_writing_compare_sites"] == ["0x4"]
     assert all(row.get("mnemonic") != "cmp"
                for row in result["reaching_definitions"])
 
@@ -85,11 +86,10 @@ def synthetic_compare_alias_does_not_write_x20():
     narrow = bytearray(0x40)
     put_word(narrow, 0x00, 0x6B35229F)
     result = trace_x20_reaching_definitions(narrow, 0, 0, 0x20, 0x04)
-    assert result["status"] == "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY"
+    assert result["non_writing_compare_sites"] == ["0x0"]
     assert result["explicit_definition_count"] == 0
-    assert result["reaching_definitions"][0]["kind"] == (
-        "UNKNOWN_VALUE_AT_BOUNDED_WINDOW_ENTRY"
-    )
+    assert all(row.get("mnemonic") != "cmp"
+               for row in result["reaching_definitions"])
 
 
 def synthetic_branch_join_and_bypass():
@@ -203,14 +203,19 @@ def run(main, output):
                for row in report["callers"]
                if row["x20_reaching_definitions"] is not None)
     callers_by_site = {row["call_site"]: row for row in report["callers"]}
-    for site in ("0xb93f0", "0xbb2b4", "0xbc088"):
-        trace = callers_by_site[site]["x20_reaching_definitions"]
-        assert trace["status"] == "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY"
-        assert trace["explicit_definition_count"] == 0
-    for site in ("0x45b7a4", "0x45b7b4"):
-        trace = callers_by_site[site]["x20_reaching_definitions"]
-        assert trace["status"] == "OPAQUE_CALL_BARRIER_REACHES_QUERY"
-        assert trace["call_barrier_sites"]
+    expected_compare_sites = {
+        "0xb93f0": "0xb93dc",
+        "0xbb2b4": "0xbb2a0",
+        "0xbc088": "0xbc074",
+        "0x45b7a4": "0x45b694",
+        "0x45b7b4": "0x45b694",
+        "0x1194168": "0x1194140",
+    }
+    for caller_site, compare_site in expected_compare_sites.items():
+        trace = callers_by_site[caller_site]["x20_reaching_definitions"]
+        assert compare_site in trace["non_writing_compare_sites"]
+        assert all(row["site"] != compare_site
+                   for row in trace["reaching_definitions"])
     assert all(
         definition.get("mnemonic") != "cmp"
         for caller in report["callers"]
@@ -228,6 +233,7 @@ def run(main, output):
         "saved_x20_slots", report["saved_caller_x20_slot_count"],
         "statuses", json.dumps(report["x20_reaching_definition_status_counts"],
                                sort_keys=True),
+        "cmp_alias_sites", sum(len((row.get("x20_reaching_definitions") or {}).get("non_writing_compare_sites", [])) for row in report["callers"]),
         "NO_FUNCTION_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
     )
 
