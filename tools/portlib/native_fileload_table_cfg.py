@@ -160,7 +160,6 @@ def collect_static_pointer_cells(rows, memory, tags, target_start=TABLE_START,
 
     page_start = _target_page(target_start)
     page_end = page_start + 0x1000
-    alias_pages = {page} if pointer_value_pages is None else pointer_value_pages
     result = {}
 
     def add(cell, value, source):
@@ -587,6 +586,7 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
     budget_exceeded = False
     page_start = _target_page(target_start)
     page_end = page_start + 0x1000
+    alias_pages = {page} if pointer_value_pages is None else pointer_value_pages
 
     def add_access(collection, key, row):
         existing = collection.get(key)
