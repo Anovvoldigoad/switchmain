@@ -1,32 +1,28 @@
-Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Read the live branch HEAD and Actions runs first; do not trust this snapshot. Do not repeat a completed test unless a code change makes it a relevant regression.
+Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Always read live HEAD, direct push workflow runs, and raw job logs first. Do not trust this file's SHA as the current branch head; do not repeat completed tests unless a relevant code change requires regression.
 
-## Latest verified engineering slice
+## Latest verified code slice
 
-- Code commit: 31dceba3697d2a50c41ad8c9ada9b24027230696 (parent 9e2068a3a9c32ab91e1ed37f01bdb27f31768327).
-- File: tools/portlib/native_fileload_table_cfg.py; tests: tests/test_native_fileload_table_cfg.py; workflow: .github/workflows/verify-fileload-registration-lifecycle.yml.
-- The former global 4,096 ADRP-reference cap is now a hard total cap of 32,768 plus a per-page cap of 4,096. Oversubscribed pointer pages use deterministic evenly spaced sampling, with SHA256 identity for selected (PC, ADRP register) pairs. The target table page is never sampled; sampled/skipped pages force pointer_alias_trace_complete=false.
-- On pinned original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9: 61,914 candidates; 21,386 traced (up from 4,055); all 8 formerly skipped pages now visited, six fully and two sampled; zero pages skipped. Page 0x2143000: 44,208 candidates/4,096 selected. Page 0x2144000: 4,512/4,096 selected.
-- 34 direct accesses, 9 indexed candidates, 32 branch-path writes, 214 static pointer cells, 1,617 same-page loaded aliases, 17 state-budget refs, 366 refs with 510 dynamic loop widenings. The 1,617 loaded aliases are only same-page candidates: 107 unique values, zero in exact table range [0x4371800,0x4371A00). Do not label them table pointers. Pointer alias trace remains incomplete.
+- Code commit: a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b (parent 86aace982ff23ae759bebe2cfe766a27c2ffb64e).
+- Source: tools/portlib/native_fileload_unwind.py; tests: tests/test_native_fileload_unwind.py; evidence: handoff/evidence_fileload_unwind_20261128.md.
+- Added DWARF CFI -> current-SP saved-register recovery, only when CFA is based on DWARF register 31 (SP). Non-SP CFA and non-offset rules remain unresolved/non-stack.
+- Original Switch v1.70 main Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes; SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
+- Authentic results: 114/114 direct helper callers have SP-based CFA; X19/X20/X30 offset rules occur at 112/84/112 callsites. At 0x116b3d0, CFI recovers X20 at SP+0x10, X19 at SP+0x18 and X30 at SP+0x0, matching STR X30,[SP,#-0x20]! and STP X20,X19,[SP,#0x10] plus restore sites 0x116b3c8/0x116b3cc. Both table-path callsites 0x116b8a4 and 0x116b928 recover the same slots.
+- CI: run 46153330025, job 141004487845, COMPLETED SUCCESS; raw log inspected; artifact 15266551889; ZIP SHA256 97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25; report JSON SHA256 be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7. The P32 build job was skipped by the workflow condition; this run did not produce a new subsdk9 build.
+- Scope: static host analysis only. CFI is unwind recovery metadata, not runtime register capture. No ABI, object type, BR X2 target, callback, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer run, Uzuy or gameplay proof. No hook/game-byte change. All release flags remain false.
 
-## CI on the exact code commit
+## Research pins refreshed
 
-- Targeted run 46137650356 / job 140956456790: COMPLETED SUCCESS; raw log inspected; artifact 15260591097; ZIP SHA256 4994bddf5948d04484f23cddae1afe8e3744a449611b25c959fbd7705d1573d2; report JSON SHA256 4f07a73a7934b9dc08e1ea0f228a1c6a0589da509142fc59098a67c7ea457921.
-- Broad foundation run 46137650346 / job 140956456885: COMPLETED SUCCESS; 97/97 steps; raw log inspected; 74 proof JSON files; artifact 15259834325; ZIP SHA256 de804f8b234ef2bf4d5d4e78f7a8da927316b781ece2c5045c21fe0aae9c502c. Release guard marker RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF.
-- No pending runs remained on the branch at the last direct Actions API check.
+- NSC-ModManager 2.1.2.1 tag commit 502c38d3ee832509f9ee3951b7d3339826538fec; XfbinParser blob faf79d588fd8beb3f5761faebedd2252853b2f2b.
+- NSC-Toolbox 2.1.2.1 tag commit 789fe96f99cdaa77f952b90b563c6e3f49b6d697; XfbinParser blob 86c63708edf2698b5bc1c2a54c0480cce014b525.
+- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc adds PC command 29; 27/28 already existed. Windows mutex/timer/player-pointer behavior is not Switch ABI.
+- PyCriCodecs commit 755055ee7b056c9c1aefc6505a3daa3e45e2e111; CPK blob 2ed2cbb2c6112124013ab52755dba8a443e91306, UTF blob d1662d140a48cae37a6696213ee441aed4076edb.
+- REA latest commit 8e057e08d6e1a9590e745af39ad0d63aa46ba431; binary diagnostics blob 76da9004df7abee2831a2b1d9bc32e99d0e03f1c supports ELF64 little-endian AArch64 targets on Linux x64 host, not a live Switch NSO/runtime trace.
 
-## Research pins
+## Next engineering target
 
-- NSC-ModManager latest release 2.1.2.1: tag commit 502c38d3ee832509f9ee3951b7d3339826538fec; project main commit 276116ebf5ba398a867793cb02ee6c33c0927645; parser blob faf79d588fd8beb3f5761faebedd2252853b2f2b.
-- NSC-Toolbox latest release 2.1.2.1: tag commit 789fe96f99cdaa77f952b90b563c6e3f49b6d697; project main commit 6f780cb6814f07e03c16b3e78d97dde4e4368983; parser blob 86c63708edf2698b5bc1c2a54c0480cce014b525; editor model blob e165471682e4a7aed91094ef07f92df271f31639.
-- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc adds PC command 29; 27/28 existed in parent. It uses Windows mutex/time and player-side offset 0xE60 at 1.70. Do not port those PC hooks to Switch without Switch-native ABI evidence.
-- PyCriCodecs latest commit 755055ee7b056c9c1aefc6505a3daa3e45e2e111 and cpk-runtime latest 82488818cd72f65c30328a4df6734708366d1ffe disagree on CPK packet framing/endian and TOC base. Treat those as reader-specific; verify against Storm bytes before asserting a universal format or archive precedence.
-- REA current commit c22c1ab1795677b7a52a840d30257cb1cad28ee7 is offline diagnostics; Linux x64 host required for the AArch64 object profile. It is not live Switch ABI evidence.
+1. Trace caller-specific X20 reaching definitions across the 114 direct helper callers, using the newly derived stack-slot locations without assuming function identity from FDE ranges.
+2. Trace all direct and indirect writers/producer paths for BSS table [0x4371800,0x4371A00); preserve the 17 state-budget references, 366 unknown-bound loop references and two sampled pointer pages as incomplete evidence.
+3. Resolve the actual memory source for [X8,#0x58] -> BR X2 at 0x116b3d0 only from pinned bytes/relocations/constructor dataflow.
+4. Then prove callback, object type, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence before any runtime hook.
 
-## Next engineering slice
-
-1. Inspect the 17 state-budget references produced by the expanded scan and determine whether a bounded semantic merge is safe; do not merely raise the state budget (a previous 1,024-state retry did not resolve the remaining refs).
-2. Trace the exact FileLoad producer and [X8,#0x58] -> BR X2 at 0x116b3d0 from original main, including register definitions, relocation targets and direct callers. Keep BLR/BR call barriers opaque until targets and caller/callee state are proven.
-3. Distinguish page-wide relocation candidates from exact table range [0x4371800,0x4371A00). Current scan found zero static pointer-cell or loaded-alias values in that exact range.
-4. Prove callback identity, object ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence before any runtime hook.
-
-Do not modify game runtime or install hooks. Preserve Sakura aura107 and Event236 marker 0x4E53 +0x2A plus the no-marker variant. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. The analyzer is host/static only; no Uzuy/gameplay test was performed.
+Do not install speculative hooks. Keep full_moddingapi=false, ready_for_gameplay_test=false and emulator_tested=false until a specific installable artifact passes Uzuy. Do not claim P32 build, emulated analyzer, runtime or gameplay success from this static CFI run.

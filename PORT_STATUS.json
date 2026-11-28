@@ -125,7 +125,8 @@
     "2026-11-28 PENDING_CI: Added SHA-pinned FileLoad bounded CFG branch-path and static pointer-alias census. New analyzer follows in-window conditional/unconditional edges from ADRP references and traces only unique file-backed literal / symbol-zero R_AARCH64_RELATIVE pointer loads into the 0x4371000 page. Calls remain clobber barriers; out-of-window edges and BSS/heap aliases remain unresolved. Synthetic regressions cover branch-only writes, call barriers, RELA/literal pointer cells, ambiguity, exclusive-page boundary, BSS exclusion and state-budget exhaustion. Original main SHA256 is pinned; no runtime hook. Parent HEAD 4d5acd5a52e0ae3e72415a7ee3164ffc21082769; targeted Actions CI pending.",
     "2026-11-28 VERIFIED_STATIC_CI_ONLY: FileLoad bounded CFG semantic-state dedup on code commit 63c4cf76fe0daf6e9fcec6cc1fe854b21e0402b1 (parent d1d6a77b0ae1c006b6313534a4206a2e9b055c6d). The exact pinned original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9 was reproduced. The scan processed 4,055 ADRP references; equivalent-state dedup reduced references hitting the 256-state budget from 431 to 47 (89.1% reduction: target-page 10->2, pointer-page 421->45) while merging 7,510 equivalent branch histories and explicitly marking branch-path witness enumeration non-exhaustive. It now records 72 direct accesses, 7 indexed reads, 32 STP write rows, 214 candidate pointer cells, 271 loaded aliases, 1 ambiguous load, 10,581 call barriers, and 4,345 out-of-window edges; six additional bounded reads appear at 0x116bf70/0x116bfc8 for slot offsets 0x80/0x88/0x90. Target CFG and pointer alias trace remain INCOMPLETE; no complete writer census, producer identity, BR X2 target, native consumer ABI, ownership/lifecycle, callback/destructor, lock/unlock, async, rollback/unbind, archive precedence, emulated ARM64 for this analyzer, Uzuy or gameplay claim. Targeted run 46116650719/job 140891888185 and broad foundation run 46116650641/job 140891888072 COMPLETED SUCCESS; both raw logs inspected. Target artifact 15251304501, ZIP SHA256 f4fcd676bfe1dd434326cc6c462e29c7aa096a5b2618e1e6ba08073d65d28e2b; report JSON SHA256 6dbb3f0f3583778d5216ff01c880f3e2b6dcc9890b4f29348eccbd36705c6f36; foundation artifact 15251649607, ZIP SHA256 7de286c39c04324821d060ae85c1b5ebe960e7aafd78b7eb9d3796acb564f159, 74 JSON files.",
     "2026-11-28 VERIFIED_STATIC_CI_ONLY: Exact FileLoad X20 loop-induction widening on code commit 2101530170402945bfa4165b1c01e06d944c2e48 (parent c0649a2c899eb74c69bb0df177c232e413cc9846). Target-page state-budget refs 2→0 and target-page bounded CFG is complete; global state-budget refs 47→45, leaving 45 pointer-page refs unresolved. Two new indexed reads at 0x116bf70/0x116bfc8 resolve symbolically to 0x4371800 + X20, width 8, stride 8, bound 0x200 (64 slots only if X20 is preserved). BLR remains a clobber barrier; callback preservation and runtime 64-slot visitation remain unverified. Targeted run 46124030962/job 140914501509 COMPLETED SUCCESS; raw log and artifact 15255315717 inspected (ZIP SHA256 f8a95dc28b93472956194ddc457326616cdb971252191841e5ddd9a743c12cc9; report SHA256 19e379f8e8595d1138fe7db417e28e2c4e320147a811116fe8302e93af1c19ba). Release guard run 46124031110/job 140914502015 COMPLETED SUCCESS; raw log inspected; all release flags remain false. Broad foundation run 46124031004/job 140914502057 was still in progress.",
-    "2026-11-28 VERIFIED_UPSTREAM_PC_SOURCE_ONLY_CI: added a separate numeric PC meTest registry for commands 27/28/29 and CLI --commands/--command-id. Upstream diff proves 27/28 pre-existed in the comparison parent; command 29 TakeOverEnemyProjectiles is new in UltimateStormAPI 2.1.2.1 and implements PC Windows 250 ms projectile takeover queuing. Kept numeric meTest IDs separate from NSC-Toolbox ME_* name indices (289 NS4 / 300 NSC). Targeted run 46126953689/job 140923548062 passed 9 tests; raw log inspected; artifact 15255972970 ZIP SHA256 c010a30453000e844a6927b359b2c416e2b6da9cfeaa51e9f8156b6a5e6c15fd and internal SHA256SUMS verified. Multi-mod run 46126953701/job 140923548214 completed success; raw log inspected. No Switch ABI, runtime hook, Uzuy or gameplay proof."
+    "2026-11-28 VERIFIED_UPSTREAM_PC_SOURCE_ONLY_CI: added a separate numeric PC meTest registry for commands 27/28/29 and CLI --commands/--command-id. Upstream diff proves 27/28 pre-existed in the comparison parent; command 29 TakeOverEnemyProjectiles is new in UltimateStormAPI 2.1.2.1 and implements PC Windows 250 ms projectile takeover queuing. Kept numeric meTest IDs separate from NSC-Toolbox ME_* name indices (289 NS4 / 300 NSC). Targeted run 46126953689/job 140923548062 passed 9 tests; raw log inspected; artifact 15255972970 ZIP SHA256 c010a30453000e844a6927b359b2c416e2b6da9cfeaa51e9f8156b6a5e6c15fd and internal SHA256SUMS verified. Multi-mod run 46126953701/job 140923548214 completed success; raw log inspected. No Switch ABI, runtime hook, Uzuy or gameplay proof.",
+    "2026-11-28 VERIFIED_STATIC_CI_ONLY: Added DWARF CFI-to-current-SP saved-register recovery and a byte-backed cross-check against the FileLoad BR X2 helper stack frame. All 114 direct helper callers have SP-based CFA; X19/X20/X30 offset rules appear at 112/84/112 callsites. At 0x116b3d0, CFI recovers X20 at SP+0x10, X19 at SP+0x18, X30 at SP+0x0 and matches the decoded STR/STP/restore sequence. Code a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b (parent 86aace982ff23ae759bebe2cfe766a27c2ffb64e); targeted run 46153330025/job 141004487845 COMPLETED SUCCESS, raw log inspected; artifact 15266551889 ZIP SHA256 97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25, report SHA256 be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7. Static host evidence only; no ABI, ownership, Uzuy or gameplay proof."
   ],
   "blocking_gaps": [
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -2235,45 +2236,34 @@
     "uzuy_verified": false,
     "next": "Inspect exact SP-relative X19 save/restore and all return paths in 0x120a6c8; require path-sensitive same-slot proof for every return and recursively apply only to exact direct targets. Preserve barriers for all unproven callees; no AAPCS64 assumption, no runtime hook."
   },
-  "latest_verified_code_commit": "31dceba3697d2a50c41ad8c9ada9b24027230696",
-  "latest_verified_code_parent": "9e2068a3a9c32ab91e1ed37f01bdb27f31768327",
+  "latest_verified_code_commit": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+  "latest_verified_code_parent": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
   "latest_verified_code_ci": {
-    "head": "31dceba3697d2a50c41ad8c9ada9b24027230696",
-    "parent": "9e2068a3a9c32ab91e1ed37f01bdb27f31768327",
+    "head": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+    "parent": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
     "all_completed_success": true,
     "raw_job_logs_inspected": true,
     "workflows": [
       {
-        "name": "Verify pinned FileLoad registration lifecycle evidence",
-        "run_id": 46137650356,
-        "job_id": 140956456790,
-        "head": "31dceba3697d2a50c41ad8c9ada9b24027230696",
+        "name": "Build NSC P32 file-open vs XFBIN-read trace / unwind-proof",
+        "run_id": 46153330025,
+        "job_id": 141004487845,
+        "head": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
         "conclusion": "success",
         "raw_job_log_inspected": true,
-        "success_marker": "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 adrp_refs 21386 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 366 unknown_bound_loop_widenings 510 remaining_state_budget 17 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
-        "artifact_id": 15260591097,
-        "artifact_name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
-        "artifact_zip_sha256": "4994bddf5948d04484f23cddae1afe8e3744a449611b25c959fbd7705d1573d2",
-        "report_json_sha256": "4f07a73a7934b9dc08e1ea0f228a1c6a0589da509142fc59098a67c7ea457921",
-        "report_json_bytes": 35343005,
-        "source_sha256sums_file_sha256": "e6880a1eb8ad8e5400ede766fba5c0722168c54b339b5c59c58ce447ae59a970"
-      },
-      {
-        "name": "Verify Switch port foundation (not a gameplay release)",
-        "run_id": 46137650346,
-        "job_id": 140956456885,
-        "head": "31dceba3697d2a50c41ad8c9ada9b24027230696",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "steps_completed": 97,
-        "artifact_id": 15259834325,
-        "artifact_name": "PORT_FOUNDATION_PROOFS_NOT_A_GAMEPLAY_RELEASE",
-        "artifact_zip_sha256": "de804f8b234ef2bf4d5d4e78f7a8da927316b781ece2c5045c21fe0aae9c502c",
-        "release_flag_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-        "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
+        "success_marker": "PINNED_FILELOAD_UNWIND_SCAN_PASS GNU_EH_FRAME_HDR_VALIDATED fde_records 85474 mapped 114 unmapped 0 ambiguous 0 cfi_decoded 6 caller_cfi_decoded 114 x19_offset 112 x19_unspecified 2 NO_FUNCTION_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
+        "artifact_id": 15266551889,
+        "artifact_name": "FILELOAD_UNWIND_STATIC_EVIDENCE",
+        "artifact_zip_sha256": "97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25",
+        "report_json_sha256": "be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7",
+        "report_json_bytes": 507525
       }
     ],
-    "note": "The analyzer is host/static only. The broad foundation run also exercises separate compiled ARM64 PC reader slices; it does not execute this Python analyzer under ARM64 and is not Uzuy."
+    "build_job": {
+      "id": 141004488923,
+      "conclusion": "skipped",
+      "reason": "Commit message contains FileLoad; the targeted unwind-proof job ran. No new P32 subsdk9 artifact was produced."
+    }
   },
   "native_fileload_x19_stack_restore_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY_RECURSIVE_PROOF_TREE",
@@ -3632,269 +3622,28 @@
     "repaired_run": 46100950488
   },
   "latest_pending_head_ci": null,
-  "next_action": "Inspect the 17 state-budget references and exact [X8,#0x58] -> BR X2 at 0x116b3d0; separate same-page RELA aliases from exact table-range references. Preserve call barriers and symbolic unknown-bound loops. No hooks.",
+  "next_action": "Trace caller-specific X20 reaching definitions and all direct/indirect writers to the 64-slot BSS table [0x4371800,0x4371A00). Then resolve the memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve call barriers and FDE-as-unwind-coverage-only labels; no runtime hook.",
   "next_execution": {
     "date": "2026-11-28",
-    "branch_head_before_checkpoint_commit": "fbd13b35c07e88642ba3e5afb5818e678176807a",
-    "implementation_commit": "48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-    "implementation_parent": "2133abb9534561eeacf47ffeff54a08e99339880",
-    "build_workflow_commit": "fbd13b35c07e88642ba3e5afb5818e678176807a",
-    "build_workflow_parent": "48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-    "cfi_state": {
-      "state": "VERIFIED_STATIC_CI_ONLY",
-      "code_commit": "48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-      "parent_sha": "2133abb9534561eeacf47ffeff54a08e99339880",
-      "source_path": "tools/portlib/native_fileload_unwind.py",
-      "source_blob": "c6028a9e28fe644cea5a798bb40b3c7b4b78cbb8",
-      "test_path": "tests/test_native_fileload_unwind.py",
-      "test_blob": "c27d2a276bb0eb0592d88fe220546d845ecfbf0e",
-      "original_main_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
-      "original_main_bytes": 27701509,
-      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-      "eh_frame_header": {
-        "segment_index": 1,
-        "segment_va": "0x12f6000",
-        "header_offset": "0x8ad0a8",
-        "header_va": "0x1ba30a8",
-        "header_sha256": "6d7ff19ab079d7c609426068ad42bfa18ed9f89f9763421e1fe1d2fb4c38be63",
-        "eh_frame_va": "0x1c49fd0",
-        "fde_count": 85474,
-        "pointer_encodings": {
-          "eh_frame_ptr": "0x1b",
-          "fde_count": "0x03",
-          "table": "0x3b"
-        }
-      },
-      "cfi_state_counts": {
-        "decoded": 6,
-        "unsupported": 0,
-        "unmapped": 0,
-        "ambiguous": 0
-      },
-      "cfi_program_sha256": {
-        "cie": "f8aaf13068d81140945b197220cd9bf478587c3c298f1296f7e986980f01e0d6",
-        "fde": "5be1cf4f1b3ddd888579050e7c8da5bf89b46a9d386aecabe02c647d61e7d6b5"
-      },
-      "targets": [
-        {
-          "name": "fileload_helper_entry",
-          "pc": "0x116b390",
-          "fde": "0x116b390..0x116b3f0",
-          "cfa": "SP+0",
-          "x19": "unspecified",
-          "lr": "unspecified"
-        },
-        {
-          "name": "fileload_helper_br_x2",
-          "pc": "0x116b3d0",
-          "fde": "0x116b390..0x116b3f0",
-          "cfa": "SP+0x20",
-          "x19": "CFA-8",
-          "lr": "CFA-0x20"
-        },
-        {
-          "name": "registration_walk_candidate",
-          "pc": "0x116b888",
-          "fde": "0x116b888..0x116b90c",
-          "cfa": "SP+0",
-          "x19": "unspecified",
-          "lr": "unspecified"
-        },
-        {
-          "name": "second_table_path_range_start",
-          "pc": "0x116b90c",
-          "fde": "0x116b90c..0x116b990",
-          "cfa": "SP+0",
-          "x19": "unspecified",
-          "lr": "unspecified"
-        },
-        {
-          "name": "table_path_call_0",
-          "pc": "0x116b8a4",
-          "fde": "0x116b888..0x116b90c",
-          "cfa": "SP+0x20",
-          "x19": "CFA-8",
-          "lr": "CFA-0x20"
-        },
-        {
-          "name": "table_path_call_1",
-          "pc": "0x116b928",
-          "fde": "0x116b90c..0x116b990",
-          "cfa": "SP+0x20",
-          "x19": "CFA-8",
-          "lr": "CFA-0x20"
-        }
-      ],
-      "interpretation": "CFI recovery rules at exact PCs, not runtime register capture. FDE ranges are unwind coverage, not proven function identity or ABI.",
-      "tests": {
-        "synthetic_positive": [
-          "CFA register+offset",
-          "X19 offset rule",
-          "restore rule at advance boundary"
-        ],
-        "synthetic_negative": [
-          "unsupported DW_CFA opcode",
-          "truncated operand"
-        ],
-        "synthetic_boundary": [
-          "query at FDE end rejected"
-        ],
-        "authentic_main": "six target PCs decoded; 0 unsupported/unmapped/ambiguous"
-      },
-      "ci": {
-        "run_id": 46100321645,
-        "job_id": 140841047537,
-        "conclusion": "success",
-        "raw_log_inspected": true,
-        "artifact_id": 15245162374,
-        "artifact_zip_sha256": "ac07da627905706da9e45f0a86b1620d1d32a3e6ee47059d0d2331e442a25101",
-        "report_json_sha256": "432a57d02bd7056861a45642d5bb2b96d56c8dae430e0de47a59cf6e9c3a1be9"
-      },
-      "broad_foundation_ci": {
-        "run_id": 46100321670,
-        "job_id": 140841047578,
-        "conclusion": "success",
-        "raw_log_inspected": true,
-        "artifact_id": 15245303059,
-        "artifact_zip_sha256": "aaf920f3a76d53937a8f4faefb913eb9e430fe6b13329b538ca2f29d794868b5",
-        "artifact_json_files": 74
-      },
-      "limits": {
-        "function_identity_verified": false,
-        "consumer_abi_verified": false,
-        "ownership_verified": false,
-        "callback_verified": false,
-        "lock_unlock_semantics_verified": false,
-        "async_lifecycle_verified": false,
-        "rollback_unbind_destructor_verified": false,
-        "archive_precedence_verified": false,
-        "arm64_emulated_cfi_test": false,
-        "uzuy_runtime_tested": false,
-        "gameplay_tested": false
-      },
-      "next_action": "Resolve the table slot producer and object/dataflow feeding [X8,#0x58] -> BR X2 at 0x116b3d0; preserve all FDE coverage labels as non-function-identity evidence."
-    },
-    "p32_build": {
-      "state": "BUILD_ARTIFACT_CI_PASS_NOT_GAMEPLAY",
-      "commit": "fbd13b35c07e88642ba3e5afb5818e678176807a",
-      "parent_sha": "48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-      "workflow": ".github/workflows/build-subsdk9-p32.yml",
-      "run_id": 46100950488,
-      "job_id": 140843020466,
+    "branch_head_before_checkpoint_commit": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+    "implementation_commit": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+    "implementation_parent": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
+    "slice": "FileLoad CFI register-slot recovery cross-check",
+    "ci": {
+      "run_id": 46153330025,
+      "job_id": 141004487845,
       "conclusion": "success",
       "raw_log_inspected": true,
-      "unwind_proof_job": "skipped because the CFI test had already passed on code commit 48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-      "artifact_id": 15245441982,
-      "artifact_name": "NSC-P32-file-open-xfbin-read-trace-subsdk9",
-      "artifact_bytes": 101471,
-      "artifact_zip_sha256": "2b5cd550145ae661200e1ce574eff0c6688d611c1e6b9d9dd96b804e73e8e9d1",
-      "contents": [
-        "SHA256SUMS.txt",
-        "README_P32.txt",
-        "atmosphere/contents/0100FA10190A0000/exefs/subsdk9"
-      ],
-      "subsdk9_bytes": 128446,
-      "subsdk9_sha256": "fec2462e48e6960b225692f9ab2c68a481c21e049d800d51d91d09574a82b504",
-      "runtime_tested": false,
-      "uzuy_tested": false,
-      "gameplay_tested": false,
+      "artifact_id": 15266551889,
+      "artifact_zip_sha256": "97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25",
+      "report_json_sha256": "be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7"
+    },
+    "next_action": "Trace caller-specific X20 reaching definitions and all direct/indirect writers to the 64-slot BSS table [0x4371800,0x4371A00). Then resolve the memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve call barriers and FDE-as-unwind-coverage-only labels; no runtime hook.",
+    "release_flags": {
       "full_moddingapi": false,
-      "fix": "Generated factual README_P32.txt during collection and removed copies of three untracked root files; artifact no longer fails on missing README/analyzer/P30 manifest."
-    },
-    "ci": {
-      "head": "48b742b865dbdc17d3d6f4265dc6a8b2b81a81d3",
-      "parent": "2133abb9534561eeacf47ffeff54a08e99339880",
-      "all_completed_success": true,
-      "raw_job_logs_inspected": true,
-      "workflows": [
-        {
-          "name": "Build NSC P32 file-open vs XFBIN-read trace / unwind-proof",
-          "run_id": 46100321645,
-          "job_id": 140841047537,
-          "conclusion": "success",
-          "artifact_id": 15245162374,
-          "artifact_zip_sha256": "ac07da627905706da9e45f0a86b1620d1d32a3e6ee47059d0d2331e442a25101"
-        },
-        {
-          "name": "Verify Switch port foundation (not a gameplay release)",
-          "run_id": 46100321670,
-          "job_id": 140841047578,
-          "conclusion": "success",
-          "artifact_id": 15245303059,
-          "artifact_zip_sha256": "aaf920f3a76d53937a8f4faefb913eb9e430fe6b13329b538ca2f29d794868b5"
-        }
-      ],
-      "note": "The P32 build job was not run on this code commit; its build-only artifact was produced separately by fbd13b35c07e88642ba3e5afb5818e678176807a."
-    },
-    "upstream_pin_comparison": {
-      "nsc_mod_manager": {
-        "release_tag": "2.1.2.1",
-        "release_commit": "502c38d3ee832509f9ee3951b7d3339826538fec",
-        "project_pin": "276116ebf5ba398a867793cb02ee6c33c0927645",
-        "matching_blobs": {
-          "XfbinParser.cs": "faf79d588fd8beb3f5761faebedd2252853b2f2b",
-          "Model/SkillCustomizeParamModel.cs": "6a891e237d27fdf01336f806dbef8767d609a304",
-          "Model/SpSkillCustomizeParamModel.cs": "2b518f6eeb9ef97895517582e393a2adf9ee6da0"
-        },
-        "conclusion": "The relevant parser/model blobs are byte-identical between the 2.1.2.1 tag and the project pin; no parser bump is needed for this slice."
-      },
-      "nsc_toolbox": {
-        "release_tag": "2.1.2.1",
-        "release_commit": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
-        "project_pin": "6f780cb6814f07e03c16b3e78d97dde4e4368983",
-        "matching_blobs": {
-          "XfbinParser.cs": "86c63708edf2698b5bc1c2a54c0480cce014b525",
-          "Model/SkillEditorModel.cs": "e165471682e4a7aed91094ef07f92df271f31639",
-          "Model/SkillCustomizeParamModel.cs": "1b45c89ca9d36b6db874603cdc28290d2b019f25",
-          "Model/SpSkillCustomizeParamModel.cs": "b684c33e2acec0ec5527864b86899e6277a15e53"
-        },
-        "conclusion": "The parser/editor/model blobs match the 2.1.2.1 tag exactly at the project pin."
-      },
-      "ultimate_storm_api": {
-        "project_pin": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-        "comparison_parent": "1c3460573fa70b595e6bfa70e52f83f1c3f74f12",
-        "file": "xinput9_1_0/MovesetPlus.cpp",
-        "pin_blob": "d7c5dbbebd60415f8d304321f083897658a86146",
-        "parent_blob": "e96af51210e96926a7bdaa70c44b6645f1a2b2b6",
-        "pin_size": 115197,
-        "parent_size": 111773,
-        "findings": {
-          "case_27_present_in_both": true,
-          "case_28_present_in_both": true,
-          "SetProjectileDeflection_present_in_both": true,
-          "case_29_present_only_in_pin": true,
-          "TakeOverEnemyProjectiles_present_only_in_pin": true
-        },
-        "command_29_semantics": "Reads player side at version-specific offset, snapshots GetTickCount64, locks g_deflectProjectileMutex, queues recently active projectile handles with target side and expiry now+250ms, and drops stale entries older than 250ms. PC Windows mutex/timing/engine hooks are not a Switch ABI."
-      },
-      "pycri_codecs": {
-        "commit": "755055ee7b056c9c1aefc6505a3daa3e45e2e111",
-        "PyCriCodecs/cpk.py": "2ed2cbb2c6112124013ab52755dba8a443e91306",
-        "PyCriCodecs/utf.py": "d1662d140a48cae37a6696213ee441aed4076edb",
-        "role": "Independent CRI CPK/UTF format reference only; not proof of Storm engine ownership or archive precedence."
-      },
-      "rea": {
-        "commit": "0386efd1e1dfa41af41f804a6be56c6f5b7615d4",
-        "docs/binary-diagnostics.md": "b58b8d04dc799813d0ebe0dcd4889560c707553c",
-        "role": "The inspected diagnostics profile does not provide AArch64 support; not used to decode the Switch main."
-      },
-      "switch_v170_original_main": {
-        "git_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
-        "bytes": 27701509,
-        "sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
-      }
-    },
-    "historical_failure_repaired": {
-      "run_id": 46099189607,
-      "job_id": 140837518830,
-      "commit": "962fe4467d8d2d50a6020123177809696bf69d17",
-      "conclusion": "failure",
-      "step": "Collect and verify output",
-      "cause": "README_P32.txt, analyze_p32_log.py, and P30_MANIFEST_ROW_AUDIT.json were absent at repository root; the module had compiled but artifact collection failed.",
-      "repaired_by": "fbd13b35c07e88642ba3e5afb5818e678176807a",
-      "repaired_run": 46100950488
-    },
-    "next_action": "Trace every static and indirect writer to the 64-slot FileLoad table at 0x4371800, then prove the object/value reaching 0x116b82c and the memory source for [X8,#0x58] -> BR X2 at 0x116b3d0. Keep CFI/FDE evidence static-only. After dispatch target identity, continue with lock/unlock pairing, callback, async lifetime, rollback/unbind/destructor and archive precedence. Do not install hooks or mark gameplay flags."
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
   },
   "latest_release_flags_ci": {
     "commit": "e6070b8f99c550318a5af5f446f1d919bf462509",
@@ -4643,5 +4392,169 @@
       "gameplay": false
     },
     "next": "Inspect the 17 state-budget references and exact [X8,#0x58] -> BR X2 at 0x116b3d0; separate same-page RELA aliases from exact table-range references. Preserve call barriers and symbolic unknown-bound loops. No hooks."
+  },
+  "native_fileload_cfi_sp_recovery_20261128": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_commit": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+    "parent_sha": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
+    "source_path": "tools/portlib/native_fileload_unwind.py",
+    "source_blob": "cc6718bdce1ee173eb1cfd51e16b904c56c03a49",
+    "test_path": "tests/test_native_fileload_unwind.py",
+    "test_blob": "71e338068d9b16093e7caf361da64cd38614c996",
+    "evidence_path": "handoff/evidence_fileload_unwind_20261128.md",
+    "evidence_blob": "e2a0f6dbfa81b7e2e6e99715fba40ea325a32b35",
+    "original_main_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
+    "original_main_bytes": 27701509,
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "cfi_projection": {
+      "cfa_base_rule": "Only DWARF register 31 (SP) plus signed CFA offset is projected to current-SP coordinates; non-SP CFA is fail-closed.",
+      "caller_count": 114,
+      "sp_relative_available": 114,
+      "unavailable_or_non_sp_based": 0,
+      "saved_register_offset_rule_counts": {
+        "x19": 112,
+        "x20": 84,
+        "x21": 70,
+        "x22": 64,
+        "x23": 57,
+        "x24": 18,
+        "x25": 14,
+        "x26": 9,
+        "x27": 7,
+        "x28": 4,
+        "x29": 10,
+        "x30": 112
+      }
+    },
+    "br_x2_stack_crosscheck": {
+      "pc": "0x116b3d0",
+      "cfa": "SP+0x20",
+      "recovered_slots": {
+        "x20": "SP+0x10",
+        "x19": "SP+0x18",
+        "x30": "SP+0x0"
+      },
+      "machine_code": {
+        "entry_sp_writeback": "0x116b390 STR X30,[SP,#-0x20]!",
+        "pair_store": "0x116b394 STP X20,X19,[SP,#0x10]",
+        "restore_pair": "0x116b3c8",
+        "restore_lr": "0x116b3cc"
+      },
+      "cfi_matches_instructions": true,
+      "runtime_register_capture": false
+    },
+    "table_path_call_sites": {
+      "0x116b8a4": {
+        "fde": "0x116b888..0x116b90c",
+        "cfa": "SP+0x20",
+        "x19": "SP+0x18",
+        "x20": "SP+0x10",
+        "x30": "SP+0x0"
+      },
+      "0x116b928": {
+        "fde": "0x116b90c..0x116b990",
+        "cfa": "SP+0x20",
+        "x19": "SP+0x18",
+        "x20": "SP+0x10",
+        "x30": "SP+0x0"
+      }
+    },
+    "ci": {
+      "head": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+      "parent": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
+      "all_completed_success": true,
+      "raw_job_logs_inspected": true,
+      "workflows": [
+        {
+          "name": "Build NSC P32 file-open vs XFBIN-read trace / unwind-proof",
+          "run_id": 46153330025,
+          "job_id": 141004487845,
+          "head": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+          "conclusion": "success",
+          "raw_job_log_inspected": true,
+          "success_marker": "PINNED_FILELOAD_UNWIND_SCAN_PASS GNU_EH_FRAME_HDR_VALIDATED fde_records 85474 mapped 114 unmapped 0 ambiguous 0 cfi_decoded 6 caller_cfi_decoded 114 x19_offset 112 x19_unspecified 2 NO_FUNCTION_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
+          "artifact_id": 15266551889,
+          "artifact_name": "FILELOAD_UNWIND_STATIC_EVIDENCE",
+          "artifact_zip_sha256": "97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25",
+          "report_json_sha256": "be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7",
+          "report_json_bytes": 507525
+        }
+      ],
+      "build_job": {
+        "id": 141004488923,
+        "conclusion": "skipped",
+        "reason": "Commit message contains FileLoad; the targeted unwind-proof job ran. No new P32 subsdk9 artifact was produced."
+      }
+    },
+    "limits": {
+      "function_identity_verified": false,
+      "br_x2_target_resolved": false,
+      "object_type_verified": false,
+      "callback_identity_verified": false,
+      "ownership_lifecycle_verified": false,
+      "lock_unlock_async_rollback_unbind_destructor_verified": false,
+      "native_consumer_abi_verified": false,
+      "archive_precedence_verified": false,
+      "arm64_emulated_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false
+    },
+    "release_flags": {
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next_action": "Trace caller-specific X20 reaching definitions and all direct/indirect writers to the 64-slot BSS table [0x4371800,0x4371A00). Then resolve the memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve call barriers and FDE-as-unwind-coverage-only labels; no runtime hook."
+  },
+  "latest_p32_unwind_proof": {
+    "state": "STATIC_UNWIND_PROOF_CI_PASS_NOT_P32_BUILD",
+    "commit": "a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b",
+    "parent_sha": "86aace982ff23ae759bebe2cfe766a27c2ffb64e",
+    "workflow": ".github/workflows/build-subsdk9-p32.yml",
+    "run_id": 46153330025,
+    "job_id": 141004487845,
+    "conclusion": "success",
+    "raw_log_inspected": true,
+    "artifact_id": 15266551889,
+    "artifact_zip_sha256": "97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25",
+    "report_json_sha256": "be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7",
+    "build_job_conclusion": "skipped",
+    "uzuy_tested": false
+  },
+  "upstream_research_refresh_20261128": {
+    "nsc_mod_manager": {
+      "release": "2.1.2.1",
+      "tag_commit": "502c38d3ee832509f9ee3951b7d3339826538fec",
+      "xfbin_parser_blob": "faf79d588fd8beb3f5761faebedd2252853b2f2b"
+    },
+    "nsc_toolbox": {
+      "release": "2.1.2.1",
+      "tag_commit": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
+      "xfbin_parser_blob": "86c63708edf2698b5bc1c2a54c0480cce014b525"
+    },
+    "ultimate_storm_api": {
+      "commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
+      "movesetplus_blob": "d7c5dbbebd60415f8d304321f083897658a86146",
+      "parent_blob": "e96af51210e96926a7bdaa70c44b6645f1a2b2b6",
+      "command_29_new": true,
+      "commands_27_28_preexisting": true,
+      "pc_windows_mechanics_not_switch_abi": true
+    },
+    "pycri_codecs": {
+      "commit": "755055ee7b056c9c1aefc6505a3daa3e45e2e111",
+      "cpk_blob": "2ed2cbb2c6112124013ab52755dba8a443e91306",
+      "utf_blob": "d1662d140a48cae37a6696213ee441aed4076edb"
+    },
+    "rea_latest": {
+      "commit": "8e057e08d6e1a9590e745af39ad0d63aa46ba431",
+      "binary_diagnostics_blob": "76da9004df7abee2831a2b1d9bc32e99d0e03f1c",
+      "finding": "ELF64 little-endian AArch64 target support on Linux x64 host; not live Switch NSO/runtime evidence"
+    },
+    "switch_v170_original_main": {
+      "blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
+      "bytes": 27701509,
+      "sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+    }
   }
 }
