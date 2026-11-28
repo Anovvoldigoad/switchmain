@@ -11,6 +11,8 @@ from portlib.native_cpk_graph import MAIN_SHA256
 from portlib.fileload_x20_provenance import (
     inspect,
     trace_x20_reaching_definitions,
+    trace_register_reaching_definitions,
+    _trace_register_source_chain,
 )
 
 
@@ -179,6 +181,123 @@ def synthetic_boundaries():
     )
 
 
+
+
+def synthetic_memory_source_registers():
+    # MOV X0,X1; CMP X0,X8; query before BL.
+    copied = bytearray(0x40)
+    put_word(copied, 0x00, 0xAA0103E0)
+    put_word(copied, 0x04, 0xEB08001F)
+    result = trace_register_reaching_definitions(
+        copied, 0, 0, 0x20, 0x08, "x0"
+    )
+    assert result["status"] == "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+    assert result["reaching_definitions"][0]["site"] == "0x0"
+    assert result["reaching_definitions"][0]["read_registers"] == ["x1"]
+    assert result["non_writing_compare_sites"] == ["0x4"]
+    assert result["register_value_resolved"] is False
+
+    # LDR X22,[X19,#0xf0] exposes the address base, not the loaded value.
+    loaded = bytearray(0x40)
+    put_word(loaded, 0x00, 0xF9407A76)
+    result = trace_register_reaching_definitions(
+        loaded, 0, 0, 0x20, 0x04, "x22"
+    )
+    definition = result["reaching_definitions"][0]
+    assert definition["site"] == "0x0"
+    assert definition["kind"] == "MEMORY_LOAD_DEFINITION"
+    assert definition["read_registers"] == ["x19"]
+    assert definition["memory_operands"] == [{
+        "operand_index": 1, "base": "x19", "index": None, "displacement": 0xF0
+    }]
+    assert definition["runtime_value_verified"] is False
+
+    # A W-register write is the same architectural X-register definition.
+    narrow = bytearray(0x40)
+    put_word(narrow, 0x00, 0x2A1303F6)  # MOV W22,W19
+    result = trace_register_reaching_definitions(
+        narrow, 0, 0, 0x20, 0x04, "x22"
+    )
+    assert result["reaching_definitions"][0]["site"] == "0x0"
+    assert result["reaching_definitions"][0]["read_registers"] == ["x19"]
+
+    # Calls clobber the queried register; no AAPCS64 preservation is assumed.
+    called = bytearray(0x40)
+    put_word(called, 0x00, 0xAA0103E0)
+    put_word(called, 0x04, 0xD63F0100)  # BLR X8
+    result = trace_register_reaching_definitions(
+        called, 0, 0, 0x20, 0x08, "x0"
+    )
+    assert result["status"] == "OPAQUE_CALL_BARRIER_REACHES_QUERY"
+    assert result["call_barrier_sites"] == ["0x4"]
+    assert result["reaching_definitions"][0]["kind"] == (
+        "OPAQUE_CALL_REGISTER_CLOBBER_NO_ABI_ASSUMPTION"
+    )
+
+    # Two branch-local definitions remain distinct at the join.
+    joined = bytearray(0x40)
+    put_word(joined, 0x00, encode_b_cond(0x00, 0x0C))
+    put_word(joined, 0x04, 0xAA0103E0)  # MOV X0,X1
+    put_word(joined, 0x08, encode_b(0x08, 0x10))
+    put_word(joined, 0x0C, 0xAA0203E0)  # MOV X0,X2
+    result = trace_register_reaching_definitions(
+        joined, 0, 0, 0x20, 0x10, "x0"
+    )
+    assert result["status"] == "MULTIPLE_EXPLICIT_DEFINITIONS_WITHIN_BOUNDED_WINDOW"
+    assert [row["site"] for row in result["reaching_definitions"]] == [
+        "0x4", "0xc"
+    ]
+
+    # Follow two source-register edges without resolving values.
+    chain_code = bytearray(0x40)
+    put_word(chain_code, 0x00, 0xAA0103E0)  # MOV X0,X1
+    put_word(chain_code, 0x04, 0xAA0003F6)  # MOV X22,X0
+    chain = _trace_register_source_chain(
+        chain_code, 0, 0, 0x20, 0x08, "x22"
+    )
+    first = chain["trace"]["reaching_definitions"][0]
+    assert first["site"] == "0x4"
+    second = chain["source_chains"][0]["origin"]
+    assert second["register"] == "x0"
+    assert second["trace"]["reaching_definitions"][0]["site"] == "0x0"
+    third = second["source_chains"][0]["origin"]
+    assert third["register"] == "x1"
+    assert third["trace"]["status"] == (
+        "REGISTER_REMAINS_UNKNOWN_FROM_BOUNDED_WINDOW_ENTRY"
+    )
+
+    expect_reject(
+        lambda: trace_register_reaching_definitions(
+            copied, 0, 0, 0x20, 0x21, "x0"
+        ),
+        "unaligned register query",
+    )
+    expect_reject(
+        lambda: trace_register_reaching_definitions(
+            copied, 0, 0, 0x20, 0x20, "x0"
+        ),
+        "register query at exclusive coverage end",
+    )
+    short = bytearray(0x20)
+    expect_reject(
+        lambda: trace_register_reaching_definitions(
+            short, 0, 0, 0x24, 0x08, "x0"
+        ),
+        "register coverage outside text",
+    )
+    expect_reject(
+        lambda: trace_register_reaching_definitions(
+            copied, 0, 0, 0x20, 0x08, "x31"
+        ),
+        "unsupported register",
+    )
+    expect_reject(
+        lambda: trace_register_reaching_definitions(
+            copied, 0, 0, 0x20, 0x08, "x0", 0
+        ),
+        "zero register window",
+    )
+
 def run(main, output):
     synthetic_unique_definition()
     synthetic_compare_alias_does_not_write_x20()
@@ -186,6 +305,7 @@ def run(main, output):
     synthetic_multiple_definitions_and_call_barrier()
     synthetic_indirect_and_out_of_window_edges()
     synthetic_boundaries()
+    synthetic_memory_source_registers()
 
     report = inspect(main.read_bytes())
     assert report["original_main_sha256"] == MAIN_SHA256
@@ -270,6 +390,32 @@ def run(main, output):
         and row.get("operands") == "w20, [x19, #0xf0]"
         for row in definitions
     )
+    expected_memory_bases = {
+        "0xb93d4": ("x0", 0x150),
+        "0xbb298": ("x0", 0x150),
+        "0xbc06c": ("x0", 0x150),
+        "0x45b690": ("x22", 0x6DA8),
+        "0x1194114": ("x19", 0xF0),
+    }
+    observed_memory_sources = {}
+    for load in report["memory_source_loads"]:
+        for operand in load["memory_operands"]:
+            if operand.get("base") is not None:
+                observed_memory_sources.setdefault(load["site"], set()).add(
+                    (operand["base"], operand["displacement"])
+                )
+            for origin in operand["register_origins"].values():
+                trace = origin["trace"]
+                assert trace["register_value_resolved"] is False
+                assert trace["external_inbound_edges_scanned"] is False
+                assert trace["function_identity_verified"] is False
+    for site, expected in expected_memory_bases.items():
+        assert expected in observed_memory_sources.get(site, set())
+    assert set(expected_memory_bases).issubset(observed_memory_sources)
+    assert report["memory_source_chain_max_depth"] == 2
+    assert report["limits"]["memory_source_register_values_resolved"] is False
+    assert report["limits"]["loaded_memory_values_resolved"] is False
+
     output.mkdir(parents=True, exist_ok=True)
     (output / "native_fileload_x20_provenance.json").write_text(
         json.dumps(report, indent=2) + "\n"
@@ -282,6 +428,13 @@ def run(main, output):
                                sort_keys=True),
         "cmp_alias_sites", sum(len((row.get("x20_reaching_definitions") or {}).get("non_writing_compare_sites", [])) for row in report["callers"]),
         "NO_FUNCTION_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
+    )
+    print(
+        "PINNED_FILELOAD_X20_MEMORY_SOURCES_PASS",
+        "loads", report["memory_source_load_count"],
+        "register_traces", report["memory_source_register_trace_count"],
+        "chain_depth", report["memory_source_chain_max_depth"],
+        "NO_RUNTIME_VALUES_NO_ABI_NO_OWNER_NO_UZUY",
     )
 
 
