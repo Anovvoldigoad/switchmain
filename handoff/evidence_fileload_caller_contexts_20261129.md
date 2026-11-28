@@ -50,3 +50,13 @@ All references below were fetched from their GitHub repositories during this exe
 - `native_fileload_registration_target.py` blob `99044155b3ddb50c4bbbae4154baac730f2187ed`
 
 No runtime hook, original game byte, CPK archive, or release flag is changed by this analysis.
+
+## Exact-main CI result (run 46187233478)
+
+- Job `141109750984` completed `success`; the raw job log was inspected.
+- Marker: `PINNED_FILELOAD_CALLER_CONTEXTS_PASS direct_bl 26 unique_fde 26 unmapped 0 ambiguous 0 traced 26 cfi 26`.
+- All 26 BL candidates map to one FDE; all 26 CFI states decode; all 26 receive X0/X1/X8 bounded traces.
+- X0: 19 unique explicit definitions, 7 opaque-call barriers. X1: 26 unique explicit definitions (19 register copies, 5 immediate copies, 2 memory loads). X8: 26 opaque-call barriers. Zero decode gaps; one out-of-window edge per register trace.
+- The report's CFA SP offsets are 0x20 for 17 callsites, 0x30 for 8, and 0x90 for 1. These are per-callsite unwind facts only.
+- Artifact ID `15279759015`, ZIP SHA-256 `b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea`; JSON report size 473,235 bytes.
+- Release flag guard run `46187233345`, job `141109750595`, completed success and raw log inspected. The broad foundation run `46187233311` / job `141109750569` was still in progress when recorded; do not treat it as passed without its own raw log.

@@ -3,31 +3,30 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Always resolve the current branch HEAD directly before editing. Do not trust the SHA in this file or overwrite concurrent work. The previous parent before the 2026-11-29 caller-context slice was `99e22dcc23235942872cbb1f1eae17e3d03240fe`; the implementation commit SHA and CI run/job are resolved in `handoff/checkpoint.json` after commit/CI completion.
+Resolve the branch HEAD directly before every edit. The last verified code commit is `d0e9b2630bd4fbefcad4765ae66a0797244f383e`; the current branch may contain a documentation/workflow sync commit after it. Read `handoff/checkpoint.json` -> `latest_execution`, `latest_verified_code_ci`, and `next_execution` for exact evidence. Never overwrite a changed HEAD.
 
-## Current engineering focus
+## Verified latest slice
 
-The latest slice adds a read-only exact-main inventory of all 26 direct BL word candidates to FileLoad target `0x116b82c`:
-- `tools/portlib/native_fileload_callers.py`
-- `tests/test_native_fileload_callers.py`
-- `.github/workflows/verify-fileload-callers.yml`
-- `handoff/evidence_fileload_caller_contexts_20261129.md`
+Read-only FileLoad direct caller-context analysis for target `0x116b82c`:
+- 26/26 direct BL word candidates mapped to unique FDE unwind coverage.
+- 26/26 callsite CFI states decoded.
+- 26/26 bounded X0/X1/X8 traces completed.
+- X0: 19 unique explicit definitions, 7 opaque-call barriers.
+- X1: 19 register copies, 5 immediate copies, 2 memory loads.
+- X8: 26 opaque-call barriers.
+- Dedicated push workflow run [46187233478](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233478), job `141109750984`, completed success; raw log inspected.
+- Machine-readable artifact [FILELOAD_CALLER_CONTEXTS_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233478/artifacts/15279759015), artifact ID `15279759015`, ZIP SHA-256 `b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea`.
+- Release-flag guard run [46187233345](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233345), job `141109750595`, completed success; raw log inspected.
+- The broad foundation workflow was incidentally triggered by the old wildcard (run `46187233311`, job `141109750569`); it was still running when this checkpoint was written. Do not claim it passed without reading its completed raw log.
 
-At the time of this handoff it is `IMPLEMENTED_PENDING_CI`. Read the checkpoint's `latest_execution` and `pending_ci`; inspect the actual Actions run and raw job log. Do not mark PASS from a workflow badge. If CI fails, inspect the raw failing step, fix the root cause, and rerun.
+## Next engineering slice
 
-## Mandatory safety boundary
+Use the 26-caller artifact to prioritize unresolved contexts, then separately trace nested direct call `0x12155a0` and both conditional edges around the FileLoad `LDR X2,[X8,#0x58]` / `BR X2` corridor. Keep calls opaque, retain branch/decode gaps and per-window hashes, and avoid function-identity/ABI inference. Continue the incomplete BSS [0x4371800,0x4371A00) writer census after the call graph is sufficiently bounded.
 
-- The pinned original Switch v1.70 `main` SHA-256 is `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
-- Direct BL word candidates are not proof of caller reachability. FDE ranges are unwind coverage, not function starts/extents. Bounded X0/X1/X8 reaching definitions are not runtime register values or semantic arguments.
-- Keep opaque calls as clobber barriers; never assume callee-saved registers or infer C++ ABI from Windows PC source.
-- Do not install a hook or write game runtime until callback identity, object type, ABI, ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are independently proven from pinned Switch bytes and evidence.
+## Safety invariants
+
+- Original Switch v1.70 `main` SHA-256: `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Direct BL candidates are not reachability proof; FDEs are unwind coverage, not function identity; GPR definitions are not runtime values or semantic arguments.
+- No runtime hook or game-byte modification until callback, object type, ABI, ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are proven from pinned Switch evidence.
 - Preserve Sakura aura107 and Event236 marker `0x4E53 + 0x2A`, including Event236 without marker.
-- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, and `emulator_tested=false` until the specific installable artifact passes Uzuy.
-
-## Next safe slice
-
-Use the 26-caller report to select unresolved contexts, then separately trace nested direct call `0x12155a0` and both conditional edges around the `LDR X2,[X8,#0x58]` / `BR X2` corridor. Keep all call/indirect edges bounded and falsifiable. If a trace cannot resolve a source, record it as unresolved rather than guessing. After that, continue the incomplete BSS [0x4371800,0x4371A00) writer census. Do not repeat already-PASS slices unless their source, tests, dependencies or pinned main change.
-
-## Required closeout
-
-Update source/tests/workflow/status/progress/checkpoint/this prompt and `SOURCE_SHA256SUMS.txt`. Commit through create_tree/create_commit and update_ref with expected HEAD and force=false. Verify the final HEAD, push-triggered workflow runs, job IDs and raw logs. Keep all runtime/emulator/gameplay flags false.
+- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false` until the specific installable artifact passes Uzuy.
