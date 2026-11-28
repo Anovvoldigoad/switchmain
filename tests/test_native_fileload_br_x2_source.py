@@ -7,7 +7,7 @@ from pathlib import Path
 from portlib.fileload_x20_provenance import _trace_register_source_chain
 from portlib.native_cpk_graph import MAIN_SHA256
 from portlib.native_fileload_br_x2_source import (
-    DISPATCH_BRANCH_PC, DISPATCH_COVERAGE_END, DISPATCH_LOAD_PC,
+    DISPATCH_BRANCH_PC, DISPATCH_COVERAGE_END,
     HELPER_CALL_TARGET, decode_dispatch_pair, inspect,
 )
 
@@ -113,7 +113,7 @@ def run(main, output):
     assert report["original_main_sha256"] == MAIN_SHA256
     assert report["original_main_bytes"] == 27701509
     dispatch = report["dispatch"]
-    assert dispatch["load_site"] == hex(DISPATCH_LOAD_PC)
+    assert int(dispatch["load_site"], 16) < DISPATCH_BRANCH_PC
     assert dispatch["branch_site"] == hex(DISPATCH_BRANCH_PC)
     assert dispatch["base_register"] == "x8"
     assert dispatch["target_register"] == "x2"
@@ -126,7 +126,7 @@ def run(main, output):
     assert report["scope"]["loaded_memory_values_resolved"] is False
     x8 = report["x8_address_base_source"]["trace"]
     assert x8["register"] == "x8"
-    assert x8["query_pc"] == hex(DISPATCH_LOAD_PC)
+    assert x8["query_pc"] == dispatch["load_site"]
     assert x8["window_start"] == hex(HELPER_CALL_TARGET)
     for key in ("br_x2_target_resolved", "native_consumer_abi_verified",
                 "ownership_lifecycle_verified", "archive_precedence_verified",

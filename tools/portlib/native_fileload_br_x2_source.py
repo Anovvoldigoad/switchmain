@@ -7,7 +7,6 @@ from .fileload_x20_provenance import _trace_register_source_chain
 from .native_fileopen_import import _read_image
 
 HELPER_CALL_TARGET = 0x116B390
-DISPATCH_LOAD_PC = 0x116B3CC
 DISPATCH_BRANCH_PC = 0x116B3D0
 DISPATCH_COVERAGE_END = DISPATCH_BRANCH_PC + 4
 DISPATCH_BASE_REGISTER = "x8"
@@ -69,9 +68,9 @@ def decode_dispatch_pair(text, load_pc, branch_pc, base_register="x8",
     }
 
 
-def _find_x8_source(dispatch_trace):
+def _find_x8_source(dispatch_trace, load_pc):
     for row in dispatch_trace.get("source_chains", []):
-        if (row.get("definition_site") == hex(DISPATCH_LOAD_PC)
+        if (row.get("definition_site") == hex(load_pc)
                 and row.get("source_register") == DISPATCH_BASE_REGISTER):
             return row["origin"]
     raise ValueError("The X2 load does not expose its X8 address-base dependency")
@@ -89,10 +88,6 @@ def inspect(nso):
     text = rows[0][1]
     if DISPATCH_COVERAGE_END > len(text):
         raise ValueError("Pinned dispatch window is outside original text")
-    dispatch = decode_dispatch_pair(
-        text, DISPATCH_LOAD_PC, DISPATCH_BRANCH_PC,
-        DISPATCH_BASE_REGISTER, DISPATCH_TARGET_REGISTER, DISPATCH_DISPLACEMENT,
-    )
     # The call-target window is bounded evidence, not a proven function extent.
     dispatch_trace = _trace_register_source_chain(
         text, 0, HELPER_CALL_TARGET, DISPATCH_COVERAGE_END,
@@ -101,12 +96,22 @@ def inspect(nso):
     target_definitions = dispatch_trace["trace"]["reaching_definitions"]
     load_definitions = [
         row for row in target_definitions
-        if row.get("site") == hex(DISPATCH_LOAD_PC)
-        and row.get("kind") == "MEMORY_LOAD_DEFINITION"
+        if row.get("kind") == "MEMORY_LOAD_DEFINITION"
+        and row.get("mnemonic") == "ldr"
+        and any(
+            memory.get("base") == DISPATCH_BASE_REGISTER
+            and memory.get("displacement") == DISPATCH_DISPLACEMENT
+            for memory in row.get("memory_operands", [])
+        )
     ]
     if len(load_definitions) != 1:
-        raise ValueError("The exact X2 memory-load definition was not reproduced")
-    x8_source = _find_x8_source(dispatch_trace)
+        raise ValueError("Expected one reaching LDR X2,[X8,#0x58] before BR X2")
+    load_pc = int(load_definitions[0]["site"], 16)
+    dispatch = decode_dispatch_pair(
+        text, load_pc, DISPATCH_BRANCH_PC,
+        DISPATCH_BASE_REGISTER, DISPATCH_TARGET_REGISTER, DISPATCH_DISPLACEMENT,
+    )
+    x8_source = _find_x8_source(dispatch_trace, load_pc)
     x8_trace = x8_source["trace"]
     return {
         "status": "PINNED_FILELOAD_BR_X2_SOURCE_STATIC_ONLY",
