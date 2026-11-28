@@ -1547,6 +1547,284 @@ def _bounded_reference_disassembly(text, site, window_bytes=DEFAULT_WINDOW_BYTES
 
 
 
+
+def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=TABLE_END):
+    """Summarize observed table writes without promoting bounded evidence to a global census."""
+    if not isinstance(cfg, dict):
+        raise ValueError("CFG report must be an object")
+    if (not isinstance(target_start, int) or isinstance(target_start, bool)
+            or not isinstance(target_end, int) or isinstance(target_end, bool)
+            or target_start < 0 or target_end <= target_start
+            or target_start % 8 or target_end % 8):
+        raise ValueError("Table range must be a positive, ordered, 8-byte-aligned range")
+
+    target_page = _target_page(target_start)
+    target_page_hex = _hex(target_page)
+    references = cfg.get("page_references")
+    direct_rows = cfg.get("direct_accesses")
+    indexed_rows = cfg.get("indexed_access_candidates")
+    candidate_pages = cfg.get("page_candidate_counts")
+    if not all(isinstance(value, list) for value in (
+            references, direct_rows, indexed_rows, candidate_pages)):
+        raise ValueError("CFG report is missing a required evidence array")
+
+    def parse_address(value, label):
+        if isinstance(value, str):
+            try:
+                result = int(value, 16)
+            except ValueError as error:
+                raise ValueError(label + " is not a hexadecimal address") from error
+        elif isinstance(value, int) and not isinstance(value, bool):
+            result = value
+        else:
+            raise ValueError(label + " is not an address")
+        if result < 0:
+            raise ValueError(label + " is negative")
+        return result
+
+    def parse_width(value, label):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ValueError(label + " must be a positive byte width")
+        return value
+
+    target_references = [
+        row for row in references
+        if isinstance(row, dict) and row.get("target_page") == target_page_hex
+    ]
+    target_candidate_count = next(
+        (row.get("candidate_reference_count") for row in candidate_pages
+         if isinstance(row, dict) and row.get("page") == target_page_hex),
+        None,
+    )
+    if (target_candidate_count is not None
+            and (not isinstance(target_candidate_count, int)
+                 or isinstance(target_candidate_count, bool)
+                 or target_candidate_count < 0)):
+        raise ValueError("Target-page candidate count is invalid")
+
+    direct_table_accesses = []
+    for row in direct_rows:
+        if not isinstance(row, dict):
+            raise ValueError("Direct access row is not an object")
+        direction = row.get("direction")
+        if direction not in ("read", "write"):
+            raise ValueError("Direct access direction is invalid")
+        start = parse_address(row.get("effective_address"), "Direct effective address")
+        width = parse_width(row.get("width_bytes"), "Direct access width")
+        end = start + width
+        if start < target_end and target_start < end:
+            witnesses = row.get("branch_path_witnesses", [])
+            if not isinstance(witnesses, list):
+                raise ValueError("Direct branch-path witnesses are invalid")
+            direct_table_accesses.append({
+                "site": str(row.get("site", "")),
+                "direction": direction,
+                "start": start,
+                "end_exclusive": end,
+                "width_bytes": width,
+                "branch_path_witnesses": witnesses,
+                "partially_outside_table": start < target_start or end > target_end,
+            })
+
+    indexed_table_accesses = []
+    for row in indexed_rows:
+        if not isinstance(row, dict):
+            raise ValueError("Indexed access row is not an object")
+        direction = row.get("direction")
+        if direction not in ("read", "write"):
+            raise ValueError("Indexed access direction is invalid")
+        base = parse_address(row.get("base_plus_displacement"),
+                             "Indexed base-plus-displacement")
+        width = parse_width(row.get("width_bytes"), "Indexed access width")
+        if base < target_end and target_start < base + width:
+            indexed_table_accesses.append({
+                "site": str(row.get("site", "")),
+                "direction": direction,
+                "base_plus_displacement": _hex(base),
+                "width_bytes": width,
+                "dynamic_index_terms": row.get("dynamic_index_terms", []),
+                "effective_address_resolved": row.get("effective_address_resolved") is True,
+            })
+
+    direct_writes = [
+        row for row in direct_table_accesses if row["direction"] == "write"
+    ]
+    direct_reads = [
+        row for row in direct_table_accesses if row["direction"] == "read"
+    ]
+    indexed_writes = [
+        row for row in indexed_table_accesses if row["direction"] == "write"
+    ]
+    indexed_reads = [
+        row for row in indexed_table_accesses if row["direction"] == "read"
+    ]
+
+    grouped_writes = {}
+    for row in direct_writes:
+        witnesses = row["branch_path_witnesses"]
+        if not witnesses:
+            grouped_writes.setdefault((), []).append(row)
+            continue
+        seen = set()
+        for witness in witnesses:
+            if not isinstance(witness, list) or any(
+                    not isinstance(site, str) for site in witness):
+                raise ValueError("Branch-path witness must be a list of site strings")
+            key = tuple(witness)
+            if key not in seen:
+                grouped_writes.setdefault(key, []).append(row)
+                seen.add(key)
+
+    sweeps = []
+    table_bytes = target_end - target_start
+    for witness, rows in sorted(grouped_writes.items(), key=lambda item: item[0]):
+        intervals = sorted(
+            (row["start"], row["end_exclusive"], row["site"])
+            for row in rows
+        )
+        cursor = target_start
+        unique_covered = 0
+        overlap_bytes = 0
+        gaps = []
+        outside_sites = []
+        for start, end, site in intervals:
+            if start < target_start or end > target_end:
+                outside_sites.append(site)
+            clipped_start = max(start, target_start)
+            clipped_end = min(end, target_end)
+            if clipped_start >= clipped_end:
+                continue
+            if clipped_start > cursor:
+                gaps.append((cursor, clipped_start))
+                unique_covered += clipped_end - clipped_start
+                cursor = clipped_end
+            elif clipped_start < cursor:
+                overlap_bytes += max(0, min(cursor, clipped_end) - clipped_start)
+                if clipped_end > cursor:
+                    unique_covered += clipped_end - cursor
+                    cursor = clipped_end
+            else:
+                unique_covered += clipped_end - clipped_start
+                cursor = clipped_end
+        if cursor < target_end:
+            gaps.append((cursor, target_end))
+        exact_cover = (
+            bool(intervals) and not gaps and overlap_bytes == 0
+            and not outside_sites and unique_covered == table_bytes
+        )
+        sweeps.append({
+            "branch_path_witness": list(witness),
+            "witnessed": bool(witness),
+            "write_count": len(rows),
+            "write_sites": sorted({row["site"] for row in rows}),
+            "write_intervals": [
+                {"site": site, "start": _hex(start),
+                 "end_exclusive": _hex(end), "width_bytes": end - start}
+                for start, end, site in intervals
+            ],
+            "written_bytes": sum(row["width_bytes"] for row in rows),
+            "unique_covered_bytes": unique_covered,
+            "overlap_bytes": overlap_bytes,
+            "gap_ranges": [
+                {"start": _hex(start), "end_exclusive": _hex(end)}
+                for start, end in gaps
+            ],
+            "out_of_range_write_sites": sorted(set(outside_sites)),
+            "exact_cover": exact_cover,
+            "witnessed_exact_cover": bool(witness) and exact_cover,
+        })
+
+    target_out_of_window_edges = sum(
+        len(row.get("out_of_window_edges", [])) for row in target_references
+    )
+    target_state_budget = sum(
+        bool(row.get("state_budget_exceeded")) for row in target_references
+    )
+    target_undecodable = sum(
+        len(row.get("undecodable_words", [])) for row in target_references
+    )
+    global_state_budget = sum(
+        bool(row.get("state_budget_exceeded")) for row in references
+    )
+    copy_back_widenings = sum(
+        widening.get("update_kind") == "COPY_BACK_ADD_IMMEDIATE"
+        for row in references
+        for widening in row.get("dynamic_loop_widenings", [])
+    )
+    target_inventory_complete = (
+        cfg.get("target_page_reference_budget_complete") is True
+        and target_candidate_count is not None
+        and len(target_references) == target_candidate_count
+    )
+    target_cfg_complete = cfg.get("target_page_cfg_complete") is True
+    target_page_not_sampled = (
+        target_page_hex not in cfg.get("pages_sampled", [])
+        and target_page_hex not in cfg.get("pages_skipped", [])
+    )
+    complete_target_page_direct_writer_census = (
+        target_inventory_complete and target_cfg_complete
+        and target_page_out_of_window_edges == 0
+        and target_state_budget == 0 and target_undecodable == 0
+        and not indexed_writes and target_page_not_sampled
+    )
+    blockers = []
+    if target_out_of_window_edges:
+        blockers.append("target_page_out_of_window_edges_not_followed")
+    if global_state_budget:
+        blockers.append("pointer_page_state_budget_exhausted")
+    if cfg.get("dynamic_loop_widening_reference_count", 0):
+        blockers.append("unknown_bound_loop_widening_remains_symbolic")
+    if not cfg.get("pointer_alias_trace_complete"):
+        blockers.append("cross_page_pointer_alias_trace_incomplete")
+    blockers.extend([
+        "bss_or_heap_pointer_cells_without_relocations_not_scanned",
+        "runtime_pointer_values_not_resolved",
+    ])
+    if indexed_writes:
+        blockers.append("indexed_table_write_candidate_present")
+
+    sweeps_exact = bool(sweeps) and all(row["exact_cover"] for row in sweeps)
+    return {
+        "status": "OBSERVED_DIRECT_TABLE_WRITE_SWEEPS_STATIC_ONLY",
+        "scope": "bounded CFG references to the table ADRP page; not a global writer census",
+        "table_range": {
+            "base": _hex(target_start),
+            "end_exclusive": _hex(target_end),
+            "bytes": table_bytes,
+        },
+        "target_page_adrp_candidate_count": target_candidate_count,
+        "target_page_adrp_reference_count": len(target_references),
+        "target_page_adrp_reference_inventory_complete": target_inventory_complete,
+        "target_page_cfg_complete": target_cfg_complete,
+        "target_page_out_of_window_edge_count": target_out_of_window_edges,
+        "target_page_state_budget_reference_count": target_state_budget,
+        "target_page_undecodable_word_count": target_undecodable,
+        "global_state_budget_reference_count": global_state_budget,
+        "global_unknown_bound_loop_widening_reference_count": cfg.get(
+            "dynamic_loop_widening_reference_count", 0
+        ),
+        "global_unknown_bound_loop_widening_count": cfg.get(
+            "dynamic_loop_widening_count", 0
+        ),
+        "global_copy_back_loop_widening_count": copy_back_widenings,
+        "direct_table_access_count": len(direct_table_accesses),
+        "direct_table_read_count": len(direct_reads),
+        "direct_table_write_count": len(direct_writes),
+        "direct_table_read_sites": sorted({row["site"] for row in direct_reads}),
+        "direct_table_write_sites": sorted({row["site"] for row in direct_writes}),
+        "indexed_table_access_candidate_count": len(indexed_table_accesses),
+        "indexed_table_read_candidate_count": len(indexed_reads),
+        "indexed_table_write_candidate_count": len(indexed_writes),
+        "indexed_table_access_candidates": indexed_table_accesses,
+        "direct_table_write_sweeps": sweeps,
+        "bounded_direct_write_sweeps_exact": sweeps_exact,
+        "complete_target_page_direct_writer_census": complete_target_page_direct_writer_census,
+        "complete_global_writer_census": False,
+        "pointer_alias_trace_complete": cfg.get("pointer_alias_trace_complete") is True,
+        "global_census_blockers": blockers,
+    }
+
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -1566,6 +1844,7 @@ def inspect(nso):
     pages = {_target_page(TABLE_START)}
     pages.update(cell & ~0xFFF for cell in pointer_cells)
     cfg = scan_address_pages_cfg(text, pages, pointer_cells)
+    direct_table_write_footprints = summarize_table_write_footprints(cfg)
     target_page_refs = [
         row for row in cfg["page_references"]
         if row["target_page"] == _hex(_target_page(TABLE_START))
@@ -1641,6 +1920,7 @@ def inspect(nso):
         "pointer_page_sampling": cfg["pages_sampled"],
         "target_page_counted_loop_disassembly": target_page_counted_loop_disassembly,
         "target_page_counted_slot_loops": target_page_counted_loops,
+        "direct_table_write_footprints": direct_table_write_footprints,
         "branch_cfg_scan": cfg,
         "analysis_scope": {
             "all_aligned_adrp_words_for_selected_pages_scanned": True,

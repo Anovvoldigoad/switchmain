@@ -21,6 +21,7 @@ from portlib.native_fileload_table_cfg import (
     _detect_backedge_induction,
     MAX_REFERENCES,
     MAX_REFERENCES_PER_PAGE,
+    summarize_table_write_footprints,
 )
 
 
@@ -1042,6 +1043,149 @@ def synthetic_limits():
     ), "zero per-page reference budget")
 
 
+
+def synthetic_table_write_footprints():
+    def build():
+        return {
+            "target_page_reference_budget_complete": True,
+            "target_page_cfg_complete": True,
+            "page_candidate_counts": [
+                {"page": "0x1000", "candidate_reference_count": 1},
+            ],
+            "page_references": [{
+                "target_page": "0x1000",
+                "site": "0x80",
+                "state_budget_exceeded": False,
+                "out_of_window_edges": [],
+                "undecodable_words": [],
+                "dynamic_loop_widenings": [],
+            }],
+            "direct_accesses": [
+                {"site": "0x40", "direction": "write",
+                 "effective_address": "0x1010", "width_bytes": 16,
+                 "branch_path_witnesses": [["0x30"]]},
+                {"site": "0x44", "direction": "write",
+                 "effective_address": "0x1000", "width_bytes": 16,
+                 "branch_path_witnesses": [["0x30"]]},
+                {"site": "0x48", "direction": "write",
+                 "effective_address": "0x1010", "width_bytes": 16,
+                 "branch_path_witnesses": [["0x50"]]},
+                {"site": "0x4c", "direction": "write",
+                 "effective_address": "0x1000", "width_bytes": 16,
+                 "branch_path_witnesses": [["0x50"]]},
+                {"site": "0x54", "direction": "read",
+                 "effective_address": "0x1000", "width_bytes": 8,
+                 "branch_path_witnesses": []},
+            ],
+            "indexed_access_candidates": [{
+                "site": "0x58", "direction": "read",
+                "base_plus_displacement": "0x1000", "width_bytes": 8,
+                "dynamic_index_terms": [{"register": "w1", "scale": 8}],
+                "effective_address_resolved": False,
+            }],
+            "pages_sampled": [],
+            "pages_skipped": [],
+            "pointer_alias_trace_complete": False,
+            "dynamic_loop_widening_reference_count": 1,
+            "dynamic_loop_widening_count": 2,
+        }
+
+    positive = summarize_table_write_footprints(build(), 0x1000, 0x1020)
+    assert positive["bounded_direct_write_sweeps_exact"] is True
+    assert positive["direct_table_write_count"] == 4
+    assert positive["direct_table_read_count"] == 1
+    assert positive["indexed_table_read_candidate_count"] == 1
+    assert positive["indexed_table_write_candidate_count"] == 0
+    assert len(positive["direct_table_write_sweeps"]) == 2
+    assert all(row["exact_cover"] for row in positive["direct_table_write_sweeps"])
+    assert all(row["written_bytes"] == 32
+               and row["unique_covered_bytes"] == 32
+               and row["overlap_bytes"] == 0
+               and row["gap_ranges"] == []
+               for row in positive["direct_table_write_sweeps"])
+    assert positive["complete_global_writer_census"] is False
+
+    gap = build()
+    gap["direct_accesses"] = [
+        row for row in gap["direct_accesses"]
+        if not (row["site"] == "0x40")
+    ]
+    gap_result = summarize_table_write_footprints(gap, 0x1000, 0x1020)
+    gap_sweep = next(row for row in gap_result["direct_table_write_sweeps"]
+                     if row["branch_path_witness"] == ["0x30"])
+    assert gap_sweep["exact_cover"] is False
+    assert gap_sweep["gap_ranges"] == [
+        {"start": "0x1010", "end_exclusive": "0x1020"}
+    ]
+
+    overlap = build()
+    overlap["direct_accesses"].append({
+        "site": "0x60", "direction": "write",
+        "effective_address": "0x1008", "width_bytes": 16,
+        "branch_path_witnesses": [["0x30"]],
+    })
+    overlap_result = summarize_table_write_footprints(
+        overlap, 0x1000, 0x1020
+    )
+    overlap_sweep = next(row for row in overlap_result["direct_table_write_sweeps"]
+                         if row["branch_path_witness"] == ["0x30"])
+    assert overlap_sweep["exact_cover"] is False
+    assert overlap_sweep["overlap_bytes"] > 0
+
+    partial = build()
+    partial["direct_accesses"][1]["effective_address"] = "0xff8"
+    partial_result = summarize_table_write_footprints(
+        partial, 0x1000, 0x1020
+    )
+    partial_sweep = next(row for row in partial_result["direct_table_write_sweeps"]
+                         if row["branch_path_witness"] == ["0x30"])
+    assert partial_sweep["exact_cover"] is False
+    assert partial_sweep["out_of_range_write_sites"] == ["0x44"]
+
+    indexed_write = build()
+    indexed_write["indexed_access_candidates"][0]["direction"] = "write"
+    indexed_write_result = summarize_table_write_footprints(
+        indexed_write, 0x1000, 0x1020
+    )
+    assert indexed_write_result["indexed_table_write_candidate_count"] == 1
+    assert indexed_write_result["complete_target_page_direct_writer_census"] is False
+
+    out_of_window = build()
+    out_of_window["page_references"][0]["out_of_window_edges"] = [
+        {"from": "0x90", "kind": "conditional", "target": "0x2000"}
+    ]
+    out_result = summarize_table_write_footprints(
+        out_of_window, 0x1000, 0x1020
+    )
+    assert out_result["target_page_out_of_window_edge_count"] == 1
+    assert out_result["complete_target_page_direct_writer_census"] is False
+
+    state_budget = build()
+    state_budget["page_references"][0]["state_budget_exceeded"] = True
+    budget_result = summarize_table_write_footprints(
+        state_budget, 0x1000, 0x1020
+    )
+    assert budget_result["target_page_state_budget_reference_count"] == 1
+    assert budget_result["complete_target_page_direct_writer_census"] is False
+
+    bad_width = build()
+    bad_width["direct_accesses"][0]["width_bytes"] = 0
+    expect_reject(lambda: summarize_table_write_footprints(
+        bad_width, 0x1000, 0x1020
+    ), "zero-width direct write")
+    bad_direction = build()
+    bad_direction["direct_accesses"][0]["direction"] = "execute"
+    expect_reject(lambda: summarize_table_write_footprints(
+        bad_direction, 0x1000, 0x1020
+    ), "unknown direct access direction")
+    expect_reject(lambda: summarize_table_write_footprints(
+        build(), 0x1001, 0x1020
+    ), "unaligned table start")
+    expect_reject(lambda: summarize_table_write_footprints(
+        build(), 0x1000, 0x1000
+    ), "empty table range")
+
+
 def run(main, output):
     synthetic_branch_path_write()
     synthetic_equivalent_branch_histories_merge()
@@ -1061,6 +1205,7 @@ def run(main, output):
     synthetic_pointer_page_budget_fail_closed()
     synthetic_pointer_page_sampling()
     synthetic_limits()
+    synthetic_table_write_footprints()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1072,6 +1217,65 @@ def run(main, output):
     assert report["table"]["base"] == hex(TABLE_START)
     assert report["table"]["end_exclusive"] == hex(TABLE_END)
     cfg = report["branch_cfg_scan"]
+    direct = report["direct_table_write_footprints"]
+    assert direct["status"] == "OBSERVED_DIRECT_TABLE_WRITE_SWEEPS_STATIC_ONLY"
+    assert direct["table_range"] == {
+        "base": hex(TABLE_START),
+        "end_exclusive": hex(TABLE_END),
+        "bytes": TABLE_END - TABLE_START,
+    }
+    assert direct["target_page_adrp_candidate_count"] == 89
+    assert direct["target_page_adrp_reference_count"] == 89
+    assert direct["target_page_adrp_reference_inventory_complete"] is True
+    assert direct["target_page_cfg_complete"] is True
+    assert direct["target_page_out_of_window_edge_count"] == 96
+    assert direct["target_page_state_budget_reference_count"] == 0
+    assert direct["target_page_undecodable_word_count"] == 0
+    assert direct["global_state_budget_reference_count"] == 3
+    assert direct["global_unknown_bound_loop_widening_reference_count"] == 1032
+    assert direct["global_unknown_bound_loop_widening_count"] == 1432
+    assert direct["global_copy_back_loop_widening_count"] == 5
+    assert direct["direct_table_access_count"] == 34
+    assert direct["direct_table_read_count"] == 2
+    assert direct["direct_table_write_count"] == 32
+    assert direct["direct_table_read_sites"] == ["0x116b8a0", "0x116b924"]
+    assert direct["indexed_table_access_candidate_count"] == 9
+    assert direct["indexed_table_read_candidate_count"] == 9
+    assert direct["indexed_table_write_candidate_count"] == 0
+    assert direct["bounded_direct_write_sweeps_exact"] is True
+    assert len(direct["direct_table_write_sweeps"]) == 2
+    assert {
+        tuple(row["branch_path_witness"])
+        for row in direct["direct_table_write_sweeps"]
+    } == {("0x116b8b0",), ("0x116b934",)}
+    for sweep in direct["direct_table_write_sweeps"]:
+        assert sweep["witnessed_exact_cover"] is True
+        assert sweep["write_count"] == 16
+        assert len(sweep["write_intervals"]) == 16
+        assert [int(row["start"], 16) for row in sweep["write_intervals"]] == list(
+            range(TABLE_START, TABLE_END, 32)
+        )
+        assert all(row["end_exclusive"] == hex(int(row["start"], 16) + 32)
+                   and row["width_bytes"] == 32
+                   for row in sweep["write_intervals"])
+        assert sweep["written_bytes"] == 512
+        assert sweep["unique_covered_bytes"] == 512
+        assert sweep["overlap_bytes"] == 0
+        assert sweep["gap_ranges"] == []
+        assert sweep["out_of_range_write_sites"] == []
+        assert sweep["exact_cover"] is True
+    assert direct["complete_target_page_direct_writer_census"] is False
+    assert direct["complete_global_writer_census"] is False
+    assert direct["pointer_alias_trace_complete"] is False
+    assert "target_page_out_of_window_edges_not_followed" in (
+        direct["global_census_blockers"]
+    )
+    assert "pointer_page_state_budget_exhausted" in (
+        direct["global_census_blockers"]
+    )
+    assert "unknown_bound_loop_widening_remains_symbolic" in (
+        direct["global_census_blockers"]
+    )
     assert cfg["target_page_reference_budget_complete"] is True
     assert cfg["target_page_state_budget_exceeded"] is False
     assert cfg["target_page_cfg_complete"] is True
@@ -1219,6 +1423,10 @@ def run(main, output):
         "direct_accesses", len(cfg["direct_accesses"]),
         "indexed_accesses", len(cfg["indexed_access_candidates"]),
         "branch_path_writes", len(cfg["branch_path_table_writes"]),
+        "direct_table_write_sweeps", len(direct["direct_table_write_sweeps"]),
+        "direct_sweep_bytes_each", TABLE_END - TABLE_START,
+        "target_page_out_of_window_edges", direct["target_page_out_of_window_edge_count"],
+        "global_state_budget_refs", direct["global_state_budget_reference_count"],
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),
         "x29_aliases", sum(row["destination_register"] == "x29"
