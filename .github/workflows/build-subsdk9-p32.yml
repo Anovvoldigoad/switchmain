@@ -136,7 +136,7 @@ jobs:
 
 
   x20-proof:
-    if: ${{ github.event_name != 'push' || contains(join(github.event.head_commit.modified, ','), 'tools/portlib/fileload_x20_provenance.py') || contains(join(github.event.head_commit.added, ','), 'tools/portlib/fileload_x20_provenance.py') || contains(join(github.event.head_commit.modified, ','), 'tests/test_fileload_x20_provenance.py') || contains(join(github.event.head_commit.added, ','), 'tests/test_fileload_x20_provenance.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main') }}
+    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'X20 reaching-definition') || contains(github.event.head_commit.modified, 'tools/portlib/fileload_x20_provenance.py') || contains(github.event.head_commit.added, 'tools/portlib/fileload_x20_provenance.py') || contains(github.event.head_commit.modified, 'tests/test_fileload_x20_provenance.py') || contains(github.event.head_commit.added, 'tests/test_fileload_x20_provenance.py') || contains(github.event.head_commit.modified, 'original/atmosphere/contents/0100FA10190A0000/exefs/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
