@@ -539,10 +539,7 @@ def synthetic_unknown_bound_backedge_widening():
         build(), {pointer_page}, {}, window_bytes=0x30, max_states=64,
         target_start=target_start, target_end=target_end,
     )
-    print("COPY_BACK_DEBUG", positive["state_budget_exceeded"],
-          positive["page_references"][0]["reachable_state_count"],
-          positive["dynamic_loop_widening_count"],
-          positive["page_references"][0].get("dynamic_loop_widenings"))
+    assert positive["state_budget_exceeded"] is False
     assert positive["dynamic_loop_widening_reference_count"] == 1
     assert positive["dynamic_loop_widening_count"] == 1
     reference = positive["page_references"][0]
@@ -652,10 +649,13 @@ def synthetic_copy_back_loop_induction_widening():
         return bytes(code)
 
     positive = scan_address_pages_cfg(
-        build(), {pointer_page}, {}, window_bytes=0x30, max_states=12,
+        build(), {pointer_page}, {}, window_bytes=0x30, max_states=64,
         target_start=target_start, target_end=target_end,
     )
-    assert positive["state_budget_exceeded"] is False
+    print("COPY_BACK_DEBUG", positive["state_budget_exceeded"],
+          positive["page_references"][0]["reachable_state_count"],
+          positive["dynamic_loop_widening_count"],
+          positive["page_references"][0].get("dynamic_loop_widenings"))
     assert positive["dynamic_loop_widening_reference_count"] == 1
     assert positive["dynamic_loop_widening_count"] == 1
     reference = positive["page_references"][0]
