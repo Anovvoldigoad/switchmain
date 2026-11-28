@@ -223,6 +223,53 @@ def run(main, output):
             "reaching_definitions", []
         )
     )
+    observed_compare_sites = sorted({
+        site
+        for caller in report["callers"]
+        for site in (caller.get("x20_reaching_definitions") or {}).get(
+            "non_writing_compare_sites", []
+        )
+    })
+    assert observed_compare_sites == [
+        "0x1175240", "0x119232c", "0x11923c4", "0x1194140",
+        "0x45b694", "0x45b6b4", "0xb93dc", "0xbb2a0", "0xbc074",
+    ]
+
+    expected_preceding_loads = {
+        "0xb93f0": ("0xb93d4", "ldp", "x20, x8, [x0, #0x150]"),
+        "0xbb2b4": ("0xbb298", "ldp", "x20, x8, [x0, #0x150]"),
+        "0xbc088": ("0xbc06c", "ldp", "x20, x8, [x0, #0x150]"),
+    }
+    for caller_site, (load_site, mnemonic, operands) in expected_preceding_loads.items():
+        definitions = callers_by_site[caller_site]["x20_reaching_definitions"][
+            "reaching_definitions"
+        ]
+        assert any(
+            row.get("site") == load_site
+            and row.get("mnemonic") == mnemonic
+            and row.get("operands") == operands
+            for row in definitions
+        )
+
+    for caller_site in ("0x45b7a4", "0x45b7b4"):
+        definitions = callers_by_site[caller_site]["x20_reaching_definitions"][
+            "reaching_definitions"
+        ]
+        assert any(
+            row.get("site") == "0x45b690"
+            and row.get("mnemonic") == "ldr"
+            and row.get("operands") == "x20, [x22, #0x6da8]"
+            for row in definitions
+        )
+    definitions = callers_by_site["0x1194168"]["x20_reaching_definitions"][
+        "reaching_definitions"
+    ]
+    assert any(
+        row.get("site") == "0x1194114"
+        and row.get("mnemonic") == "ldrh"
+        and row.get("operands") == "w20, [x19, #0xf0]"
+        for row in definitions
+    )
     output.mkdir(parents=True, exist_ok=True)
     (output / "native_fileload_x20_provenance.json").write_text(
         json.dumps(report, indent=2) + "\n"
