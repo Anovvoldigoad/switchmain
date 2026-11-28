@@ -2,7 +2,7 @@
 
 Date: 2026-11-29
 Branch: \`port/full-api-v170\`
-State: PENDING_CI_AFTER_IMPORT_FIX
+State: VERIFIED_STATIC_CI_ONLY (baseline run 46179385002 succeeded; exact assertions strengthened in this follow-up)_AFTER_IMPORT_FIX
 Implementation parent: \`1c3de4a0d752d7643deae6650adab98551dca38b\`
 
 ## Research-first primary sources
@@ -41,3 +41,12 @@ This static trace does not resolve the value loaded from \`[X8,#0x58]\`, the BR 
 
 - Run 46178770661 / job 141083384612 failed at module import before reading the pinned main. The raw job log shows `ImportError: cannot import name 'ARM64_OP_MEM' from 'capstone'`.
 - Root cause: Capstone 5.0.6 exports these operand constants from `capstone.arm64_const`. The import is corrected in the follow-up code commit. No binary hypothesis was tested by the failed run; the exact-main trace remains pending.
+
+
+## CI evidence
+
+- Baseline exact-main run: [Actions run 46179385002](https://github.com/Anovvoldigoad/switchmain/actions/runs/46179385002), job `141085267417`, conclusion SUCCESS; raw job log inspected.
+- Artifact: `FILELOAD_BR_X2_SOURCE_STATIC_EVIDENCE`, ID `15277190762`; ZIP SHA256 `f96725972bc7794c728fde015f350a1d989a94b6e05628571e377f27b1fb4949`.
+- Baseline report JSON SHA256 `3bf244e467705d237656adae5b5773cb0da5a81c1b2d947086d943e7aedc2f75`; source-manifest SHA256 `2ac0f6940baaecf00ae48018d32e0873e8bf97430ab1cddf57b8f2092bcaff13`.
+- The raw log emitted `PINNED_FILELOAD_BR_X2_SOURCE_PASS load 0x116b3c4 branch 0x116b3d0 x8_status UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW x8_defs 0x116b3bc x8_cfg_complete False`.
+- The report and source manifest were downloaded and inspected. This follow-up adds exact pinned assertions for the load/branch words, X8 definition and X0 opaque call; its own CI rerun is pending.

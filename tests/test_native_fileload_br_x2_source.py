@@ -113,8 +113,12 @@ def run(main, output):
     assert report["original_main_sha256"] == MAIN_SHA256
     assert report["original_main_bytes"] == 27701509
     dispatch = report["dispatch"]
-    assert int(dispatch["load_site"], 16) < DISPATCH_BRANCH_PC
-    assert dispatch["branch_site"] == hex(DISPATCH_BRANCH_PC)
+    assert dispatch["load_site"] == "0x116b3c4"
+    assert dispatch["load_word_le"] == "022d40f9"
+    assert dispatch["load_operands"] == "x2, [x8, #0x58]"
+    assert dispatch["branch_site"] == hex(DISPATCH_BRANCH_PC) == "0x116b3d0"
+    assert dispatch["branch_word_le"] == "40001fd6"
+    assert dispatch["branch_operands"] == "x2"
     assert dispatch["base_register"] == "x8"
     assert dispatch["target_register"] == "x2"
     assert dispatch["displacement"] == "0x58"
@@ -128,6 +132,24 @@ def run(main, output):
     assert x8["register"] == "x8"
     assert x8["query_pc"] == dispatch["load_site"]
     assert x8["window_start"] == hex(HELPER_CALL_TARGET)
+    assert x8["status"] == "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+    assert x8["window_cfg_complete"] is False
+    x8_defs = x8["reaching_definitions"]
+    assert len(x8_defs) == 1
+    assert x8_defs[0]["site"] == "0x116b3bc"
+    assert x8_defs[0]["word_le"] == "080040f9"
+    assert x8_defs[0]["operands"] == "x8, [x0]"
+    assert x8_defs[0]["memory_operands"][0]["base"] == "x0"
+    x0_trace = report["x8_address_base_source"]["source_chains"][0]["origin"]["trace"]
+    assert x0_trace["status"] == "OPAQUE_CALL_BARRIER_REACHES_QUERY"
+    assert x0_trace["reaching_definitions"][0]["site"] == "0x116b3b0"
+    assert x0_trace["reaching_definitions"][0]["operands"] == "#0x116b82c"
+    assert x8["call_barrier_sites"] == ["0x116b39c", "0x116b3a4", "0x116b3b0"]
+    edges = report["bounded_dispatch_register_trace"]["trace"]["out_of_window_edges"]
+    assert [(edge["site"], edge["target"]) for edge in edges] == [
+        ("0x116b3b4", "0x116b3d4"),
+        ("0x116b3b8", "0x116b3e0"),
+    ]
     for key in ("br_x2_target_resolved", "native_consumer_abi_verified",
                 "ownership_lifecycle_verified", "archive_precedence_verified",
                 "uzuy_runtime_tested", "native_hook_added"):
