@@ -7,8 +7,8 @@ from .fileload_x20_provenance import _trace_register_source_chain
 from .native_fileopen_import import _read_image
 
 HELPER_CALL_TARGET = 0x116B390
-DISPATCH_LOAD_PC = 0x116B3D0
-DISPATCH_BRANCH_PC = 0x116B3D4
+DISPATCH_LOAD_PC = 0x116B3CC
+DISPATCH_BRANCH_PC = 0x116B3D0
 DISPATCH_COVERAGE_END = DISPATCH_BRANCH_PC + 4
 DISPATCH_BASE_REGISTER = "x8"
 DISPATCH_TARGET_REGISTER = "x2"
@@ -36,7 +36,7 @@ def decode_dispatch_pair(text, load_pc, branch_pc, base_register="x8",
     load = _decode_one(text, load_pc)
     branch = _decode_one(text, branch_pc)
     if load.mnemonic.lower() != "ldr" or len(load.operands) != 2:
-        raise ValueError("Expected one 64-bit register-indirect LDR")
+        raise ValueError("Expected one 64-bit register-indirect LDR at %s; got %s %s" % (hex(load_pc), load.mnemonic, load.op_str))
     destination, memory = load.operands
     if (destination.type != ARM64_OP_REG
             or load.reg_name(destination.reg).lower() != target_register
@@ -48,7 +48,7 @@ def decode_dispatch_pair(text, load_pc, branch_pc, base_register="x8",
     if (branch.mnemonic.lower() != "br" or len(branch.operands) != 1
             or branch.operands[0].type != ARM64_OP_REG
             or branch.reg_name(branch.operands[0].reg).lower() != target_register):
-        raise ValueError("Expected BR through the loaded target register")
+        raise ValueError("Expected BR through %s at %s; got %s %s" % (target_register, hex(branch_pc), branch.mnemonic, branch.op_str))
     return {
         "load_site": hex(load_pc),
         "load_word_le": bytes(text[load_pc:load_pc + 4]).hex(),
