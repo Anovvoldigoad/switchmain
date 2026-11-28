@@ -2,6 +2,7 @@
 import argparse
 import json
 import struct
+from collections import Counter
 from pathlib import Path
 
 from portlib.native_cpk_graph import MAIN_SHA256
@@ -150,7 +151,48 @@ def run(main, output):
     assert report["call_target"] == hex(CALL_TARGET)
     assert report["direct_bl_inbound_count"] == EXPECTED_DIRECT_BL_COUNT == 26
     assert len(report["caller_contexts"]) == 26
-    assert report["summary"]["unique_fde_count"] + report["summary"]["unmapped_count"] + report["summary"]["ambiguous_count"] == 26
+    assert report["summary"]["unique_fde_count"] == 26
+    assert report["summary"]["unmapped_count"] == 0
+    assert report["summary"]["ambiguous_count"] == 0
+    assert report["summary"]["bounded_register_trace_count"] == 26
+    assert report["summary"]["decoded_callsite_cfi_count"] == 26
+    assert report["summary"]["all_direct_bl_candidates_have_unique_fde"] is True
+    assert report["summary"]["all_unique_fde_candidates_traced"] is True
+    expected_statuses = {
+        "x0": Counter({
+            "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW": 19,
+            "OPAQUE_CALL_BARRIER_REACHES_QUERY": 7,
+        }),
+        "x1": Counter({"UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW": 26}),
+        "x8": Counter({"OPAQUE_CALL_BARRIER_REACHES_QUERY": 26}),
+    }
+    for register, expected in expected_statuses.items():
+        actual = Counter(
+            row["register_context"]["registers"][register]["summary"]["status"]
+            for row in report["caller_contexts"]
+        )
+        assert actual == expected
+        assert sum(
+            len(row["register_context"]["registers"][register]["summary"]["decode_gaps"])
+            for row in report["caller_contexts"]
+        ) == 0
+        assert sum(
+            len(row["register_context"]["registers"][register]["summary"]["out_of_window_edges"])
+            for row in report["caller_contexts"]
+        ) == 1
+    x1_kinds = Counter(
+        kind
+        for row in report["caller_contexts"]
+        for kind in row["register_context"]["registers"]["x1"]["summary"]["reaching_definition_kinds"]
+    )
+    assert x1_kinds == Counter({
+        "REGISTER_COPY": 19,
+        "IMMEDIATE_COPY_VALUE_REQUIRES_ARCHITECTURAL_DECODE": 5,
+        "MEMORY_LOAD_DEFINITION": 2,
+    })
+    assert Counter(
+        row["callsite_cfi"]["cfa"]["offset"] for row in report["caller_contexts"]
+    ) == Counter({32: 17, 48: 8, 144: 1})
     for row in report["caller_contexts"]:
         if row["mapping_status"] == "UNIQUE_FDE_COVERAGE":
             assert row["fde_coverage"]["range_is_unwind_coverage_not_function_identity"] is True
@@ -158,6 +200,9 @@ def run(main, output):
                 assert set(row["register_context"]["registers"]) == set(CALLER_REGISTERS)
                 assert row["register_context"]["callee_saved_register_abi_assumed"] is False
             assert row["callsite_cfi"]["function_identity_verified"] is False
+            assert row["callsite_cfi"]["status"] == "DECODED_CFI_STATE"
+            assert row["callsite_cfi"]["fde_start"] == row["fde_coverage"]["start"]
+            assert row["callsite_cfi"]["fde_end_exclusive"] == row["fde_coverage"]["end_exclusive"]
         else:
             assert row["trace_status"] == "NOT_TRACED_NO_UNIQUE_FDE"
     assert report["scope"]["direct_branch_inventory_is_aligned_word_scan_not_reachability"] is True

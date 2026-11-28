@@ -36,7 +36,7 @@
     "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
     "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
     "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-    "implemented_this_change": "Read-only FileLoad caller-context slice verified on exact pinned Switch v1.70 main: 26/26 direct BL word candidates map to unique FDE unwind coverage; 26/26 callsite CFI states decode; all 26 receive bounded pre-BL X0/X1/X8 traces. X0: 19 unique explicit definitions, 7 opaque-call barriers. X1: 19 register copies, 5 immediate copies, 2 memory loads. X8: 26 opaque-call barriers. Host/static CI only; no reachability/function identity/argument semantics/native ABI/ownership/lifecycle/archive precedence claim.",
+    "implemented_this_change": "Exact-main FileLoad caller-context slice verified: 26/26 direct BL candidates have unique FDE coverage and decoded CFI; 26/26 bounded X0/X1/X8 traces. Added exact distribution assertions and foundation-workflow hash coverage; new regression hardening is pending CI. No runtime ABI, ownership/lifecycle, archive precedence or Uzuy claim.",
     "blocking_gaps": [
       "The direct BL target 0x116b82c is now statically bounded to a 72-byte FDE coverage range with 18 reachable instructions, two RET sites and 26 direct BL inbound sites. The first return's X0 comes from LDR X0,[X8,#0x28] after ADD X8,X8,W1,UXTW #3, but the incoming X8 base and loaded value are unknown; the second return writes X0 from XZR after opaque BL 0x12155a0. FDE is unwind coverage only, not function identity. No callback/object identity, native consumer ABI, ownership/lifecycle, lock/async, rollback/unbind/destructor or archive precedence is established.",
       "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -5407,7 +5407,13 @@
     "ci": "PENDING"
   },
   "latest_pending_code_commit": null,
-  "latest_pending_ci": null,
+  "latest_pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "9a79850df5acb80c524460903a43875d772c1e76",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "reason": "Exact pinned-main distribution and FDE/CFI assertions strengthened; rerun required."
+  },
   "crilayla_total_output_limit": {
     "status": "pending_ci",
     "parent_sha": "e4e08cc748b18d9ae8576862d1cd509a27f684b0",
@@ -5515,8 +5521,14 @@
     "proof": "proof-work/native_fileopen_external_edges.json",
     "next": "Inspect real unique external target path summaries, choose semantically likely caller/callee provenance; no hook until ABI and lifecycle proven."
   },
-  "pending_ci": null,
-  "last_parent_sha": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+  "pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "9a79850df5acb80c524460903a43875d772c1e76",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "reason": "Exact pinned-main distribution and FDE/CFI assertions strengthened; rerun required."
+  },
+  "last_parent_sha": "9a79850df5acb80c524460903a43875d772c1e76",
   "native_fileopen_call_free_witness": {
     "status": "PENDING_CI",
     "parent_sha": "91325517c4ff7b4eedfef0ce55bfdbf18a66c8fb",
@@ -6331,7 +6343,13 @@
     "ci_log_inspected": false,
     "next": "Read push Actions logs for HEAD; run regression and fix failures; no hook before native ABI proof"
   },
-  "latest_engineering_pending_ci": null,
+  "latest_engineering_pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "9a79850df5acb80c524460903a43875d772c1e76",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "reason": "Exact pinned-main distribution and FDE/CFI assertions strengthened; rerun required."
+  },
   "ordered_factory_atomic_publication": {
     "state": "PENDING_HEAD_CI",
     "source_commit": "4a882d11426a7c55dfbb0c5468aa3375d165c190",
@@ -6361,7 +6379,13 @@
     "original_main_rehashed": false,
     "next": "Inspect HEAD Foundation job log and resolve failures; trace original consumer lifecycle before hooks."
   },
-  "latest_pending_head_ci": null,
+  "latest_pending_head_ci": {
+    "state": "PENDING",
+    "parent_sha": "9a79850df5acb80c524460903a43875d772c1e76",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "reason": "Exact pinned-main distribution and FDE/CFI assertions strengthened; rerun required."
+  },
   "latest_execution": {
     "date": "2026-11-29",
     "slice": "FileLoad direct caller-context inventory for 26 BL candidates to 0x116b82c",
@@ -6398,7 +6422,7 @@
       "artifact_id": 15279759015,
       "artifact_sha256": "b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea"
     },
-    "verification_head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+    "verification_head": "9a79850df5acb80c524460903a43875d772c1e76",
     "metrics": {
       "direct_bl_inbound": 26,
       "unique_fde": 26,
@@ -6436,8 +6460,35 @@
     "broad_foundation": {
       "run_id": 46187233311,
       "job_id": 141109750569,
-      "state": "in_progress",
-      "raw_job_log_inspected": false
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps": 97,
+      "artifact_id": 15280565684,
+      "artifact_sha256": "8fd9237607344e808fe844099b83d414a514089a0f8c5a6f5f926b19a8c1bdb0"
+    },
+    "final_head_ci": {
+      "run_id": 46187652324,
+      "job_id": 141111070896,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "artifact_id": 15280895079,
+      "artifact_sha256": "3db8bbb7cd55a10b1a785d46a3268d09a1791f91ceb713a511e08ef5f06bd63f"
+    },
+    "final_head_release_flag_guard": {
+      "run_id": 46187652330,
+      "job_id": 141111071198,
+      "conclusion": "success",
+      "raw_job_log_inspected": true
+    },
+    "regression_hardening": {
+      "state": "PENDING_CI",
+      "changes": [
+        "all 26 unique FDE/CFI mappings",
+        "X0/X1/X8 exact status distributions",
+        "zero decode gaps and one out-of-window edge per register",
+        "CFI/FDE range equality",
+        "CFA offset histogram"
+      ]
     }
   },
   "latest_slice": {
@@ -7703,28 +7754,28 @@
   },
   "latest_verified_code_parent": "6d72c93ef72ea96c7b859658797f3fa2340dd939",
   "latest_verified_code_ci": {
-    "head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
-    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
-    "target_workflow": {
-      "run_id": 46187233478,
-      "job_id": 141109750984,
+    "head": "9a79850df5acb80c524460903a43875d772c1e76",
+    "implementation_head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+    "dedicated": {
+      "run_id": 46187652324,
+      "job_id": 141111070896,
       "conclusion": "success",
       "raw_job_log_inspected": true
     },
     "release_flag_guard": {
-      "run_id": 46187233345,
-      "job_id": 141109750595,
+      "run_id": 46187652330,
+      "job_id": 141111071198,
       "conclusion": "success",
       "raw_job_log_inspected": true
     },
     "broad_foundation": {
       "run_id": 46187233311,
       "job_id": 141109750569,
-      "state": "in_progress"
-    },
-    "artifact": {
-      "id": 15279759015,
-      "sha256": "b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea"
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps": 97,
+      "artifact_id": 15280565684,
+      "artifact_sha256": "8fd9237607344e808fe844099b83d414a514089a0f8c5a6f5f926b19a8c1bdb0"
     },
     "metrics": {
       "direct_bl_inbound": 26,
@@ -11129,28 +11180,28 @@
     }
   },
   "current_head_ci": {
-    "head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
-    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
-    "target_workflow": {
-      "run_id": 46187233478,
-      "job_id": 141109750984,
+    "head": "9a79850df5acb80c524460903a43875d772c1e76",
+    "implementation_head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+    "dedicated": {
+      "run_id": 46187652324,
+      "job_id": 141111070896,
       "conclusion": "success",
       "raw_job_log_inspected": true
     },
     "release_flag_guard": {
-      "run_id": 46187233345,
-      "job_id": 141109750595,
+      "run_id": 46187652330,
+      "job_id": 141111071198,
       "conclusion": "success",
       "raw_job_log_inspected": true
     },
     "broad_foundation": {
       "run_id": 46187233311,
       "job_id": 141109750569,
-      "state": "in_progress"
-    },
-    "artifact": {
-      "id": 15279759015,
-      "sha256": "b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea"
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps": 97,
+      "artifact_id": 15280565684,
+      "artifact_sha256": "8fd9237607344e808fe844099b83d414a514089a0f8c5a6f5f926b19a8c1bdb0"
     },
     "metrics": {
       "direct_bl_inbound": 26,
@@ -11217,10 +11268,11 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+  "latest_documentation_sync_parent": "9a79850df5acb80c524460903a43875d772c1e76",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "d0e9b2630bd4fbefcad4765ae66a0797244f383e",
+    "verification_head": "9a79850df5acb80c524460903a43875d772c1e76",
     "metrics": {
       "direct_bl_inbound": 26,
       "unique_fde": 26,
@@ -11249,10 +11301,29 @@
       "decode_gaps": 0,
       "out_of_window_edges_per_register": 1
     },
-    "run_id": 46187233478,
-    "job_id": 141109750984,
-    "raw_job_log_inspected": true,
-    "artifact_id": 15279759015,
-    "artifact_sha256": "b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea"
+    "final_head_ci": {
+      "run_id": 46187652324,
+      "job_id": 141111070896,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "artifact_id": 15280895079,
+      "artifact_sha256": "3db8bbb7cd55a10b1a785d46a3268d09a1791f91ceb713a511e08ef5f06bd63f"
+    },
+    "final_head_release_flag_guard": {
+      "run_id": 46187652330,
+      "job_id": 141111071198,
+      "conclusion": "success",
+      "raw_job_log_inspected": true
+    },
+    "broad_foundation": {
+      "run_id": 46187233311,
+      "job_id": 141109750569,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps": 97,
+      "artifact_id": 15280565684,
+      "artifact_sha256": "8fd9237607344e808fe844099b83d414a514089a0f8c5a6f5f926b19a8c1bdb0"
+    },
+    "regression_hardening_pending_ci": true
   }
 }
