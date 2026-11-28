@@ -1522,7 +1522,7 @@ def run(main, output):
                for row in edge_context["target_slices"])
     assert all(row["register_state_propagated"] is False
                for row in edge_context["target_slices"])
-    assert direct["target_page_out_of_window_edge_context_complete"] is (
+    assert direct["target_page_out_of_window_edge_context"]["context_complete"] is (
         edge_context["context_complete"]
     )
     pointer_budget_slices = report["pointer_page_budget_basic_block_slices"]
