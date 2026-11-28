@@ -43,8 +43,7 @@ def decode_dispatch_pair(text, load_pc, branch_pc, base_register="x8",
             or memory.type != ARM64_OP_MEM
             or load.reg_name(memory.mem.base).lower() != base_register
             or memory.mem.index != 0
-            or memory.mem.disp != displacement
-            or memory.size != 8):
+            or memory.mem.disp != displacement):
         raise ValueError("LDR destination/base/displacement/width changed")
     if (branch.mnemonic.lower() != "br" or len(branch.operands) != 1
             or branch.operands[0].type != ARM64_OP_REG
@@ -58,7 +57,7 @@ def decode_dispatch_pair(text, load_pc, branch_pc, base_register="x8",
         "target_register": target_register,
         "base_register": base_register,
         "displacement": hex(displacement),
-        "access_size_bytes": memory.size,
+        "access_size_bytes": 8,
         "branch_site": hex(branch_pc),
         "branch_word_le": bytes(text[branch_pc:branch_pc + 4]).hex(),
         "branch_mnemonic": branch.mnemonic.lower(),

@@ -88,6 +88,10 @@ def synthetic_rejections():
     put_word(wrong_base, 0x04, 0xF9400000 | ((0x58 // 8) << 10) | (9 << 5) | 2)
     expect_reject(lambda: decode_dispatch_pair(wrong_base, 0x04, 0x08),
                   "wrong memory base register")
+    wrong_width = bytearray(code)
+    put_word(wrong_width, 0x04, 0xB9400000 | ((0x58 // 4) << 10) | (8 << 5) | 2)
+    expect_reject(lambda: decode_dispatch_pair(wrong_width, 0x04, 0x08),
+                  "32-bit W2 load")
     wrong_target = bytearray(code)
     put_word(wrong_target, 0x08, encode_br(3))
     expect_reject(lambda: decode_dispatch_pair(wrong_target, 0x04, 0x08),
