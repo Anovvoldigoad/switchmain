@@ -4906,7 +4906,7 @@
       "No runtime hook until consumer ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor and archive precedence are all proven; keep all release flags false."
     ]
   },
-  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Verify live HEAD and direct push Actions runs first; do not trust any SHA in this prompt as current after the documentation sync.\n\n## Latest verified code/test slice\n- CMP implementation commit: 248d90ab827bc6cc01c2e77717a9ce48f1aec84d (parent a29adac04614c0ae5d7e2b7b171a7c9906903c8b).\n- Final regression head: 925d67ed9752858ba416de5e570c04daf74dc3d7 (parent 6d72c93ef72ea96c7b859658797f3fa2340dd939).\n- Source: tools/portlib/fileload_x20_provenance.py; test: tests/test_fileload_x20_provenance.py; workflow: .github/workflows/build-subsdk9-p32.yml.\n- Original main: blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.\n- CMP is flag-only. The analyzer records 11 X20 compare-alias occurrences across 9 unique sites and never emits CMP as an X20 reaching definition. It now exposes three earlier LDP X20 sources at 0xb93d4, 0xbb298 and 0xbc06c (X20,X8 from [X0,#0x150]), plus LDR X20 at 0x45b690 ([X22,#0x6da8]) and LDRH W20 at 0x1194114 ([X19,#0xf0]). Unknown paths and opaque calls remain.\n- 114 direct helper callers; 84 have SP-relative saved-X20 slots. Histogram: 34 explicit+unknown merges, 1 multiple definition, 52 opaque call barriers, 9 unique explicit definitions, 18 unknown bounded-window entry states. Static only; no runtime values.\n- CI run 46157923589 / job 141018565245: COMPLETED SUCCESS; raw log inspected; marker PINNED_FILELOAD_X20_PROVENANCE_PASS. Artifact 15268188191; ZIP SHA256 263727f4f1ea567c4cd60f354e1bbdbc98ae9484d9e7e0f41af88c39bea8b5b4; report JSON SHA256 2344a0a331228dcd58ee6ed66c2bd81f2c92c26b92ff1f4ba346a218fa10ccca (437,792 bytes). P32 build and unwind jobs were skipped by conditions; no new subsdk9 artifact.\n- Earlier CI recovery: 46157413502 skipped due the initial path condition; fixed in 62113a811097701c992483b51a320f7d49a6d060. 46157479344 failed on a brittle status histogram; fixed in 49c6e8aa9ac45dc4513d6362a414ff3a949a63c7. 46157602215 failed on an over-specific unknown-state assumption; fixed in 6d72c93ef72ea96c7b859658797f3fa2340dd939. Final run 46157923589 passed.\n\n## Research pins\n- NSC-ModManager 2.1.2.1 tag commit 502c38d3ee832509f9ee3951b7d3339826538fec; XfbinParser blob faf79d588fd8beb3f5761faebedd2252853b2f2b.\n- NSC-Toolbox 2.1.2.1 tag commit 789fe96f99cdaa77f952b90b563c6e3f49b6d697; XfbinParser blob 86c63708edf2698b5bc1c2a54c0480cce014b525.\n- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc; MovesetPlus blob d7c5dbbebd60415f8d304321f083897658a86146 vs parent blob e96af51210e96926a7bdaa70c44b6645f1a2b2b6. Commands 27/28 pre-exist; command 29 is new. Its Windows mutex/GetTickCount64/250ms semantics are not Switch ABI.\n- PyCriCodecs commit 755055ee7b056c9c1aefc6505a3daa3e45e2e111; CPK blob 2ed2cbb2c6112124013ab52755dba8a443e91306, UTF blob d1662d140a48cae37a6696213ee441aed4076edb. CRI format reference only.\n- REA offline diagnostics commit 8e057e08d6e1a9590e745af39ad0d63aa46ba431; guide blob 76da9004df7abee2831a2b1d9bc32e99d0e03f1c. Linux x64 host can inspect ELF64 little-endian AArch64; no live Switch runtime/ownership proof.\n\n## Next vertical slice\n1. Trace the three LDP X20 sources through bounded predecessor paths without assuming object identity or runtime value.\n2. Trace direct/indirect writers and producer paths for BSS table [0x4371800,0x4371A00), preserving 17 state-budget references and 366 unknown-bound-loop references.\n3. Resolve the exact memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0.\n4. Then prove callback identity, object type, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence before any runtime hook.\n\nNo runtime hook or game-byte change. Sakura aura107 and both Event236 variants remain untouched. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false until an installable artifact passes Uzuy.",
+  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Parent before this slice: 1c3de4a0d752d7643deae6650adab98551dca38b. The FileLoad BR X2 source trace is PENDING_CI in native_fileload_br_x2_source_20261129. Run its direct push workflow and inspect the raw job log/artifact before marking it verified. The trace is host/static only: calls remain opaque, the bounded call-target window is not a function extent, and the BR X2 target/value, object identity, native ABI, owner/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence remain false. Continue the BSS [0x4371800,0x4371A00) writer census. Upstream 2.1.2.1: NSC-ModManager tag 502c38d3..., NSC-Toolbox tag 789fe96f..., UltimateStormAPI a2d0f220...; commands 27/28 pre-exist and command 29 is new PC Windows mutex/timer code, not Switch ABI. cpk-runtime 82488818... and REA 21cfc809... are offline references. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.",
   "verified_component_commit": "2b06a49730dc3bdf9816cc7f4f984231aa34b4fe",
   "progress_since_previous_handoff": "The live branch advanced from a620bcb through an AArch64 CMP alias correction in FileLoad X20 reaching-definition analysis. CMP is now recorded as a non-writing instruction; the authentic report contains 11 compare-alias occurrences across 9 unique sites and exposes three previously masked LDP X20 sources (0xb93d4, 0xbb298, 0xbc06c), plus LDR at 0x45b690 and LDRH at 0x1194114. Unknown entry paths and opaque calls remain explicit. Targeted run 46157923589/job 141018565245 completed success; raw log and artifact hashes inspected. No runtime values, object identities, consumer ABI or lifecycle are inferred.",
   "native_fileopen_branch_dependency_checkpoint": {
@@ -5269,7 +5269,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Continue read-only proof from the newly reproduced single BSS field read/write: trace all direct and indirect writers to [0x4371800,0x4371A00), then resolve the memory source for [X8,#0x58] -> BR X2 at 0x116b3d0. The 0x21ac4b8 field is one observed link-time access, not proof of a complete producer or object identity. Keep sampled cross-page scan incomplete; no hooks.",
+  "next_action": "Run the new pinned-main BR X2 source workflow and inspect the raw job log/artifact. Correct only from reproduced bytes if the instruction pair or X8 source chain differs. Then continue the BSS [0x4371800,0x4371A00) producer/writer census and prove callback/owner/lifecycle/async/rollback/unbind/destructor/archive precedence before any runtime hook.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -9821,58 +9821,28 @@
     "next": "Continue static FileLoad pointer-page references and the unresolved BR X2 source/lifecycle. Do not port the PC Windows projectile code or infer Switch ABI."
   },
   "next_execution": {
-    "date": "2026-11-28",
-    "branch_head_before_documentation_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
-    "implementation_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
-    "implementation_parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+    "date": "2026-11-29",
+    "branch_head_before": "1c3de4a0d752d7643deae6650adab98551dca38b",
+    "implementation_parent": "1c3de4a0d752d7643deae6650adab98551dca38b",
+    "implementation_commit": "PENDING_COMMIT_SHA",
+    "slice": "FileLoad X8+0x58 -> BR X2 bounded source trace",
+    "state": "PENDING_CI",
+    "source": "tools/portlib/native_fileload_br_x2_source.py",
+    "test": "tests/test_native_fileload_br_x2_source.py",
+    "workflow": ".github/workflows/verify-fileload-br-x2-source.yml",
+    "evidence": "handoff/evidence_fileload_br_x2_source_20261129.md",
     "ci": {
-      "name": "Verify pinned FileLoad registration lifecycle evidence",
-      "run_id": 46167858188,
-      "job_id": 141049311614,
-      "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
-      "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_markers": [
-        "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
-        "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
-      ],
-      "artifacts": [
-        {
-          "id": 15271434792,
-          "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
-          "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
-          "report": "native_fileload_x22_source_cell.json",
-          "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
-          "report_bytes": 9947901
-        },
-        {
-          "id": 15271554827,
-          "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
-          "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
-          "report": "native_fileload_table_cfg.json",
-          "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
-          "report_bytes": 43873176,
-          "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
-        }
-      ],
-      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-      "original_main_bytes": 27701509,
-      "limits": {
-        "native_consumer_abi_verified": false,
-        "ownership_lifecycle_verified": false,
-        "br_x2_target_resolved": false,
-        "archive_precedence_verified": false,
-        "emulated_arm64_analyzer_test": false,
-        "uzuy_runtime_tested": false,
-        "gameplay_tested": false,
-        "native_hook_added": false
-      }
+      "status": "PENDING",
+      "raw_job_log_inspected": false
     },
-    "release_flags": {
-      "full_moddingapi": false,
-      "ready_for_gameplay_test": false,
-      "emulator_tested": false
+    "limits": {
+      "static_host_only": true,
+      "emulated_arm64": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_abi": false,
+      "ownership_lifecycle": false,
+      "archive_precedence": false
     }
   },
   "native_fileload_derived_register_widening_20261128": {
@@ -10574,15 +10544,11 @@
     "FileLoad X20 memory-source GPR reaching-definition and two-edge chain slice on c1b8f7c717f086c5816efec34a6a6bba370da6d4; do not rerun unless analyzer, tests, or pinned main bytes change."
   ],
   "primary_unresolved": [
-    "Three LDP X20 source bases X0 at 0xb93d4/0xbb298/0xbc06c remain unknown at their bounded FDE coverage entries.",
-    "LDR X20 at 0x45b690 uses X22; its bounded source chain reaches LDR X22,[X22,#0x488] at 0x45b688 and ADRP X22,#0x2143000 at 0x45b684. Address expression 0x2143488 is static; relocation/content/consumer semantics remain unresolved.",
-    "LDRH W20 at 0x1194114 uses X19 with MOV X19,X0 at 0x11940fc versus opaque BL 0x116b140 at 0x119410c; X0 remains unknown at the FDE coverage entry.",
-    "Exact direct/indirect writers and runtime values for BSS table [0x4371800,0x4371A00) remain unresolved.",
-    "The exact memory source and target for [X8,#0x58] -> BR X2 at 0x116b3d0 remain unresolved.",
-    "Pointer-page alias tracing, unknown-bound loops, function identity, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence and native consumer ABI remain unresolved.",
-    "No emulated ARM64 analyzer test, Uzuy runtime test or gameplay test exists.",
-    "The single statically reproduced X20 read and X23 write at BSS cell 0x21ac4b8 do not identify its runtime value, object type, owner, or complete producer/writer set.",
-    "The [X8,#0x58] -> BR X2 target at 0x116b3d0, native consumer ABI, callback/lock/async/rollback/unbind/destructor and archive precedence remain unresolved."
+    "Complete direct/indirect writer census for BSS [0x4371800,0x4371A00): all 61,914 candidate ADRP references are selected without page sampling, but unknown-bound loops, three state-budget-exhausted references and unrelocated BSS/heap pointer cells keep the global census incomplete.",
+    "Resolve the X8 address-base reaching definitions for LDR X2,[X8,#0x58] -> BR X2 at 0x116b3d0/0x116b3d4; the new bounded static slice is pending CI and must not infer the loaded target.",
+    "Prove callback/function identity, object type, native consumer ABI, owner/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence from original v1.70 bytes before any runtime hook.",
+    "Nine PC raw parser families remain offline reader/validated-payload work; zero of nine is proven bound to native Switch factories/actors.",
+    "No emulated ARM64 analyzer execution, installable artifact tested in Uzuy, or gameplay test exists."
   ],
   "native_fileload_x22_bss_field_anchor_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -10703,5 +10669,40 @@
       "native_hook_added": false
     },
     "next": "Trace complete direct/indirect writer candidates for BSS [0x4371800,0x4371A00), then trace [X8,#0x58] -> BR X2 at 0x116b3d0. No ABI, owner, lifecycle or archive precedence claim."
+  },
+  "native_fileload_br_x2_source_20261129": {
+    "state": "PENDING_CI",
+    "parent_sha": "1c3de4a0d752d7643deae6650adab98551dca38b",
+    "implementation_commit": "PENDING_COMMIT_SHA",
+    "source": "tools/portlib/native_fileload_br_x2_source.py",
+    "test": "tests/test_native_fileload_br_x2_source.py",
+    "workflow": ".github/workflows/verify-fileload-br-x2-source.yml",
+    "evidence": "handoff/evidence_fileload_br_x2_source_20261129.md",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "original_main_bytes": 27701509,
+    "expected_static_hypothesis": {
+      "load_site": "0x116b3d0",
+      "branch_site": "0x116b3d4",
+      "load": "LDR X2,[X8,#0x58]",
+      "branch": "BR X2"
+    },
+    "ci": {
+      "status": "PENDING",
+      "raw_job_log_inspected": false
+    },
+    "limits": {
+      "br_x2_target_resolved": false,
+      "function_identity_or_extent_verified": false,
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_behavior_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false
+    }
   }
 }
