@@ -38,6 +38,8 @@ MAX_REFERENCES = 65536
 MAX_REFERENCES_PER_PAGE = 50000
 DEFAULT_WINDOW_BYTES = 0x100
 DEFAULT_MAX_STATES = 256
+MAX_BRANCH_SLICE_WINDOW_BYTES = 0x1000
+MAX_BRANCH_SLICE_INSTRUCTIONS = 4096
 RELATIVE_RELOCATION_TYPE = 1027
 CALL_KINDS = {"call", "indirect_call_unresolved"}
 TERMINATOR_KINDS = {"return_or_indirect_terminator"}
@@ -1548,6 +1550,342 @@ def _bounded_reference_disassembly(text, site, window_bytes=DEFAULT_WINDOW_BYTES
 
 
 
+
+def _bounded_branch_slice(text, site, window_bytes=DEFAULT_WINDOW_BYTES,
+                          max_instructions=256):
+    """Trace syntax-only AArch64 control flow; never propagate register state."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if (not isinstance(site, int) or isinstance(site, bool) or site < 0
+            or (site & 3) or site + 4 > len(text)):
+        raise ValueError("Branch-slice start must be an aligned instruction in text")
+    if (not isinstance(window_bytes, int) or isinstance(window_bytes, bool)
+            or window_bytes < 4 or (window_bytes & 3)
+            or window_bytes > MAX_BRANCH_SLICE_WINDOW_BYTES):
+        raise ValueError("Branch-slice window is outside the hard byte bound")
+    if (not isinstance(max_instructions, int) or isinstance(max_instructions, bool)
+            or max_instructions <= 0
+            or max_instructions > MAX_BRANCH_SLICE_INSTRUCTIONS):
+        raise ValueError("Branch-slice instruction budget is invalid")
+
+    window_end = min(len(text), site + window_bytes)
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    decoder.detail = True
+    queue = deque([site])
+    rows = {}
+    undecodable = set()
+    outside = {}
+    calls = {}
+    unresolved = {}
+    terminals = set()
+    backedges = {}
+    malformed_targets = {}
+    budget_exceeded = False
+
+    while queue:
+        current = queue.popleft()
+        if current < site or current >= window_end or (current & 3):
+            continue
+        if current in rows or current in undecodable:
+            continue
+        if current + 4 > window_end:
+            undecodable.add(current)
+            continue
+        if len(rows) + len(undecodable) >= max_instructions:
+            budget_exceeded = True
+            break
+
+        instruction = _decode_one(decoder, text, current)
+        if instruction is None:
+            undecodable.add(current)
+            continue
+
+        edges = _edges(current, instruction.mnemonic, instruction.op_str)
+        edge_rows = []
+        for kind, target in edges:
+            target_hex = _hex(target) if target is not None else None
+            inside = (
+                target is not None and site <= target < window_end
+                and not (target & 3)
+            )
+            edge_rows.append({
+                "kind": kind,
+                "target": target_hex,
+                "inside_window": inside,
+            })
+
+            if kind in CALL_KINDS:
+                calls[(current, kind, target)] = {
+                    "site": _hex(current),
+                    "kind": kind,
+                    "target": target_hex,
+                }
+                continue
+            if kind in TERMINATOR_KINDS:
+                terminals.add(current)
+                continue
+            if target is None:
+                unresolved[(current, kind)] = {
+                    "site": _hex(current),
+                    "kind": kind,
+                    "target": None,
+                }
+                continue
+            if target & 3:
+                malformed_targets[(current, kind, target)] = {
+                    "from": _hex(current),
+                    "kind": kind,
+                    "target": target_hex,
+                }
+                continue
+            if inside:
+                if kind in {"conditional", "unconditional"} and target <= current:
+                    backedges[(current, kind, target)] = {
+                        "from": _hex(current),
+                        "kind": kind,
+                        "target": target_hex,
+                    }
+                queue.append(target)
+            else:
+                outside[(current, kind, target)] = {
+                    "from": _hex(current),
+                    "kind": kind,
+                    "target": target_hex,
+                }
+
+        rows[current] = {
+            "site": _hex(current),
+            "word_le": bytes(text[current:current + 4]).hex(),
+            "mnemonic": instruction.mnemonic,
+            "operands": instruction.op_str,
+            "edges": edge_rows,
+        }
+
+    leaders = {site}
+    for pc, row in rows.items():
+        edge_kinds = {edge["kind"] for edge in row["edges"]}
+        for edge in row["edges"]:
+            if (edge["kind"] in {"conditional", "unconditional"}
+                    and edge["inside_window"]):
+                leaders.add(int(edge["target"], 16))
+            if (edge["kind"].startswith("fallthrough_after_")
+                    and edge["inside_window"]):
+                leaders.add(int(edge["target"], 16))
+        if "conditional" in edge_kinds and pc + 4 in rows:
+            leaders.add(pc + 4)
+
+    blocks = []
+    assigned = set()
+    for start_pc in sorted(rows):
+        if start_pc in assigned:
+            continue
+        block_sites = [start_pc]
+        assigned.add(start_pc)
+        current = start_pc
+        while True:
+            row = rows[current]
+            ends_block = any(
+                edge["kind"] in (
+                    {"conditional", "unconditional"} | CALL_KINDS | TERMINATOR_KINDS
+                )
+                for edge in row["edges"]
+            )
+            if ends_block:
+                break
+            next_pc = current + 4
+            if next_pc not in rows or next_pc in leaders:
+                break
+            block_sites.append(next_pc)
+            assigned.add(next_pc)
+            current = next_pc
+        terminal_row = rows[block_sites[-1]]
+        blocks.append({
+            "start": _hex(block_sites[0]),
+            "end_exclusive": _hex(block_sites[-1] + 4),
+            "instruction_count": len(block_sites),
+            "instruction_sites": [_hex(value) for value in block_sites],
+            "terminal_site": terminal_row["site"],
+            "successors": terminal_row["edges"],
+        })
+
+    instruction_rows = [rows[pc] for pc in sorted(rows)]
+    out_of_window_edges = sorted(
+        outside.values(),
+        key=lambda row: (int(row["from"], 16), row["kind"], int(row["target"], 16)),
+    )
+    loop_backedges = sorted(
+        backedges.values(),
+        key=lambda row: (int(row["from"], 16), int(row["target"], 16), row["kind"]),
+    )
+    call_barriers = sorted(
+        calls.values(),
+        key=lambda row: (int(row["site"], 16), row["kind"]),
+    )
+    unresolved_edges = sorted(
+        unresolved.values(),
+        key=lambda row: (int(row["site"], 16), row["kind"]),
+    )
+    return {
+        "site": _hex(site),
+        "window_end_exclusive": _hex(window_end),
+        "window_sha256": hashlib.sha256(bytes(text[site:window_end])).hexdigest(),
+        "instruction_count": len(rows) + len(undecodable),
+        "decoded_instruction_count": len(rows),
+        "undecodable_words": [_hex(value) for value in sorted(undecodable)],
+        "basic_block_count": len(blocks),
+        "basic_blocks": blocks,
+        "branch_counts": {
+            "conditional": sum(
+                any(edge["kind"] == "conditional" for edge in row["edges"])
+                for row in instruction_rows
+            ),
+            "unconditional": sum(
+                any(edge["kind"] == "unconditional" for edge in row["edges"])
+                for row in instruction_rows
+            ),
+            "direct_calls": sum(
+                any(edge["kind"] == "call" for edge in row["edges"])
+                for row in instruction_rows
+            ),
+            "indirect_calls": sum(
+                any(edge["kind"] == "indirect_call_unresolved" for edge in row["edges"])
+                for row in instruction_rows
+            ),
+            "return_or_indirect_terminators": len(terminals),
+        },
+        "loop_backedges": loop_backedges,
+        "call_barriers": call_barriers,
+        "unresolved_edges": unresolved_edges,
+        "out_of_window_edges": out_of_window_edges,
+        "malformed_targets": sorted(
+            malformed_targets.values(),
+            key=lambda row: (int(row["from"], 16), row["kind"]),
+        ),
+        "bounded_slice_complete": (
+            not budget_exceeded and not undecodable and not malformed_targets
+        ),
+        "instruction_budget_exceeded": budget_exceeded,
+        "control_flow_only": True,
+        "register_state_propagated": False,
+        "call_targets_followed": False,
+        "function_extent_verified": False,
+        "instruction_rows": instruction_rows,
+    }
+
+
+def _summarize_target_page_out_of_window_edges(
+        text, references, window_bytes=DEFAULT_WINDOW_BYTES, max_instructions=256):
+    """Follow recorded target-page edges into deduplicated bounded CFG windows."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if not isinstance(references, list):
+        raise ValueError("Target-page references must be an evidence list")
+
+    source_start = 0x116B000
+    source_end = 0x116C000
+    target_start = 0x116B000
+    target_end = 0x116E000
+    edges = []
+    for reference in references:
+        if not isinstance(reference, dict) or not isinstance(reference.get("site"), str):
+            raise ValueError("Malformed target-page reference")
+        edge_rows = reference.get("out_of_window_edges")
+        if not isinstance(edge_rows, list):
+            raise ValueError("Target-page out-of-window edges are missing")
+        for edge in edge_rows:
+            if (not isinstance(edge, dict) or not isinstance(edge.get("from"), str)
+                    or not isinstance(edge.get("kind"), str)):
+                raise ValueError("Malformed target-page out-of-window edge")
+            try:
+                source = int(edge["from"], 16)
+                target = None if edge.get("target") is None else int(edge["target"], 16)
+            except (TypeError, ValueError) as error:
+                raise ValueError("Out-of-window edge address is not hexadecimal") from error
+            if source < 0 or (target is not None and target < 0):
+                raise ValueError("Out-of-window edge address is negative")
+            priority = (
+                source_start <= source < source_end
+                or (target is not None and target_start <= target < target_end)
+            )
+            edges.append({
+                "source_reference_site": reference["site"],
+                "from": _hex(source),
+                "kind": edge["kind"],
+                "target": _hex(target) if target is not None else None,
+                "priority": priority,
+            })
+
+    target_frequency = {}
+    for edge in edges:
+        if edge["target"] is not None:
+            target = int(edge["target"], 16)
+            target_frequency[target] = target_frequency.get(target, 0) + 1
+    priority_targets = sorted({
+        int(edge["target"], 16) for edge in edges
+        if edge["priority"] and edge["target"] is not None
+    })
+    priority_target_set = set(priority_targets)
+    ordered_targets = sorted(
+        target_frequency,
+        key=lambda value: (
+            0 if value in priority_target_set else 1,
+            -target_frequency[value],
+            value,
+        ),
+    )
+    target_slices = []
+    for target in ordered_targets:
+        if (target & 3) or target + 4 > len(text):
+            continue
+        branch_slice = _bounded_branch_slice(
+            text, target, window_bytes=window_bytes,
+            max_instructions=max_instructions,
+        )
+        branch_slice["edge_reference_count"] = target_frequency[target]
+        target_slices.append(branch_slice)
+
+    slice_targets = {int(row["site"], 16) for row in target_slices}
+    context_complete = (
+        len(slice_targets) == len(target_frequency)
+        and all(row["bounded_slice_complete"] for row in target_slices)
+        and all(edge["target"] is not None for edge in edges)
+    )
+    ordered_edges = sorted(
+        edges,
+        key=lambda row: (
+            0 if row["priority"] else 1,
+            int(row["from"], 16),
+            row["kind"],
+            int(row["target"], 16) if row["target"] is not None else -1,
+        ),
+    )
+    priority_edges = [row for row in ordered_edges if row["priority"]]
+    return {
+        "status": "BOUNDED_CONTROL_FLOW_CONTEXT_ONLY",
+        "edge_count": len(edges),
+        "unique_target_count": len(target_frequency),
+        "sliced_target_count": len(target_slices),
+        "priority_edge_count": len(priority_edges),
+        "priority_targets": [_hex(value) for value in priority_targets],
+        "priority_anchor_sweep_paths": ["0x116b8b0", "0x116b934"],
+        "priority_source_region": {
+            "start": _hex(source_start),
+            "end_exclusive": _hex(source_end),
+        },
+        "priority_target_region": {
+            "start": _hex(target_start),
+            "end_exclusive": _hex(target_end),
+        },
+        "priority_edges": priority_edges,
+        "edges": ordered_edges,
+        "target_slices": target_slices,
+        "context_complete": context_complete,
+        "register_state_propagated": False,
+        "call_targets_followed": False,
+        "function_extents_verified": False,
+    }
+
+
 def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=TABLE_END):
     """Summarize observed table writes without promoting bounded evidence to a global census."""
     if not isinstance(cfg, dict):
@@ -1769,7 +2107,7 @@ def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=T
     )
     blockers = []
     if target_out_of_window_edges:
-        blockers.append("target_page_out_of_window_edges_not_followed")
+        blockers.append("target_page_out_of_window_edges_not_register_traced")
     if global_state_budget:
         blockers.append("pointer_page_state_budget_exhausted")
     if cfg.get("dynamic_loop_widening_reference_count", 0):
@@ -1865,6 +2203,52 @@ def inspect(nso):
         _bounded_reference_disassembly(text, int(row["site"], 16))
         for row in pointer_page_budget_refs
     ]
+    target_page_out_of_window_edge_context = _summarize_target_page_out_of_window_edges(
+        text, target_page_refs
+    )
+    pointer_page_budget_basic_block_slices = [
+        {
+            "source_reference_site": row["site"],
+            "target_page": row["target_page"],
+            "original_reachable_state_count": row["reachable_state_count"],
+            "original_state_budget_exceeded": row["state_budget_exceeded"],
+            "slice": _bounded_branch_slice(text, int(row["site"], 16)),
+        }
+        for row in pointer_page_budget_refs
+    ]
+    pointer_budget_structure_complete = all(
+        row["slice"]["bounded_slice_complete"]
+        for row in pointer_page_budget_basic_block_slices
+    )
+    direct_table_write_footprints["target_page_out_of_window_edge_context"] = {
+        "edge_count": target_page_out_of_window_edge_context["edge_count"],
+        "unique_target_count": target_page_out_of_window_edge_context["unique_target_count"],
+        "sliced_target_count": target_page_out_of_window_edge_context["sliced_target_count"],
+        "priority_edge_count": target_page_out_of_window_edge_context["priority_edge_count"],
+        "priority_targets": target_page_out_of_window_edge_context["priority_targets"],
+        "context_complete": target_page_out_of_window_edge_context["context_complete"],
+        "register_state_propagated": False,
+    }
+    direct_table_write_footprints["pointer_page_budget_structure_slices"] = {
+        "reference_count": len(pointer_page_budget_basic_block_slices),
+        "bounded_slices_complete": pointer_budget_structure_complete,
+        "original_state_budget_exhaustion_resolved": False,
+        "register_state_propagated": False,
+    }
+    if not target_page_out_of_window_edge_context["context_complete"]:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "target_page_out_of_window_edge_context_incomplete"
+        )
+    if not pointer_budget_structure_complete:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "pointer_page_budget_structure_slices_incomplete"
+        )
+    direct_table_write_footprints["global_census_blockers"].append(
+        "bounded_branch_slices_do_not_propagate_register_state"
+    )
+    direct_table_write_footprints["global_census_blockers"].append(
+        "pointer_page_state_budget_not_resolved_by_structure_slices"
+    )
     target_page_counted_loops = []
     target_page_counted_loop_disassembly = []
     for row in target_page_refs:
@@ -1917,6 +2301,8 @@ def inspect(nso):
         "static_pointer_cells": _pointer_cell_report(pointer_cells),
         "target_page_budget_reference_disassembly": target_page_budget_disassembly,
         "pointer_page_budget_reference_disassembly": pointer_page_budget_disassembly,
+        "pointer_page_budget_basic_block_slices": pointer_page_budget_basic_block_slices,
+        "target_page_out_of_window_edge_context": target_page_out_of_window_edge_context,
         "pointer_page_sampling": cfg["pages_sampled"],
         "target_page_counted_loop_disassembly": target_page_counted_loop_disassembly,
         "target_page_counted_slot_loops": target_page_counted_loops,
@@ -1926,6 +2312,10 @@ def inspect(nso):
             "all_aligned_adrp_words_for_selected_pages_scanned": True,
             "conditional_and_unconditional_in_window_edges_followed": True,
             "out_of_window_edges_recorded_not_followed": True,
+            "target_page_out_of_window_edge_context_sliced": True,
+            "target_page_edge_context_register_state_propagated": False,
+            "pointer_page_budget_references_basic_block_sliced": True,
+            "pointer_page_state_budget_resolved": False,
             "direct_and_authenticated_calls_are_clobber_barriers": True,
             "non_text_file_backed_8_byte_pointer_literals_scanned": True,
             "executable_text_segment_literal_words_scanned": False,

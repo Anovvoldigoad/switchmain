@@ -22,6 +22,9 @@ from portlib.native_fileload_table_cfg import (
     MAX_REFERENCES,
     MAX_REFERENCES_PER_PAGE,
     summarize_table_write_footprints,
+    _bounded_branch_slice,
+    _summarize_target_page_out_of_window_edges,
+    MAX_BRANCH_SLICE_INSTRUCTIONS,
 )
 
 
@@ -1044,6 +1047,133 @@ def synthetic_limits():
 
 
 
+
+def synthetic_bounded_branch_slices():
+    code = bytearray(0x40)
+    put_word(code, 0x00, 0xD503201F)  # NOP
+    put_word(code, 0x04, encode_b_cond(0x04, 0x20))
+    put_word(code, 0x08, encode_branch(0x08, 0x30))
+    put_word(code, 0x20, encode_branch(0x20, 0x30))
+    put_word(code, 0x30, 0xD65F03C0)  # RET
+    split = _bounded_branch_slice(bytes(code), 0x00, window_bytes=0x40)
+    assert split["bounded_slice_complete"] is True
+    assert split["decoded_instruction_count"] == 5
+    assert split["basic_block_count"] == 4
+    assert split["branch_counts"]["conditional"] == 1
+    assert split["branch_counts"]["unconditional"] == 2
+    assert split["branch_counts"]["return_or_indirect_terminators"] == 1
+    assert split["loop_backedges"] == []
+    assert split["register_state_propagated"] is False
+    assert split["function_extent_verified"] is False
+
+    call_code = bytearray(0x30)
+    put_word(call_code, 0x00, encode_branch(0x00, 0x20, link=True))
+    put_word(call_code, 0x04, 0xD65F03C0)
+    put_word(call_code, 0x20, 0xD65F03C0)
+    call_slice = _bounded_branch_slice(bytes(call_code), 0x00, window_bytes=0x30)
+    assert call_slice["bounded_slice_complete"] is True
+    assert call_slice["branch_counts"]["direct_calls"] == 1
+    assert call_slice["call_barriers"] == [
+        {"site": "0x0", "kind": "call", "target": "0x20"}
+    ]
+    assert {row["site"] for row in call_slice["instruction_rows"]} == {
+        "0x0", "0x4",
+    }
+    assert "0x20" not in {row["site"] for row in call_slice["instruction_rows"]}
+    assert call_slice["call_targets_followed"] is False
+
+    loop_code = bytearray(0x10)
+    put_word(loop_code, 0x00, encode_b_cond(0x00, 0x00))
+    put_word(loop_code, 0x04, 0xD503201F)
+    put_word(loop_code, 0x08, 0xD65F03C0)
+    loop_slice = _bounded_branch_slice(bytes(loop_code), 0x00, window_bytes=0x10)
+    assert loop_slice["bounded_slice_complete"] is True
+    assert loop_slice["loop_backedges"] == [
+        {"from": "0x0", "kind": "conditional", "target": "0x0"}
+    ]
+
+    boundary_code = bytearray(8)
+    put_word(boundary_code, 0x00, encode_branch(0x00, 0x08))
+    boundary_slice = _bounded_branch_slice(bytes(boundary_code), 0x00, window_bytes=8)
+    assert boundary_slice["bounded_slice_complete"] is True
+    assert boundary_slice["out_of_window_edges"] == [
+        {"from": "0x0", "kind": "unconditional", "target": "0x8"}
+    ]
+
+    budget_code = bytearray(0x0C)
+    put_word(budget_code, 0x00, 0xD503201F)
+    put_word(budget_code, 0x04, 0xD503201F)
+    put_word(budget_code, 0x08, 0xD65F03C0)
+    budget_slice = _bounded_branch_slice(
+        bytes(budget_code), 0x00, window_bytes=0x0C, max_instructions=1
+    )
+    assert budget_slice["instruction_budget_exceeded"] is True
+    assert budget_slice["bounded_slice_complete"] is False
+    assert budget_slice["decoded_instruction_count"] == 1
+
+    edge_text = bytearray(0x80)
+    put_word(edge_text, 0x20, 0xD65F03C0)
+    put_word(edge_text, 0x40, 0xD65F03C0)
+    edge_refs = [
+        {
+            "site": "0x0",
+            "out_of_window_edges": [
+                {"from": "0x116b100", "kind": "conditional", "target": "0x20"},
+                {"from": "0x30", "kind": "unconditional", "target": "0x20"},
+            ],
+        },
+        {
+            "site": "0x10",
+            "out_of_window_edges": [
+                {"from": "0x14", "kind": "conditional", "target": "0x40"},
+            ],
+        },
+    ]
+    context = _summarize_target_page_out_of_window_edges(
+        bytes(edge_text), edge_refs, window_bytes=0x20
+    )
+    assert context["edge_count"] == 3
+    assert context["unique_target_count"] == 2
+    assert context["sliced_target_count"] == 2
+    assert context["priority_edge_count"] == 1
+    assert context["priority_targets"] == ["0x20"]
+    assert context["context_complete"] is True
+    assert context["register_state_propagated"] is False
+
+    expect_reject(
+        lambda: _bounded_branch_slice(bytes(code), 1),
+        "misaligned branch-slice start",
+    )
+    expect_reject(
+        lambda: _bounded_branch_slice(bytes(code), 0, window_bytes=6),
+        "unaligned branch-slice window",
+    )
+    expect_reject(
+        lambda: _bounded_branch_slice(bytes(code), 0, max_instructions=0),
+        "zero branch-slice instruction budget",
+    )
+    expect_reject(
+        lambda: _bounded_branch_slice(
+            bytes(code), 0, max_instructions=MAX_BRANCH_SLICE_INSTRUCTIONS + 1
+        ),
+        "branch-slice instruction budget above hard cap",
+    )
+    expect_reject(
+        lambda: _bounded_branch_slice(bytes(code), len(code)),
+        "branch-slice start at end of text",
+    )
+    bad_edges = [{
+        "site": "0x0",
+        "out_of_window_edges": [
+            {"from": "0x4", "kind": "conditional", "target": "not-hex"},
+        ],
+    }]
+    expect_reject(
+        lambda: _summarize_target_page_out_of_window_edges(bytes(edge_text), bad_edges),
+        "malformed out-of-window edge target",
+    )
+
+
 def synthetic_table_write_footprints():
     def build():
         return {
@@ -1206,6 +1336,7 @@ def run(main, output):
     synthetic_pointer_page_sampling()
     synthetic_limits()
     synthetic_table_write_footprints()
+    synthetic_bounded_branch_slices()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1267,7 +1398,7 @@ def run(main, output):
     assert direct["complete_target_page_direct_writer_census"] is False
     assert direct["complete_global_writer_census"] is False
     assert direct["pointer_alias_trace_complete"] is False
-    assert "target_page_out_of_window_edges_not_followed" in (
+    assert "target_page_out_of_window_edges_not_register_traced" in (
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in (
@@ -1378,6 +1509,65 @@ def run(main, output):
     assert len(pointer_budget_disassembly) == len(remaining_budget)
     assert all(row["instruction_count"] == 64
                for row in pointer_budget_disassembly)
+    edge_context = report["target_page_out_of_window_edge_context"]
+    assert edge_context["edge_count"] == 96
+    assert edge_context["unique_target_count"] == 58
+    assert edge_context["sliced_target_count"] == 58
+    assert edge_context["priority_edge_count"] == 8
+    assert edge_context["priority_targets"] == ["0x116b7c4", "0x116d420"]
+    assert edge_context["priority_anchor_sweep_paths"] == ["0x116b8b0", "0x116b934"]
+    assert len(edge_context["priority_edges"]) == 8
+    assert edge_context["register_state_propagated"] is False
+    assert all(len(row["window_sha256"]) == 64
+               for row in edge_context["target_slices"])
+    assert all(row["register_state_propagated"] is False
+               for row in edge_context["target_slices"])
+    assert direct["target_page_out_of_window_edge_context_complete"] is (
+        edge_context["context_complete"]
+    )
+    pointer_budget_slices = report["pointer_page_budget_basic_block_slices"]
+    assert len(pointer_budget_slices) == 3
+    assert {row["source_reference_site"] for row in pointer_budget_slices} == {
+        "0xab42e8", "0xc14000", "0xcd6574",
+    }
+    assert all(row["original_state_budget_exceeded"] is True
+               and row["slice"]["register_state_propagated"] is False
+               and row["slice"]["function_extent_verified"] is False
+               and row["slice"]["basic_blocks"]
+               for row in pointer_budget_slices)
+    budget_by_site = {
+        row["source_reference_site"]: row["slice"]
+        for row in pointer_budget_slices
+    }
+    assert ("0xab4368", "0xab42f4") in {
+        (row["from"], row["target"])
+        for row in budget_by_site["0xab42e8"]["loop_backedges"]
+    }
+    assert ("0xc140d0", "0xc14074") in {
+        (row["from"], row["target"])
+        for row in budget_by_site["0xc14000"]["loop_backedges"]
+    }
+    assert ("0xcd6668", "0xcd6584") in {
+        (row["from"], row["target"])
+        for row in budget_by_site["0xcd6574"]["loop_backedges"]
+    }
+    assert {
+        (row["site"], row["target"])
+        for row in budget_by_site["0xc14000"]["call_barriers"]
+    } >= {("0xc14060", "0xc16e88")}
+    assert {
+        (row["site"], row["target"])
+        for row in budget_by_site["0xcd6574"]["call_barriers"]
+    } >= {("0xcd660c", "0x12f3720")}
+    assert direct["complete_target_page_direct_writer_census"] is False
+    assert direct["complete_global_writer_census"] is False
+    assert "target_page_out_of_window_edges_not_register_traced" in (
+        direct["global_census_blockers"]
+    )
+    assert "pointer_page_state_budget_exhausted" in direct["global_census_blockers"]
+    assert "bounded_branch_slices_do_not_propagate_register_state" in (
+        direct["global_census_blockers"]
+    )
     disassembly = report["target_page_counted_loop_disassembly"]
     assert [row["site"] for row in disassembly] == [
         "0x116bf54", "0x116bfac",
@@ -1414,7 +1604,7 @@ def run(main, output):
     expect_reject(lambda: inspect(bytes(mutated)), "mutated original main")
 
     print(
-        "PINNED_FILELOAD_TABLE_CFG_PASS",
+        "PINNED_FILELOAD_TABLE_EDGE_SLICES_PASS",
         "candidate_adrp_refs", cfg["candidate_reference_count"],
         "traced_adrp_refs", cfg["page_reference_count"],
         "sampled_pages", len(cfg["pages_sampled"]),
@@ -1426,6 +1616,10 @@ def run(main, output):
         "direct_table_write_sweeps", len(direct["direct_table_write_sweeps"]),
         "direct_sweep_bytes_each", TABLE_END - TABLE_START,
         "target_page_out_of_window_edges", direct["target_page_out_of_window_edge_count"],
+        "edge_context_targets", edge_context["sliced_target_count"],
+        "priority_edge_count", edge_context["priority_edge_count"],
+        "pointer_budget_basic_block_slices", len(pointer_budget_slices),
+        "pointer_budget_slices_complete", direct["pointer_page_budget_structure_slices"]["bounded_slices_complete"],
         "global_state_budget_refs", direct["global_state_budget_reference_count"],
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),
