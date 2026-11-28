@@ -248,6 +248,18 @@ def synthetic_memory_source_registers():
         "0x4", "0xc"
     ]
 
+    # A self-based load must trace the prior X22 definition at an earlier PC.
+    self_load = bytearray(0x40)
+    put_word(self_load, 0x00, 0xAA0103F6)  # MOV X22,X1
+    put_word(self_load, 0x04, 0xF94246D6)  # LDR X22,[X22,#0x488]
+    self_chain = _trace_register_source_chain(
+        self_load, 0, 0, 0x20, 0x08, "x22"
+    )
+    self_source = self_chain["source_chains"][0]
+    assert self_source["source_register"] == "x22"
+    assert self_source["origin"]["query_pc"] == "0x4"
+    assert self_source["origin"]["trace"]["reaching_definitions"][0]["site"] == "0x0"
+
     # Follow two source-register edges without resolving values.
     chain_code = bytearray(0x40)
     put_word(chain_code, 0x00, 0xAA0103E0)  # MOV X0,X1
@@ -412,6 +424,14 @@ def run(main, output):
     for site, expected in expected_memory_bases.items():
         assert expected in observed_memory_sources.get(site, set())
     assert set(expected_memory_bases).issubset(observed_memory_sources)
+    x22_load = next(row for row in report["memory_source_loads"]
+                    if row["site"] == "0x45b690")
+    x22_base_chain = x22_load["memory_operands"][0]["register_origins"]["base"]
+    assert any(
+        edge["source_register"] == "x22"
+        and edge["origin"]["query_pc"] == "0x45b688"
+        for edge in x22_base_chain["source_chains"]
+    )
     assert report["memory_source_chain_max_depth"] == 2
     assert report["limits"]["memory_source_register_values_resolved"] is False
     assert report["limits"]["loaded_memory_values_resolved"] is False

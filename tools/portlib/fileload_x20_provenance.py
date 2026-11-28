@@ -765,7 +765,7 @@ def _trace_register_source_chain(
         if definition["kind"] in blocked:
             continue
         for source_register in definition.get("read_registers") or []:
-            if source_register in ("xzr", target_register):
+            if source_register == "xzr":
                 continue
             node["source_chains"].append({
                 "definition_site": definition["site"],
