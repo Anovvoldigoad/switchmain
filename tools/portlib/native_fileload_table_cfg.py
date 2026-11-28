@@ -747,8 +747,9 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                         for alias_page in alias_pages
                     )
                 )
-                if (value_in_alias_pages and destination_raw.startswith("x")
-                        and destination_name is not None):
+                if (value_in_alias_pages and destination_name is not None
+                        and destination_name.startswith("x")
+                        and destination_name != "xzr"):
                     alias_to_apply = (destination_name, values[0], address, sources, base_info)
                     alias_row = {
                         "site": _hex(current_pc),

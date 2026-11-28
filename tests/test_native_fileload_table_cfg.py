@@ -323,6 +323,31 @@ def synthetic_memory_loaded_alias():
     alias = report["memory_loaded_aliases"][0]
     assert alias["cell_address"] == "0x5080"
     assert alias["loaded_value"] == hex(TABLE_START)
+
+    fp_code = bytearray(0x40)
+    put_word(fp_code, 0x00, encode_adrp(0x00, 9, pointer_page))
+    put_word(fp_code, 0x04, encode_add(9, 9, 0x80))
+    put_word(fp_code, 0x08, encode_ldr64(29, 9, 0))
+    put_word(fp_code, 0x0C, encode_str64(0, 29, 0x10))
+    fp_report = scan_address_pages_cfg(
+        bytes(fp_code), {pointer_page}, cells, window_bytes=0x30
+    )
+    assert len(fp_report["memory_loaded_aliases"]) == 1
+    assert fp_report["memory_loaded_aliases"][0]["destination_register"] == "x29"
+    assert fp_report["direct_accesses"][0]["effective_address"] == hex(TABLE_START + 0x10)
+
+    zero_code = bytearray(0x40)
+    put_word(zero_code, 0x00, encode_adrp(0x00, 9, pointer_page))
+    put_word(zero_code, 0x04, encode_add(9, 9, 0x80))
+    put_word(zero_code, 0x08, encode_ldr64(31, 9, 0))
+    zero_report = scan_address_pages_cfg(
+        bytes(zero_code), {pointer_page}, cells, window_bytes=0x30
+    )
+    assert zero_report["memory_loaded_aliases"] == []
+    assert zero_report["ambiguous_pointer_loads"][0]["destination_register"] == "xzr"
+    assert zero_report["ambiguous_pointer_loads"][0]["reason"] == (
+        "unsupported_destination_register"
+    )
     writes = [row for row in report["direct_accesses"]
               if row["site"] == "0xc" and row["direction"] == "write"]
     assert len(writes) == 1
@@ -1093,6 +1118,10 @@ def run(main, output):
     assert cfg["pointer_alias_trace_complete"] is (
         len(remaining_budget) == 0 and not has_unknown_bound_loops
     )
+    assert len(cfg["memory_loaded_aliases"]) == 4485
+    assert cfg["ambiguous_pointer_loads"] == []
+    assert sum(row["destination_register"] == "x29"
+               for row in cfg["memory_loaded_aliases"]) == 13
     direct_sites = {row["site"] for row in cfg["direct_accesses"]}
     assert {"0x116b8a0", "0x116b924"} <= direct_sites
     indexed_sites = {row["site"] for row in cfg["indexed_access_candidates"]}
@@ -1192,6 +1221,9 @@ def run(main, output):
         "branch_path_writes", len(cfg["branch_path_table_writes"]),
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),
+        "x29_aliases", sum(row["destination_register"] == "x29"
+                           for row in cfg["memory_loaded_aliases"]),
+        "ambiguous_pointer_loads", len(cfg["ambiguous_pointer_loads"]),
         "unknown_bound_loop_widening_refs", cfg["dynamic_loop_widening_reference_count"],
         "unknown_bound_loop_widenings", cfg["dynamic_loop_widening_count"],
         "copy_back_loop_widenings", len(copy_back_widenings),
