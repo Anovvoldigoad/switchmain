@@ -36,7 +36,7 @@
     "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
     "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
     "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-    "implemented_this_change": "Added a read-only, exact-main FileLoad direct-callee analyzer for BL 0x116b3b0 -> 0x116b82c. Targeted host/static CI passed on code HEAD 4d24234b943c32b399cd001b9f46371616e48aa2; the analyzer records 26 direct inbound BL sites, unique 72-byte FDE unwind coverage, 18 reachable instructions, two returns, one nested direct call, three SP-relative memory operands, CFI and bounded X0 definitions. No function identity, consumer ABI, ownership/lifecycle, callback, async or archive-precedence claim.",
+    "implemented_this_change": "Added a read-only pinned-main FileLoad caller-context analyzer for all 26 direct BL word candidates to 0x116b82c. Each candidate is mapped to zero/one/multiple FDE unwind ranges; only unique mappings receive bounded pre-BL X0/X1/X8 traces and callsite CFI. CI is pending. No function reachability/identity, native ABI, ownership/lifecycle, callback, lock/async, rollback/unbind/destructor or archive-precedence claim.",
     "blocking_gaps": [
       "The direct BL target 0x116b82c is now statically bounded to a 72-byte FDE coverage range with 18 reachable instructions, two RET sites and 26 direct BL inbound sites. The first return's X0 comes from LDR X0,[X8,#0x28] after ADD X8,X8,W1,UXTW #3, but the incoming X8 base and loaded value are unknown; the second return writes X0 from XZR after opaque BL 0x12155a0. FDE is unwind coverage only, not function identity. No callback/object identity, native consumer ABI, ownership/lifecycle, lock/async, rollback/unbind/destructor or archive precedence is established.",
       "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -5407,7 +5407,13 @@
     "ci": "PENDING"
   },
   "latest_pending_code_commit": null,
-  "latest_pending_ci": null,
+  "latest_pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "required_raw_job_log_inspection": true
+  },
   "crilayla_total_output_limit": {
     "status": "pending_ci",
     "parent_sha": "e4e08cc748b18d9ae8576862d1cd509a27f684b0",
@@ -5515,8 +5521,14 @@
     "proof": "proof-work/native_fileopen_external_edges.json",
     "next": "Inspect real unique external target path summaries, choose semantically likely caller/callee provenance; no hook until ABI and lifecycle proven."
   },
-  "pending_ci": null,
-  "last_parent_sha": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
+  "pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "required_raw_job_log_inspection": true
+  },
+  "last_parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
   "native_fileopen_call_free_witness": {
     "status": "PENDING_CI",
     "parent_sha": "91325517c4ff7b4eedfef0ce55bfdbf18a66c8fb",
@@ -6331,7 +6343,13 @@
     "ci_log_inspected": false,
     "next": "Read push Actions logs for HEAD; run regression and fix failures; no hook before native ABI proof"
   },
-  "latest_engineering_pending_ci": null,
+  "latest_engineering_pending_ci": {
+    "state": "PENDING",
+    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "required_raw_job_log_inspection": true
+  },
   "ordered_factory_atomic_publication": {
     "state": "PENDING_HEAD_CI",
     "source_commit": "4a882d11426a7c55dfbb0c5468aa3375d165c190",
@@ -6361,126 +6379,44 @@
     "original_main_rehashed": false,
     "next": "Inspect HEAD Foundation job log and resolve failures; trace original consumer lifecycle before hooks."
   },
-  "latest_pending_head_ci": null,
+  "latest_pending_head_ci": {
+    "state": "PENDING",
+    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
+    "head": "RESOLVE_AFTER_COMMIT",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "required_raw_job_log_inspection": true
+  },
   "latest_execution": {
     "date": "2026-11-29",
-    "slice": "FileLoad direct callee 0x116b82c bounded CFG, CFI and X0 return-site trace",
-    "status": "VERIFIED_STATIC_CI_ONLY",
-    "parent_sha": "6508905a7fcc12d5c519e33a5f5d01aa04d862d9",
-    "implementation_commit": "a8b0d9cec10c36533ee9b728540ed6dee7833c0b",
-    "fix_commit": "4d24234b943c32b399cd001b9f46371616e48aa2",
-    "verification_head": "4d24234b943c32b399cd001b9f46371616e48aa2",
-    "targeted_ci": {
-      "name": "Verify pinned FileLoad direct callee",
-      "run_id": 46181554033,
-      "job_id": 141092023096,
-      "head": "4d24234b943c32b399cd001b9f46371616e48aa2",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_CALL_TARGET_PASS target 0x116b82c fde 0x116b82c 0x116b874 reachable 18 returns 2 direct_calls 1 stack_ops 3 cfg_complete True NO_FUNCTION_ID_NO_ABI_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-      "artifact_id": 15277063354,
-      "artifact_name": "FILELOAD_CALL_TARGET_STATIC_EVIDENCE",
-      "artifact_zip_sha256": "33382fa5dcdd44498061a68d73cc73ffde7776350eda3231759baaf2cd6d234e",
-      "report_json_sha256": "00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88",
-      "report_json_bytes": 35996,
-      "source_sha256sums_sha256": "4558dc0a1109d4d292b0326b4f7eaa97a5fdc30ca80e64cab4061eae3abf5f72"
-    },
-    "prior_br_x2_ci": {
-      "name": "Verify pinned FileLoad BR X2 source chain",
-      "run_id": 46179735007,
-      "job_id": 141086355348,
-      "head": "6508905a7fcc12d5c519e33a5f5d01aa04d862d9",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_BR_X2_SOURCE_PASS load 0x116b3c4 branch 0x116b3d0 x8_status UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW x8_defs 0x116b3bc x8_cfg_complete False NO_BR_TARGET_NO_ABI_NO_OWNER_NO_LIFECYCLE_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-      "artifact_id": 15276976632,
-      "artifact_name": "FILELOAD_BR_X2_SOURCE_STATIC_EVIDENCE",
-      "artifact_zip_sha256": "7e91e79dfec1478020c1a9e18deafca7ba5ec1faf0c5e9da304302b4ccd73f78",
-      "report_json_sha256": "3bf244e467705d237656adae5b5773cb0da5a81c1b2d947086d943e7aedc2f75",
-      "report_json_bytes": 15824,
-      "source_sha256sums_sha256": "5a25da13f1cb62797f55170a262351dd4123f64c068097c89c79fd840d613e06"
-    },
-    "summary": "The exact BL at 0x116b3b0 reaches 0x116b82c. Its unique 72-byte FDE coverage is [0x116b82c,0x116b874); 18 reachable instructions, two returns (0x116b858 and 0x116b870), 26 direct BL inbound sites, one nested direct call at 0x116b864 -> 0x12155a0, and three SP-relative memory operands. Caller CFI at 0x116b3b0 gives CFA=SP+0x20 and saved X19/X20/X30 at SP+0x18/+0x10/+0x0. Callee CFI starts with CFA=SP; both return sites show CFA=SP+0x10 and X30 recovery at SP+0. At 0x116b858, architectural X0 is last defined by LDR X0,[X8,#0x28] at 0x116b844; X8 was formed by ADD X8,X8,W1,UXTW #3 at 0x116b840, but its base value is unresolved. At 0x116b870, X0 is written from XZR at 0x116b868 after an opaque call at 0x116b864. These are static register definitions, not runtime values or proven C++ return semantics. FDE coverage is not function identity.",
-    "limits": "Host/static exact-main analysis only. FDE is unwind coverage, not function identity. No runtime values, object identity, callback invocation, native consumer ABI, ownership/lifecycle, lock/unlock, async completion, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer, Uzuy or gameplay proof. No hook or game-byte change.",
-    "documentation_sync_head": "8e193643769cd4b369b59820134bb283d22e32d3",
-    "documentation_sync_ci": [
-      {
-        "run_id": 46182131162,
-        "job_id": 141093828888,
-        "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "steps_completed": 10,
-        "artifact_id": 15278003580,
-        "artifact_zip_sha256": "3d06961fa2fd7a308e3802c95189b44bb26a2fbf7ca89c8a01e52488007a3471",
-        "report_json_sha256": "00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88",
-        "source_sha256sums_sha256": "808ca61e148c0448abde2237d4b4fc2cac01a4ff90165240b00a6e5a007121de"
-      },
-      {
-        "run_id": 46182131243,
-        "job_id": 141093829289,
-        "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "steps_completed": 10,
-        "artifact_id": 15278182103,
-        "artifact_zip_sha256": "e487a985384f6ea41e82ac81987361cf1744f340a80f2715c45ece963c18b14b",
-        "report_json_sha256": "3bf244e467705d237656adae5b5773cb0da5a81c1b2d947086d943e7aedc2f75",
-        "source_sha256sums_sha256": "1bcaa5228a050d97935b86e452b359a202eccc42e3fbef7fffeafe33cfa781e7"
-      },
-      {
-        "run_id": 46182131203,
-        "job_id": 141093829212,
-        "head": "8e193643769cd4b369b59820134bb283d22e32d3",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "steps_completed": 8,
-        "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-        "artifact_id": 15278096627,
-        "artifact_zip_sha256": "479c443e66f90104a5e4089b0da6200e0ccd83fb23a6eebb2794c3de5d821a14",
-        "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
-        "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
-        "negative_invalid_statuses_rejected": 26,
-        "flags": {
-          "full_moddingapi": false,
-          "ready_for_gameplay_test": false,
-          "emulator_tested": false
-        }
-      }
+    "slice": "FileLoad direct caller-context inventory for 26 BL candidates to 0x116b82c",
+    "status": "IMPLEMENTED_PENDING_CI",
+    "parent_sha": "99e22dcc23235942872cbb1f1eae17e3d03240fe",
+    "implementation_commit": null,
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "expected_direct_bl_count": 26,
+    "registers": [
+      "x0",
+      "x1",
+      "x8"
     ],
-    "foundation_ci": {
-      "run_id": 46181554061,
-      "job_id": 141092023014,
-      "head": "4d24234b943c32b399cd001b9f46371616e48aa2",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "artifact_id": 15277598079,
-      "artifact_zip_sha256": "3888220e6599103a0715a0cf7c657cba6213f5f7ca579edd7a5f250679fa76db",
-      "markers": [
-        "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI",
-        "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      ],
-      "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
-    },
-    "final_release_guard_ci": {
-      "run_id": 46182328543,
-      "job_id": 141094454743,
-      "head": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 8,
-      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-      "artifact_id": 15278525057,
-      "artifact_zip_sha256": "d45bf7b1f3bcc8dd2bc70abd7e02594d9c0da193864e1ee99a505fdd31df0355",
-      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
-      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
-      "negative_invalid_statuses_rejected": 26,
-      "flags": {
-        "full_moddingapi": false,
-        "ready_for_gameplay_test": false,
-        "emulator_tested": false
-      }
+    "source": "tools/portlib/native_fileload_callers.py",
+    "test": "tests/test_native_fileload_callers.py",
+    "workflow": ".github/workflows/verify-fileload-callers.yml",
+    "evidence": "handoff/evidence_fileload_caller_contexts_20261129.md",
+    "scope": "Exact-main host/static caller candidate inventory, unique FDE mapping, callsite CFI and bounded pre-BL register definitions only.",
+    "no_runtime_hook": true,
+    "no_game_byte_change": true,
+    "native_consumer_abi_verified": false,
+    "ownership_lifecycle_verified": false,
+    "archive_precedence_verified": false,
+    "emulator_tested": false,
+    "uzuy_runtime_tested": false,
+    "gameplay_tested": false,
+    "ci": {
+      "state": "PENDING",
+      "run_id": null,
+      "job_id": null,
+      "raw_job_log_inspected": false
     }
   },
   "latest_slice": {
@@ -10223,20 +10159,15 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "0312d4fd8cc3bf7515715c956e17babd92adaa1a",
-    "slice": "Trace the 26 direct caller contexts for 0x116b82c and resolve the BR X2 X8 source without assuming ABI",
+    "branch_head_before": "PENDING_COMMIT_SHA",
+    "slice": "Trace nested direct call 0x12155a0 and the two conditional edges around the FileLoad BR X2 corridor",
     "state": "PENDING_IMPLEMENTATION",
-    "source_targets": [
-      "0x116b3b0 -> 0x116b82c",
-      "0x116b840 ADD X8,X8,W1,UXTW #3",
-      "0x116b864 -> 0x12155a0",
-      "0x116b3c4 LDR X2,[X8,#0x58]",
-      "0x116b3d0 BR X2"
-    ],
-    "next": "For each direct BL inbound site, map its unique FDE coverage and bounded X0/X1/X8 reaching definitions; keep opaque calls as clobber barriers. Then trace 0x12155a0 and the two conditional branches around the BR X2 corridor. Do not infer function identity, object type or ABI.",
+    "next": "Use the newly generated 26-caller report to select only unresolved high-value caller windows. Trace 0x12155a0 as a separate bounded target, then prove the branch predicates and path joins around 0x116b3c4/0x116b3d0. Preserve opaque-call barriers and do not infer class, ABI, ownership, callback or runtime values.",
     "do_not_repeat": [
-      "native_fileload_br_x2_source_20261129 unless source/test/pinned main changes",
-      "native_fileload_call_target_20261129 unless source/test/pinned main changes"
+      "FileLoad X20 memory-source GPR reaching-definition slice on c1b8f7c717f086c5816efec34a6a6bba370da6d4 unless analyzer/tests/main change.",
+      "FileLoad X8+0x58 -> BR X2 source trace, verified 2026-11-29 (run 46179735007), unless analyzer/tests/main change.",
+      "FileLoad direct callee 0x116b82c bounded CFG/CFI/X0 trace, verified 2026-11-29 (run 46181554033), unless analyzer/tests/main change.",
+      "The 26-caller-context slice added by this execution, unless analyzer/tests/main change."
     ],
     "limits": {
       "static_host_only": true,
@@ -10950,9 +10881,11 @@
   "do_not_repeat": [
     "FileLoad X20 memory-source GPR reaching-definition and two-edge chain slice on c1b8f7c717f086c5816efec34a6a6bba370da6d4; do not rerun unless analyzer, tests, or pinned main bytes change.",
     "FileLoad X8+0x58 -> BR X2 exact-byte source trace, verified on 2026-11-29 (run 46179735007); do not repeat unless source/test/pinned main changes.",
-    "FileLoad direct callee 0x116b82c bounded CFG/CFI/X0 trace, verified on 2026-11-29 (run 46181554033); do not repeat unless source/test/pinned main changes."
+    "FileLoad direct callee 0x116b82c bounded CFG/CFI/X0 trace, verified on 2026-11-29 (run 46181554033); do not repeat unless source/test/pinned main changes.",
+    "FileLoad 26 direct caller-context inventory to 0x116b82c: do not repeat unless analyzer, tests, dependencies or pinned main bytes change."
   ],
   "primary_unresolved": [
+    "The 26 direct BL word candidates to 0x116b82c now receive per-site FDE mapping and bounded X0/X1/X8 pre-call traces; this slice is pending exact-main CI. A direct word scan and FDE coverage do not prove reachable callers, function identity, argument semantics, native ABI, object ownership, async teardown or archive precedence.",
     "The exact FileLoad dispatch is LDR X2,[X8,#0x58] at 0x116b3c4 followed by BR X2 at 0x116b3d0. X8 is loaded from [X0] at 0x116b3bc, but X0 is behind opaque BL 0x116b3b0 -> 0x116b82c; the loaded branch target remains unresolved.",
     "Direct callee candidate 0x116b82c has 26 direct BL inbound sites and a unique 72-byte FDE unwind-coverage range with 18 reachable instructions and two returns. The first return's X0 depends on an unresolved X8 base; the second writes X0 from XZR after opaque BL 0x12155a0. Function identity/extent and caller object identity remain unproven.",
     "Complete direct/indirect writer census for BSS [0x4371800,0x4371A00): unknown-bound loops, three state-budget-exhausted references and unrelocated BSS/heap pointer cells keep the global census incomplete.",
