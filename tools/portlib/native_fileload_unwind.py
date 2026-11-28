@@ -1008,6 +1008,45 @@ def _map_target_cfi_states(targets, fdes, rows, selected, text_va, text_size):
     return mapped
 
 
+
+def map_callers_to_cfi_states(callers, fdes, rows, selected, text_va, text_size):
+    """Attach static CFI state to every direct helper caller without ABI inference."""
+    if not isinstance(callers, list):
+        raise ValueError("Caller inventory must be a list")
+    targets = {}
+    for index, caller in enumerate(callers):
+        if (not isinstance(caller, dict)
+                or caller.get("branch_kind") not in ("B", "BL")
+                or not isinstance(caller.get("site"), str)):
+            raise ValueError("Caller inventory row is malformed")
+        try:
+            site = int(caller["site"], 16)
+        except ValueError as exc:
+            raise ValueError("Caller site is not a hexadecimal address") from exc
+        if site < 0:
+            raise ValueError("Caller site cannot be negative")
+        targets["caller_%03d" % index] = site
+
+    mapped = _map_target_cfi_states(
+        targets, fdes, rows, selected, text_va, text_size
+    )
+    result = []
+    for caller, row in zip(callers, mapped):
+        item = {
+            "call_site": caller["site"],
+            "branch_kind": caller["branch_kind"],
+            "status": row["status"],
+        }
+        for key in (
+            "matching_fde_count", "fde_start", "fde_end_exclusive", "fde_sha256"
+        ):
+            if key in row:
+                item[key] = row[key]
+        if "cfi" in row:
+            item["cfi"] = row["cfi"]
+        result.append(item)
+    return result
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -1045,6 +1084,39 @@ def inspect(nso):
         cfi_targets, metadata["fde_records"], rows, selected,
         text_va, len(text)
     )
+    caller_cfi_states = map_callers_to_cfi_states(
+        caller_report["callers"], metadata["fde_records"], rows, selected,
+        text_va, len(text)
+    )
+    caller_cfi_counts = {
+        "total": len(caller_cfi_states),
+        "decoded": sum(row["status"] == "DECODED_CFI_STATE"
+                       for row in caller_cfi_states),
+        "unsupported": sum(row["status"] == "UNSUPPORTED_CFI_PROGRAM"
+                           for row in caller_cfi_states),
+        "unmapped": sum(row["status"] == "UNMAPPED"
+                        for row in caller_cfi_states),
+        "ambiguous": sum(row["status"] == "AMBIGUOUS"
+                         for row in caller_cfi_states),
+        "no_selected_metadata": sum(
+            row["status"] == "NO_SELECTED_CFI_METADATA"
+            for row in caller_cfi_states
+        ),
+    }
+    x19_rule_kinds = {}
+    cfa_rule_kinds = {}
+    for row in caller_cfi_states:
+        if row["status"] != "DECODED_CFI_STATE":
+            continue
+        x19_kind = row["cfi"]["x19_rule"].get("kind", "unspecified")
+        cfa_kind = (row["cfi"]["cfa"].get("kind", "unspecified")
+                    if row["cfi"]["cfa"] is not None else "unspecified")
+        x19_rule_kinds[x19_kind] = x19_rule_kinds.get(x19_kind, 0) + 1
+        cfa_rule_kinds[cfa_kind] = cfa_rule_kinds.get(cfa_kind, 0) + 1
+    table_path_cfi_states = [
+        row for row in caller_cfi_states
+        if int(row["call_site"], 16) in TABLE_PATH_CALLS
+    ]
     return {
         "status": "PINNED_FILELOAD_UNWIND_METADATA_STATIC_ONLY",
         "original_main_sha256": digest,
@@ -1079,6 +1151,11 @@ def inspect(nso):
             "unmapped": sum(row["status"] == "UNMAPPED" for row in cfi_states),
             "ambiguous": sum(row["status"] == "AMBIGUOUS" for row in cfi_states),
         },
+        "caller_cfi_state_counts": caller_cfi_counts,
+        "caller_cfi_x19_rule_kind_counts": x19_rule_kinds,
+        "caller_cfi_cfa_rule_kind_counts": cfa_rule_kinds,
+        "caller_cfi_states": caller_cfi_states,
+        "table_path_cfi_states": table_path_cfi_states,
         "limits": {
             "fde_range_is_exact_cfi_coverage_only": True,
             "function_entry_identity_verified": False,

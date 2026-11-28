@@ -17,6 +17,7 @@ from portlib.native_fileload_unwind import (
     map_callers_to_fdes,
     map_addresses_to_fdes,
     decode_cfi_state,
+    map_callers_to_cfi_states,
 )
 
 
@@ -266,12 +267,68 @@ def synthetic_ambiguous_mapping_and_absent_metadata():
     assert absent["fde_records"] == []
 
 
+
+def synthetic_caller_cfi_mapping_fail_closed():
+    callers = [
+        {"site": "0x190", "branch_kind": "BL"},
+        {"site": "0x200", "branch_kind": "B"},
+    ]
+    absent = map_callers_to_cfi_states(
+        callers, [], [], None, 0, 0
+    )
+    assert [row["status"] for row in absent] == [
+        "NO_SELECTED_CFI_METADATA", "NO_SELECTED_CFI_METADATA"
+    ]
+
+    overlapping = [
+        {
+            "start": 0x100, "end": 0x200, "range": 0x100,
+            "fde_offset": 0x40, "cie_offset": 0x20,
+            "fde_sha256": "a" * 64,
+        },
+        {
+            "start": 0x180, "end": 0x280, "range": 0x100,
+            "fde_offset": 0x80, "cie_offset": 0x20,
+            "fde_sha256": "b" * 64,
+        },
+    ]
+    ambiguous = map_callers_to_cfi_states(
+        [callers[0]], overlapping, [], {"segment_index": 0}, 0, 0
+    )
+    assert ambiguous[0]["status"] == "AMBIGUOUS"
+    assert ambiguous[0]["matching_fde_count"] == 2
+
+    boundary = map_callers_to_cfi_states(
+        [callers[1]],
+        [overlapping[0]],
+        [],
+        {"segment_index": 0},
+        0,
+        0,
+    )
+    assert boundary[0]["status"] == "UNMAPPED"
+    expect_reject(
+        lambda: map_callers_to_cfi_states(
+            [{"site": "not-hex", "branch_kind": "BL"}],
+            [], [], None, 0, 0
+        ),
+        "malformed caller address",
+    )
+    expect_reject(
+        lambda: map_callers_to_cfi_states(
+            [{"site": "0x100", "branch_kind": "BR"}],
+            [], [], None, 0, 0
+        ),
+        "unsupported branch kind",
+    )
+
 def run(main, output):
     synthetic_header_positive_and_boundaries()
     synthetic_cfi_register_rules_and_rejections()
     synthetic_linear_fde_sequence()
     synthetic_rejections()
     synthetic_ambiguous_mapping_and_absent_metadata()
+    synthetic_caller_cfi_mapping_fail_closed()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -285,6 +342,30 @@ def run(main, output):
     }
     assert report["caller_mapping"]["total"] == 114
     assert sum(report["caller_mapping"]["counts"].values()) == 114
+    caller_cfi = report["caller_cfi_states"]
+    caller_cfi_counts = report["caller_cfi_state_counts"]
+    assert caller_cfi_counts["total"] == 114
+    assert sum(value for key, value in caller_cfi_counts.items()
+               if key != "total") == 114
+    assert caller_cfi_counts["no_selected_metadata"] == 0
+    assert caller_cfi_counts["decoded"] >= 2
+    assert sum(report["caller_cfi_x19_rule_kind_counts"].values()) == (
+        caller_cfi_counts["decoded"]
+    )
+    assert sum(report["caller_cfi_cfa_rule_kind_counts"].values()) == (
+        caller_cfi_counts["decoded"]
+    )
+    table_path_cfi = {
+        row["call_site"]: row for row in report["table_path_cfi_states"]
+    }
+    assert set(table_path_cfi) == {"0x116b8a4", "0x116b928"}
+    anchor_cfi = {
+        row["pc"]: row for row in report["cfi_state_at_targets"]
+    }
+    for site in ("0x116b8a4", "0x116b928"):
+        row = table_path_cfi[site]
+        assert row["status"] == "DECODED_CFI_STATE"
+        assert row["cfi"] == anchor_cfi[site]
     assert [row["call_site"] for row in report["table_path_callers"]] == [
         "0x116b8a4", "0x116b928"
     ]
