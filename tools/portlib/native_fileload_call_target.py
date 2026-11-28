@@ -71,9 +71,8 @@ def analyze_bounded_callee(text, callsite, target, fde_start, fde_end):
         })
 
     stack_memory = [
-        {"pc": row["pc"], **operand}
-        for row in window["memory_operands"]
-        if operand.get("base_register") == "sp"
+        row for row in window["memory_operands"]
+        if row.get("base_register") == "sp"
     ]
     register_write_sites = {}
     for row in window["decoded_reachable_instructions"]:
