@@ -60,3 +60,7 @@ No runtime hook, original game byte, CPK archive, or release flag is changed by 
 - The report's CFA SP offsets are 0x20 for 17 callsites, 0x30 for 8, and 0x90 for 1. These are per-callsite unwind facts only.
 - Artifact ID `15279759015`, ZIP SHA-256 `b56fe75918fdbff3bed3838acc95f981fc5043136286d04df1d23e3adbf676ea`; JSON report size 473,235 bytes.
 - Release flag guard run `46187233345`, job `141109750595`, completed success and raw log inspected. The broad foundation run `46187233311` / job `141109750569` was still in progress when recorded; do not treat it as passed without its own raw log.
+
+## Regression hardening closeout (run 46188056319)
+
+The exact per-register and CFI/FDE assertions passed on code head `69ae9b86b9796697c0b82082461a0e2b6a159ebb`. Caller workflow job `141112317692` completed success; raw log inspected. Marker: `PINNED_FILELOAD_CALLER_CONTEXTS_PASS direct_bl 26 unique_fde 26 unmapped 0 ambiguous 0 traced 26 cfi 26`. Artifact ID `15281095143`, ZIP SHA-256 `af4b66328c7a598c2185f029e0da3a9c62d5c9e23015c6d29d320f8c739e2f24`. Release guard run `46188056334` / job `141112317557` completed success and raw log inspected. Broad foundation run `46187233311` / job `141109750569` completed 97/97 success and raw log inspected.

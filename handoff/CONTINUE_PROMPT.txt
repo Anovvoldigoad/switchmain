@@ -30,3 +30,13 @@ Use the 26-caller artifact to prioritize unresolved contexts, then separately tr
 - No runtime hook or game-byte modification until callback, object type, ABI, ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are proven from pinned Switch evidence.
 - Preserve Sakura aura107 and Event236 marker `0x4E53 + 0x2A`, including Event236 without marker.
 - Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false` until the specific installable artifact passes Uzuy.
+
+## Final verification of the 2026-11-29 caller-context slice
+
+The strengthened exact-main regression is verified on code head `69ae9b86b9796697c0b82082461a0e2b6a159ebb`:
+- Caller workflow [46188056319](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319), job `141112317692`, success; raw log inspected.
+- Release-flag guard [46188056334](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056334), job `141112317557`, success; raw log inspected.
+- Broad foundation [46187233311](https://github.com/Anovvoldigoad/switchmain/actions/runs/46187233311), job `141109750569`, 97/97 success; raw log inspected.
+- Machine-readable report artifact [15281095143](https://github.com/Anovvoldigoad/switchmain/actions/runs/46188056319/artifacts/15281095143), ZIP SHA-256 `af4b66328c7a598c2185f029e0da3a9c62d5c9e23015c6d29d320f8c739e2f24`.
+
+Next: trace nested direct call `0x12155a0` and both conditional edges around the FileLoad `LDR X2,[X8,#0x58]` / `BR X2` corridor, then continue the incomplete BSS writer census. Do not repeat the 26-caller slice unless the source, tests or pinned main change. All native ABI, ownership/lifecycle, archive-precedence and Uzuy gates remain unresolved.
