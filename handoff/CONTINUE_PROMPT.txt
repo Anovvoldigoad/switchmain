@@ -1,20 +1,26 @@
-Continue FULL PC ModdingAPI -> Naruto Storm Connections Switch v1.70 on Anovvoldigoad/switchmain, branch port/full-api-v170.
+Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Read the actual branch ref before writing; the latest verified code head in this checkpoint is 4d24234b943c32b399cd001b9f46371616e48aa2.
 
-Latest code slice (PENDING_CI):
-- Parent HEAD: 1c3de4a0d752d7643deae6650adab98551dca38b; implementation commit SHA is recorded in the next checkpoint sync.
-- Source/test: tools/portlib/native_fileload_br_x2_source.py, tests/test_native_fileload_br_x2_source.py.
-- Workflow: .github/workflows/verify-fileload-br-x2-source.yml.
-- Evidence: handoff/evidence_fileload_br_x2_source_20261129.md.
-- Pinned original main: blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
-- Falsifiable target: 0x116b3d0 LDR X2,[X8,#0x58] -> 0x116b3d4 BR X2. Calls remain opaque; bounded call-target window is not a function extent; no callee-saved ABI assumption.
-- Synthetic positive, opaque-call, negative and boundary regressions are included. First run 46178770661/job 141083384612 failed at import because ARM64_OP_* constants were imported from the wrong module; fixed to capstone.arm64_const in the next commit. Rerun pending; inspect raw log and artifact before marking VERIFIED_STATIC_CI_ONLY.
-- Prior table CFG: 61,914/61,914 ADRP candidates selected, zero sampled/skipped pages; 1,032 unknown-bound-loop references, 1,432 widenings, five copy-back widenings and three state-budget-exhausted references remain. Global writer census false.
-- Next: continue direct/indirect writer census for BSS [0x4371800,0x4371A00), then prove callback/owner/lifecycle/async/rollback/unbind/destructor/archive precedence before any hook.
+Latest completed engineering slice:
+- Added tools/portlib/native_fileload_call_target.py, tests/test_native_fileload_call_target.py and .github/workflows/verify-fileload-call-target.yml.
+- Parent 6508905a7fcc12d5c519e33a5f5d01aa04d862d9; implementation commit a8b0d9cec10c36533ee9b728540ed6dee7833c0b; corrective commit 4d24234b943c32b399cd001b9f46371616e48aa2.
+- Targeted run 46181554033/job 141092023096 COMPLETED SUCCESS; raw job log inspected; artifact 15277063354, ZIP SHA256 33382fa5dcdd44498061a68d73cc73ffde7776350eda3231759baaf2cd6d234e; report JSON SHA256 00d60f055bd55369c644870582311d55bfb2fd728021e924d7fc1e87df18ce88.
+- Exact pinned-main result: direct BL 0x116b3b0 -> 0x116b82c; unique FDE unwind coverage [0x116b82c,0x116b874), 72 bytes; 18 reachable instructions; two RET sites 0x116b858 and 0x116b870; 26 direct BL inbound sites; one nested direct call 0x116b864 -> 0x12155a0; three SP-relative memory operands. FDE is unwind coverage only, not function identity.
+- Caller CFI at 0x116b3b0: CFA SP+0x20; X19/X20/X30 recover at SP+0x18/+0x10/+0x0. Target CFI CFA SP+0. Both return sites CFA SP+0x10 and X30 SP+0.
+- At 0x116b858, X0's last bounded definition is LDR X0,[X8,#0x28] at 0x116b844; X8 is formed by ADD X8,X8,W1,UXTW #3 at 0x116b840, but the base and loaded value are unresolved. At 0x116b870, X0 is written from XZR at 0x116b868 after opaque BL 0x12155a0. No return semantics are inferred.
+- The earlier BR X2 slice is also VERIFIED_STATIC_CI_ONLY: run 46179735007/job 141086355348 success; exact load is 0x116b3c4 LDR X2,[X8,#0x58], branch is 0x116b3d0 BR X2. X8 comes from 0x116b3bc LDR X8,[X0], but X0 is behind opaque BL 0x116b3b0 -> 0x116b82c. The old prompt's 0x116b3d0 load / 0x116b3d4 branch was wrong and has been corrected.
+- Broad foundation run 46181554061/job 141092023014 was in progress at documentation-sync preparation on code head 4d242; a superseded broad run 46181506170/job 141091882983 on a8b0 was also in progress. Query direct Actions REST run list and inspect raw logs if either remains pending; do not assume success.
+- First call-target attempt 46181506220/job 141091883071 failed on NameError in stack-memory projection; fixed in 4d242. Do not repeat that failed run; use the successful run above.
 
-Research pins:
-- NSC-ModManager 2.1.2.1 tag 502c38d3ee832509f9ee3951b7d3339826538fec; parser blob faf79d588fd8beb3f5761faebedd2252853b2f2b.
-- NSC-Toolbox 2.1.2.1 tag 789fe96f99cdaa77f952b90b563c6e3f49b6d697; parser blob 86c63708edf2698b5bc1c2a54c0480cce014b525.
-- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc; commands 27/28 pre-exist, command 29 is new PC Windows mutex/timer code, not Switch ABI.
-- cpk-runtime 82488818cd72f65c30328a4df6734708366d1ffe; REA 21cfc809bc9465b4c39d0f14874bdbbd58159f44; both are offline format/ELF references only.
+Next engineering slice:
+1. Trace all 26 direct BL caller contexts for 0x116b82c. For each, require unique FDE unwind coverage, trace X0/X1/X8 to the callsite with opaque call-clobber barriers, and retain per-window hashes, branches and decode gaps. Never treat an FDE as function identity or assume AAPCS64.
+2. Follow nested direct call 0x116b864 -> 0x12155a0 and both conditional edges in the 0x116b3b0 dispatch corridor; keep string/PLT evidence separate from semantic naming.
+3. Continue direct/indirect writer census for BSS [0x4371800,0x4371A00), preserving unknown-bound-loop and state-budget limitations.
+4. Native consumer work remains blocked until callback/object identity, ABI, ownership/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence are proven from pinned bytes. Do not install runtime hooks.
 
-Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.
+Research pins actively rechecked this run:
+- NSC-ModManager and NSC-Toolbox latest release 2.1.2.1, published 2026-08-30; tag commits 502c38d3ee832509f9ee3951b7d3339826538fec and 789fe96f99cdaa77f952b90b563c6e3f49b6d697; parser blobs faf79d588fd8beb3f5761faebedd2252853b2f2b and 86c63708edf2698b5bc1c2a54c0480cce014b525.
+- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc adds PC command 29; 27/28 pre-exist. Command 29 uses Windows mutex/timer/player offsets and is not Switch ABI.
+- PyCriCodecs 755055ee7b056c9c1aefc6505a3daa3e45e2e111; cpk-runtime 82488818cd72f65c30328a4df6734708366d1ffe; their TOC base approaches differ, so do not infer Storm archive precedence.
+- REA 21cfc809bc9465b4c39d0f14874bdbbd58159f44 is an offline ELF64 AArch64 reference only.
+
+Original main SHA256 remains 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9. Preserve Sakura aura107 and Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false and emulator_tested=false.
