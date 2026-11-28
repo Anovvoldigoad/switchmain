@@ -293,7 +293,7 @@ def synthetic_caller_cfi_mapping_fail_closed():
         },
     ]
     ambiguous = map_callers_to_cfi_states(
-        [callers[0]], overlapping, [], {"segment_index": 0}, 0, 0
+        [callers[0]], overlapping, [(0, b"", b"")], {"segment_index": 0}, 0, 0
     )
     assert ambiguous[0]["status"] == "AMBIGUOUS"
     assert ambiguous[0]["matching_fde_count"] == 2
@@ -301,7 +301,7 @@ def synthetic_caller_cfi_mapping_fail_closed():
     boundary = map_callers_to_cfi_states(
         [callers[1]],
         [overlapping[0]],
-        [],
+        [(0, b"", b"")],
         {"segment_index": 0},
         0,
         0,
