@@ -1,0 +1,27 @@
+name: Verify pinned FileLoad X22 source cell
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_x22_source_cell.py'
+      - 'tests/test_native_fileload_x22_source_cell.py'
+      - 'handoff/evidence_fileload_x22_source_cell_20261128.md'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - '.github/workflows/verify-fileload-x22-source-cell.yml'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reproduce exact X22 source cell and RELA evidence from pinned original main
+        run: PYTHONPATH=tools python tests/test_native_fileload_x22_source_cell.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output x22-cell-proof-work
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE
+          path: x22-cell-proof-work/native_fileload_x22_source_cell.json
+          if-no-files-found: error
