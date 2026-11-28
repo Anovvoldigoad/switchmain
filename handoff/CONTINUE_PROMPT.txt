@@ -1,15 +1,13 @@
 Continue FULL PC ModdingAPI -> Naruto Storm Connections Switch v1.70 on branch port/full-api-v170.
 
-Current implementation slice (PENDING_CI):
-- Parent HEAD: df80fb3a59e4d54d737e8ad3f6589d9cca80e073
-- Source: tools/portlib/fileload_x20_provenance.py
-- Test: tests/test_fileload_x20_provenance.py
-- Workflow: .github/workflows/build-subsdk9-p32.yml
-- Evidence: handoff/evidence_fileload_x20_memory_sources_20261128.md
-- New work: bounded generic GPR reaching definitions and two-edge source-register chains for five X20 memory loads (0xb93d4, 0xbb298, 0xbc06c, 0x45b690, 0x1194114). CMP is flag-only; every call is an opaque clobber; no loaded values, ABI, ownership or object identity are inferred.
-- Authentic original main remains pinned to 27,701,509 bytes and SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
-- Release flags must remain full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.
-- First fetch Actions runs directly by head SHA; wait for x20-proof, unwind-proof and release-flag guard. Inspect original job logs. If failures occur, fix their root cause and rerun; do not mark PASS from a badge.
-- If CI passes, update checkpoint.json, PORT_STATUS.json, PORTING_PROGRESS.md and this prompt with exact commit/run/job/artifact hashes, then commit documentation using expected_sha and force=false. Verify the final HEAD and release-flag guard log.
-- Next engineering slice: trace direct/indirect writers to BSS table [0x4371800,0x4371A00), then resolve [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve call barriers, unknown bounds and FDE-as-coverage-only semantics.
-- Do not install runtime hooks. Native consumer ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence must be proven first. No Uzuy/gameplay claims. Preserve Sakura aura107 and both Event236 variants.
+Latest verified slice:
+- Code commit: c1b8f7c717f086c5816efec34a6a6bba370da6d4; parent: 66af70940fc87f65a9b1047a61a3f989910adec1.
+- Source: tools/portlib/fileload_x20_provenance.py (blob 5fe90dd38c2e3d29e812ba519bfa8187afaa2b67).
+- Tests: tests/test_fileload_x20_provenance.py (blob d6bca2d982c0a15fd68cc66c8b71b012a43fd14f).
+- Workflow routing fix: 66af70940fc87f65a9b1047a61a3f989910adec1.
+- Evidence: handoff/evidence_fileload_x20_memory_sources_20261128.md.
+- Targeted Actions run 46160285661/job 141025855482 COMPLETED SUCCESS; raw log inspected; artifact 15269024276; ZIP SHA256 9a3ac397c6011fad354b193753bfc456646b71a7129514f8a3826a7f9cd131bc; report SHA256 7634130ff84fde524e593d31637d5843e3383941370e6df2c8b2b7872db421ad.
+- The five X20 source loads are traced. Three X0 bases remain entry-unknown. X22 at 0x45b690 traces through LDR X22,[X22,#0x488] to ADRP X22,#0x2143000; address expression 0x2143488 is only a candidate. X19 at 0x1194114 merges MOV X19,X0 and an opaque BL 0x116b140; X0 remains entry-unknown.
+- Generic tracing preserves CMP as flag-only, all calls as opaque clobbers, Wn/Xn aliases, bounded direct CFG and a two-edge source chain. No loaded values, object identity, ABI, ownership or lifecycle are inferred.
+- Release flags remain full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. No runtime hooks. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107 and both Event236 variants.
+- Next: trace direct/indirect writers to BSS table [0x4371800,0x4371A00), investigate 0x2143488 only via exact relocation/data-byte evidence, then resolve [X8,#0x58] -> BR X2 at 0x116b3d0. Keep call barriers and FDE-as-coverage-only semantics. Do not repeat the verified X20 slice unless code or pinned bytes change.
