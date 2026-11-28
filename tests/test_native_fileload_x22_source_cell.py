@@ -117,7 +117,7 @@ def synthetic_x20_load_decode():
         lambda: derive_field_cell(0xFFFFFFFFFFFFFFFF, 8),
         "64-bit address overflow",
     )
-    assert derive_field_cell(0x21A5710, 0x6DA8) == 0x21AD4B8
+    assert derive_field_cell(0x21A5710, 0x6DA8) == 0x21AC4B8
 
 
 def synthetic_cell_probe():
@@ -190,7 +190,7 @@ def run(main, output):
     assert source_relocation["type_name"] == "R_AARCH64_RELATIVE"
     assert source_relocation["symbol_index"] == 0
     assert source_relocation["addend"] == 0x21A5710
-    assert report["x20_derived_field"]["derived_link_time_cell"] == "0x21ad4b8"
+    assert report["x20_derived_field"]["derived_link_time_cell"] == "0x21ac4b8"
     assert report["x20_derived_field"]["cell"]["region"] not in (
         "outside_main_image", "crosses_image_region_boundary"
     )
