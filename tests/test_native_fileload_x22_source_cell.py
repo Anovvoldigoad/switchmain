@@ -176,6 +176,10 @@ def run(main, output):
     synthetic_cell_probe()
 
     report = inspect(main.read_bytes())
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "native_fileload_x22_source_cell.json").write_text(
+        json.dumps(report, indent=2) + "\n"
+    )
     assert report["original_main_sha256"] == MAIN_SHA256
     assert report["original_main_bytes"] == 27701509
     assert report["source"]["computed_cell"] == "0x2143488"
@@ -198,6 +202,7 @@ def run(main, output):
     assert census["target_cell"] == "0x21ac4b8"
     assert census["cross_page_pointer_aliasing_enabled"] is True
     assert census["selected_page_cfg_complete"] is True
+    assert report["pinned_x20_read_reproduced"] is True
     assert any(
         row["value"] == 0x21A5710
         and row["source"].endswith("R_AARCH64_RELATIVE")
@@ -211,10 +216,6 @@ def run(main, output):
     assert report["limits"]["ownership_lifecycle_verified"] is False
     assert report["limits"]["uzuy_runtime_tested"] is False
 
-    output.mkdir(parents=True, exist_ok=True)
-    (output / "native_fileload_x22_source_cell.json").write_text(
-        json.dumps(report, indent=2) + "\n"
-    )
     derived = report["x20_derived_field"]["cell"]
     census = report["bss_field_access_census"]
     addends = ",".join(derived["relocation_addends"]) or "none"

@@ -243,9 +243,6 @@ def inspect(nso):
     field_census = _trace_bss_field(
         text, rows, memory, tags, derived_address, relative_addend
     )
-    if hex(SOURCE_X20_LOAD_PC) not in field_census["direct_read_sites"]:
-        raise ValueError("Cross-page trace did not reproduce the pinned X20 field read")
-
     return {
         "status": "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_STATIC_ONLY",
         "original_main_sha256": digest,
@@ -281,6 +278,7 @@ def inspect(nso):
             "cell": derived_cell,
         },
         "bss_field_access_census": field_census,
+        "pinned_x20_read_reproduced": hex(SOURCE_X20_LOAD_PC) in field_census["direct_read_sites"],
         "cross_reference": {
             "registration_record_base_candidate": hex(
                 REGISTRATION_RECORD_BASE_CANDIDATE
