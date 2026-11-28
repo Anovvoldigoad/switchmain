@@ -348,17 +348,25 @@ def run(main, output):
     assert sum(value for key, value in caller_cfi_counts.items()
                if key != "total") == 114
     assert caller_cfi_counts["no_selected_metadata"] == 0
-    assert caller_cfi_counts["decoded"] >= 2
-    assert sum(report["caller_cfi_x19_rule_kind_counts"].values()) == (
-        caller_cfi_counts["decoded"]
-    )
-    assert sum(report["caller_cfi_cfa_rule_kind_counts"].values()) == (
-        caller_cfi_counts["decoded"]
-    )
+    assert caller_cfi_counts["decoded"] == 114
+    assert report["caller_cfi_x19_rule_kind_counts"] == {
+        "offset": 112, "unspecified": 2
+    }
+    assert report["caller_cfi_cfa_rule_kind_counts"] == {
+        "register_offset": 114
+    }
     table_path_cfi = {
         row["call_site"]: row for row in report["table_path_cfi_states"]
     }
     assert set(table_path_cfi) == {"0x116b8a4", "0x116b928"}
+    assert (
+        table_path_cfi["0x116b8a4"]["fde_start"],
+        table_path_cfi["0x116b8a4"]["fde_end_exclusive"],
+    ) == ("0x116b888", "0x116b90c")
+    assert (
+        table_path_cfi["0x116b928"]["fde_start"],
+        table_path_cfi["0x116b928"]["fde_end_exclusive"],
+    ) == ("0x116b90c", "0x116b990")
     anchor_cfi = {
         row["pc"]: row for row in report["cfi_state_at_targets"]
     }
@@ -376,6 +384,22 @@ def run(main, output):
     }
     assert all(row["mapping_status"] == "UNIQUE_FDE_COVERAGE"
                for row in anchors.values())
+    helper_entry = anchors["fileload_helper_entry"]
+    helper_branch = anchors["fileload_helper_br_x2"]
+    assert helper_entry["fde_start"] == helper_branch["fde_start"] == "0x116b390"
+    assert helper_entry["fde_end_exclusive"] == helper_branch["fde_end_exclusive"] == "0x116b3f0"
+    assert helper_entry["fde_sha256"] == helper_branch["fde_sha256"]
+    branch_cfi = next(
+        row["cfi"] for row in report["cfi_state_at_targets"]
+        if row["name"] == "fileload_helper_br_x2"
+    )
+    assert branch_cfi["cfa"] == {
+        "kind": "register_offset", "register": 31, "offset": 32
+    }
+    assert branch_cfi["x19_rule"] == {"kind": "offset", "cfa_offset": -8}
+    assert branch_cfi["return_register_rule"] == {
+        "kind": "offset", "cfa_offset": -32
+    }
     assert report["cfi_state_counts"] == {
         "decoded": 6, "unsupported": 0, "unmapped": 0, "ambiguous": 0
     }
@@ -405,6 +429,9 @@ def run(main, output):
         "unmapped", report["caller_mapping"]["counts"]["unmapped"],
         "ambiguous", report["caller_mapping"]["counts"]["ambiguous"],
         "cfi_decoded", report["cfi_state_counts"]["decoded"],
+        "caller_cfi_decoded", report["caller_cfi_state_counts"]["decoded"],
+        "x19_offset", report["caller_cfi_x19_rule_kind_counts"].get("offset", 0),
+        "x19_unspecified", report["caller_cfi_x19_rule_kind_counts"].get("unspecified", 0),
         "NO_FUNCTION_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
     )
 
