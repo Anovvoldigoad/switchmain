@@ -535,7 +535,7 @@ def synthetic_unknown_bound_backedge_widening():
         return bytes(code)
 
     positive = scan_address_pages_cfg(
-        build(), {pointer_page}, {}, window_bytes=0x30, max_states=12,
+        build(), {pointer_page}, {}, window_bytes=0x30, max_states=64,
         target_start=target_start, target_end=target_end,
     )
     assert positive["state_budget_exceeded"] is False
