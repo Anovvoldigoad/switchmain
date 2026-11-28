@@ -352,6 +352,86 @@ def synthetic_memory_loaded_alias():
     assert end_pointer["direct_accesses"] == []
 
 
+def synthetic_cross_page_pointer_alias():
+    code = bytearray(0x40)
+    source_page = 0x2143000
+    object_page = 0x21A5000
+    field_page = 0x21AC000
+    object_base = 0x21A5710
+    field = 0x21AC4B8
+    put_word(code, 0x00, encode_adrp(0x00, 9, source_page))
+    put_word(code, 0x04, encode_add(9, 9, 0x488))
+    put_word(code, 0x08, encode_ldr64(22, 9, 0))
+    put_word(code, 0x0C, encode_ldr64(20, 22, 0x6DA8))
+    cells = {
+        0x2143488: [{
+            "value": object_base,
+            "source": "DT_RELA:R_AARCH64_RELATIVE",
+        }]
+    }
+    pages = {source_page, object_page, field_page}
+
+    same_page_only = scan_address_pages_cfg(
+        bytes(code), pages, cells, target_start=field, target_end=field + 8,
+        window_bytes=0x30,
+    )
+    assert same_page_only["direct_accesses"] == []
+    assert len(same_page_only["ambiguous_pointer_loads"]) == 1
+    assert same_page_only["cross_page_pointer_aliasing_enabled"] is False
+
+    cross_page = scan_address_pages_cfg(
+        bytes(code), pages, cells, target_start=field, target_end=field + 8,
+        window_bytes=0x30, pointer_value_pages=pages,
+    )
+    assert cross_page["cross_page_pointer_aliasing_enabled"] is True
+    assert cross_page["pointer_value_pages"] == [
+        hex(source_page), hex(object_page), hex(field_page)
+    ]
+    assert len(cross_page["memory_loaded_aliases"]) == 1
+    alias = cross_page["memory_loaded_aliases"][0]
+    assert alias["cell_address"] == "0x2143488"
+    assert alias["loaded_value"] == hex(object_base)
+    reads = [
+        row for row in cross_page["direct_accesses"]
+        if row["site"] == "0xc" and row["direction"] == "read"
+    ]
+    assert len(reads) == 1
+    assert reads[0]["effective_address"] == hex(field)
+    assert any(
+        step["kind"] == "STATIC_POINTER_LOAD"
+        for step in reads[0]["origin_chain"]
+    )
+
+    outside = scan_address_pages_cfg(
+        bytes(code), pages, {
+            0x2143488: [{
+                "value": 0x21B5710,
+                "source": "OUTSIDE_SELECTED_PAGES",
+            }]
+        },
+        target_start=field, target_end=field + 8,
+        window_bytes=0x30, pointer_value_pages=pages,
+    )
+    assert outside["direct_accesses"] == []
+    assert len(outside["ambiguous_pointer_loads"]) == 1
+    expect_reject(
+        lambda: scan_address_pages_cfg(
+            bytes(code), pages, cells, target_start=field,
+            target_end=field + 8, window_bytes=0x30,
+            pointer_value_pages={source_page, object_page, 0x3000000},
+        ),
+        "pointer-value page outside selected page set",
+    )
+    expect_reject(
+        lambda: scan_address_pages_cfg(
+            bytes(code), pages, cells, target_start=field,
+            target_end=field + 8, window_bytes=0x30,
+            pointer_value_pages={source_page, object_page, field_page + 1},
+        ),
+        "unaligned pointer-value page",
+    )
+
+
 def synthetic_counted_slot_loop():
     site = 0x116BF54
     base_address = site - 8
@@ -884,6 +964,7 @@ def run(main, output):
     synthetic_call_barrier()
     synthetic_static_pointer_cells()
     synthetic_memory_loaded_alias()
+    synthetic_cross_page_pointer_alias()
     synthetic_counted_slot_loop()
     synthetic_loop_induction_widening()
     synthetic_unknown_bound_backedge_widening()

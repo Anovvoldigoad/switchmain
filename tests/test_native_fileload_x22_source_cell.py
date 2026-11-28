@@ -191,9 +191,20 @@ def run(main, output):
     assert source_relocation["symbol_index"] == 0
     assert source_relocation["addend"] == 0x21A5710
     assert report["x20_derived_field"]["derived_link_time_cell"] == "0x21ac4b8"
-    assert report["x20_derived_field"]["cell"]["region"] not in (
-        "outside_main_image", "crosses_image_region_boundary"
+    assert report["x20_derived_field"]["cell"]["region"] == "bss"
+    assert report["x20_derived_field"]["cell"]["raw_bytes_hex"] == "0000000000000000"
+    assert report["x20_derived_field"]["cell"]["relocation_status"] == "none"
+    census = report["bss_field_access_census"]
+    assert census["target_cell"] == "0x21ac4b8"
+    assert census["cross_page_pointer_aliasing_enabled"] is True
+    assert census["selected_page_cfg_complete"] is True
+    assert any(
+        row["value"] == 0x21A5710
+        and row["source"].endswith("R_AARCH64_RELATIVE")
+        for row in census["x22_source_pointer_cell_entries"]
     )
+    assert "0x45b690" in census["direct_read_sites"]
+    assert census["complete_global_writer_census"] is False
     assert report["limits"]["runtime_relocated_value_verified"] is False
     assert report["limits"]["object_identity_verified"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
@@ -205,9 +216,10 @@ def run(main, output):
         json.dumps(report, indent=2) + "\n"
     )
     derived = report["x20_derived_field"]["cell"]
+    census = report["bss_field_access_census"]
     addends = ",".join(derived["relocation_addends"]) or "none"
     print(
-        "PINNED_FILELOAD_X22_X20_SOURCE_CHAIN_PASS",
+        "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS",
         "x22_cell", report["x22_source_cell"]["address"],
         "x22_region", report["x22_source_cell"]["region"],
         "x22_raw", report["x22_source_cell"]["raw_u64"],
@@ -219,7 +231,12 @@ def run(main, output):
         "x20_bytes", derived["raw_bytes_hex"],
         "x20_relocation", derived["relocation_status"],
         "x20_addends", addends,
-        "NO_RUNTIME_VALUE_NO_OBJECT_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
+        "field_reads", census["direct_read_count"],
+        "field_writes", census["direct_write_count"],
+        "field_read_sites", ",".join(census["direct_read_sites"]),
+        "field_write_sites", ",".join(census["direct_write_sites"]),
+        "selected_pages_complete", census["selected_page_cfg_complete"],
+        "NO_GLOBAL_WRITER_CENSUS_NO_RUNTIME_VALUE_NO_OBJECT_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
     )
 
 

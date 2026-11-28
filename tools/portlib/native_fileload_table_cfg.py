@@ -160,6 +160,7 @@ def collect_static_pointer_cells(rows, memory, tags, target_start=TABLE_START,
 
     page_start = _target_page(target_start)
     page_end = page_start + 0x1000
+    alias_pages = {page} if pointer_value_pages is None else pointer_value_pages
     result = {}
 
     def add(cell, value, source):
@@ -509,7 +510,7 @@ def _detect_backedge_induction(header_known, backedge_known, target, branch_pc):
 
 def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                          target_start, target_end, window_bytes, max_states,
-                         decoder, loop_summary=None):
+                         decoder, loop_summary=None, pointer_value_pages=None):
     prefix_start = max(0, pc - PREFIX_BYTES)
     window_end = min(len(text), pc + window_bytes)
     known = _zero_register_state()
@@ -740,8 +741,13 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                     if destination_operand is not None
                     and destination_operand.type == ARM64_OP_REG else None
                 )
-                if (len(values) == 1 and page_start <= values[0] < page_end
-                        and destination_raw.startswith("x")
+                value_in_alias_pages = (
+                    len(values) == 1 and any(
+                        alias_page <= values[0] < alias_page + 0x1000
+                        for alias_page in alias_pages
+                    )
+                )
+                if (value_in_alias_pages and destination_raw.startswith("x")
                         and destination_name is not None):
                     alias_to_apply = (destination_name, values[0], address, sources, base_info)
                     alias_row = {
@@ -764,7 +770,12 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                         "destination_register": destination_name,
                         "sources": sources,
                         "branch_sites": list(branch_sites),
-                        "reason": "ambiguous_or_outside_target_page",
+                        "reason": (
+                            "multiple_static_values" if len(values) != 1
+                            else "outside_selected_pointer_value_pages"
+                            if not value_in_alias_pages
+                            else "unsupported_destination_register"
+                        ),
                     }
                     ambiguous[(ambiguous_row["site"], ambiguous_row["cell_address"])] = ambiguous_row
 
@@ -971,13 +982,25 @@ def _select_page_candidates(page_candidates, limit):
 def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_START,
                            target_end=TABLE_END, window_bytes=DEFAULT_WINDOW_BYTES,
                            max_states=DEFAULT_MAX_STATES, max_references=MAX_REFERENCES,
-                           max_references_per_page=MAX_REFERENCES_PER_PAGE):
+                           max_references_per_page=MAX_REFERENCES_PER_PAGE,
+                           pointer_value_pages=None):
     """Trace bounded branch paths from ADRP references to selected pages."""
     if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
         raise ValueError("AArch64 text must contain complete instructions")
     if not isinstance(pages, (list, tuple, set, frozenset)) or not pages:
         raise ValueError("At least one ADRP target page is required")
     page_set = set(pages)
+    if pointer_value_pages is None:
+        alias_pages = None
+    else:
+        if not isinstance(pointer_value_pages, (list, tuple, set, frozenset)):
+            raise ValueError("Pointer-value pages must be a bounded page collection")
+        alias_pages = set(pointer_value_pages)
+        if (not alias_pages or len(alias_pages) > MAX_PAGES
+                or any(not isinstance(page, int) or page < 0 or (page & 0xFFF)
+                       for page in alias_pages)
+                or not alias_pages.issubset(page_set)):
+            raise ValueError("Pointer-value pages must be selected aligned pages")
     if (len(page_set) > MAX_PAGES
             or any(not isinstance(page, int) or page < 0 or (page & 0xFFF)
                    for page in page_set)):
@@ -1094,7 +1117,7 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
                     pass
             trace = _trace_reference_cfg(
                 text, pc, page, rd, pointer_cells, target_start, target_end,
-                window_bytes, max_states, decoder, loop_summary
+                window_bytes, max_states, decoder, loop_summary, alias_pages
             )
             reference = trace["reference"]
             references.append(reference)
@@ -1168,6 +1191,10 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
     )
     return {
         "pages_scanned": [_hex(page) for page in processed_pages],
+        "pointer_value_pages": (
+            None if alias_pages is None else [_hex(page) for page in sorted(alias_pages)]
+        ),
+        "cross_page_pointer_aliasing_enabled": alias_pages is not None and len(alias_pages) > 1,
         "pages_skipped": skipped_pages,
         "pages_sampled": sampled_pages,
         "page_candidate_counts": page_candidate_counts,

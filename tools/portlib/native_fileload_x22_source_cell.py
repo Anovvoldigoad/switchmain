@@ -1,8 +1,4 @@
-"""Exact-main read-only probe for the X22 source cell and its X20 field.
-
-The report records file-backed bytes and matching dynamic RELA rows only. It
-does not treat a link-time addend as a runtime pointer or identify an object.
-"""
+"""Exact-main read-only probe for the X22 source cell and its X20 BSS field."""
 import hashlib
 import struct
 
@@ -11,6 +7,10 @@ from .native_fileload_guard_state import (
     _cell_evidence,
     _classify_range,
     _decode_adrp_ldr_words,
+)
+from .native_fileload_table_cfg import (
+    collect_static_pointer_cells,
+    scan_address_pages_cfg,
 )
 from .native_fileopen_import import _read_image, _tags
 
@@ -114,6 +114,88 @@ def _one_relative_addend(cell):
     return rows[0]["addend"]
 
 
+def _merge_pointer_cells(rows, memory, tags, pages):
+    merged = {}
+    for page in sorted(pages):
+        found = collect_static_pointer_cells(
+            rows, memory, tags, target_start=page, target_end=page + 0x1000
+        )
+        for cell, entries in found.items():
+            destination = merged.setdefault(cell, [])
+            for entry in entries:
+                if entry not in destination:
+                    destination.append(entry)
+    for entries in merged.values():
+        entries.sort(key=lambda row: (row["value"], row["source"]))
+    return merged
+
+
+def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
+    pointer_value_pages = {
+        SOURCE_CELL & ~0xFFF,
+        base_addend & ~0xFFF,
+        field_address & ~0xFFF,
+    }
+    pointer_cells = _merge_pointer_cells(
+        rows,
+        memory,
+        tags,
+        {base_addend & ~0xFFF, field_address & ~0xFFF},
+    )
+    source_entries = pointer_cells.get(SOURCE_CELL, [])
+    if not any(
+        row["value"] == base_addend
+        and row["source"].endswith("R_AARCH64_RELATIVE")
+        for row in source_entries
+    ):
+        raise ValueError("X22 source relocation is absent from pointer-cell map")
+
+    cfg = scan_address_pages_cfg(
+        text,
+        pointer_value_pages,
+        pointer_cells,
+        target_start=field_address,
+        target_end=field_address + 8,
+        pointer_value_pages=pointer_value_pages,
+    )
+    field_accesses = list(cfg["direct_accesses"])
+    field_reads = [row for row in field_accesses if row["direction"] == "read"]
+    field_writes = [row for row in field_accesses if row["direction"] == "write"]
+    selected_page_cfg_complete = (
+        cfg["target_page_cfg_complete"]
+        and cfg["pointer_alias_trace_complete"]
+        and not cfg["state_budget_exceeded"]
+        and not cfg["undecodable_words"]
+        and not cfg["pages_skipped"]
+        and not cfg["pages_sampled"]
+    )
+    return {
+        "target_cell": hex(field_address),
+        "target_page": hex(field_address & ~0xFFF),
+        "selected_pages": [hex(page) for page in sorted(pointer_value_pages)],
+        "pointer_cell_count": len(pointer_cells),
+        "x22_source_pointer_cell_entries": source_entries,
+        "cross_page_pointer_aliasing_enabled": cfg[
+            "cross_page_pointer_aliasing_enabled"
+        ],
+        "selected_page_cfg_complete": selected_page_cfg_complete,
+        "direct_access_count": len(field_accesses),
+        "direct_read_count": len(field_reads),
+        "direct_write_count": len(field_writes),
+        "direct_read_sites": sorted({row["site"] for row in field_reads},
+                                    key=lambda value: int(value, 16)),
+        "direct_write_sites": sorted({row["site"] for row in field_writes},
+                                     key=lambda value: int(value, 16)),
+        "direct_accesses": field_accesses,
+        "branch_path_write_sites": sorted({
+            row["site"] for row in cfg["branch_path_table_writes"]
+        }, key=lambda value: int(value, 16)),
+        "scanner": cfg,
+        "complete_global_writer_census": False,
+        "runtime_store_execution_verified": False,
+    }
+
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -158,8 +240,14 @@ def inspect(nso):
     ):
         raise ValueError("Derived X20 field is not wholly inside a mapped image region")
 
+    field_census = _trace_bss_field(
+        text, rows, memory, tags, derived_address, relative_addend
+    )
+    if hex(SOURCE_X20_LOAD_PC) not in field_census["direct_read_sites"]:
+        raise ValueError("Cross-page trace did not reproduce the pinned X20 field read")
+
     return {
-        "status": "PINNED_FILELOAD_X22_SOURCE_AND_X20_FIELD_STATIC_ONLY",
+        "status": "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_STATIC_ONLY",
         "original_main_sha256": digest,
         "original_main_bytes": len(nso),
         "source": {
@@ -192,6 +280,7 @@ def inspect(nso):
             "runtime_base_addition_verified": False,
             "cell": derived_cell,
         },
+        "bss_field_access_census": field_census,
         "cross_reference": {
             "registration_record_base_candidate": hex(
                 REGISTRATION_RECORD_BASE_CANDIDATE
@@ -219,6 +308,8 @@ def inspect(nso):
             "ownership_lifecycle_verified": False,
             "callback_lock_async_rollback_unbind_destructor_verified": False,
             "archive_precedence_verified": False,
+            "complete_global_writer_census": False,
+            "runtime_store_execution_verified": False,
             "native_hook_added": False,
             "emulated_arm64_analyzer_test": False,
             "uzuy_runtime_tested": False,

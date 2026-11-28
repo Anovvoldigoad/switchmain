@@ -26,6 +26,8 @@ on:
       - '!tests/test_native_fileload_unwind.py'
       - '!tools/portlib/native_fileload_x22_source_cell.py'
       - '!tests/test_native_fileload_x22_source_cell.py'
+      - '!tools/portlib/native_fileload_table_cfg.py'
+      - '!tests/test_native_fileload_table_cfg.py'
 jobs:
   verify:
     runs-on: ubuntu-latest
