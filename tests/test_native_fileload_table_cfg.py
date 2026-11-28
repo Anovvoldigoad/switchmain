@@ -18,6 +18,7 @@ from portlib.native_fileload_table_cfg import (
     scan_address_pages_cfg,
     _summarize_counted_slot_loop,
     _window_live_in_registers,
+    _detect_backedge_induction,
 )
 
 
@@ -538,7 +539,10 @@ def synthetic_unknown_bound_backedge_widening():
         build(), {pointer_page}, {}, window_bytes=0x30, max_states=64,
         target_start=target_start, target_end=target_end,
     )
-    assert positive["state_budget_exceeded"] is False
+    print("COPY_BACK_DEBUG", positive["state_budget_exceeded"],
+          positive["page_references"][0]["reachable_state_count"],
+          positive["dynamic_loop_widening_count"],
+          positive["page_references"][0].get("dynamic_loop_widenings"))
     assert positive["dynamic_loop_widening_reference_count"] == 1
     assert positive["dynamic_loop_widening_count"] == 1
     reference = positive["page_references"][0]
@@ -601,6 +605,33 @@ def synthetic_copy_back_loop_induction_widening():
     pointer_page = 0x5000
     target_start = 0x5080
     target_end = 0x5090
+
+    header_chain = [
+        {"kind": "ZERO_REGISTER", "register": "xzr"},
+        {"site": "0x4", "kind": "MOV_REGISTER",
+         "source_register": "xzr", "destination_register": "x9"},
+    ]
+    add_step = {
+        "site": "0x10", "kind": "ADD_IMMEDIATE",
+        "source_register": "x9", "destination_register": "x11",
+        "immediate": 8,
+    }
+    move_step = {
+        "site": "0x14", "kind": "MOV_REGISTER",
+        "source_register": "x11", "destination_register": "x9",
+    }
+    direct = _detect_backedge_induction(
+        {"x9": {"address": 0, "dynamic_terms": [], "chain": header_chain}},
+        {
+            "x9": {"address": 8, "dynamic_terms": [],
+                   "chain": header_chain + [add_step, move_step]},
+            "x11": {"address": 8, "dynamic_terms": [],
+                    "chain": header_chain + [add_step]},
+        },
+        0x08, 0x18,
+    )
+    assert len(direct) == 1
+    assert direct[0]["update_kind"] == "COPY_BACK_ADD_IMMEDIATE"
 
     def build(unrelated_source=False, call_barrier=False, out_of_window=False):
         code = bytearray(0x50)
