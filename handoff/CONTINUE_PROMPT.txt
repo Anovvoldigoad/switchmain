@@ -7,7 +7,7 @@ Latest code slice (PENDING_CI):
 - Evidence: handoff/evidence_fileload_br_x2_source_20261129.md.
 - Pinned original main: blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
 - Falsifiable target: 0x116b3d0 LDR X2,[X8,#0x58] -> 0x116b3d4 BR X2. Calls remain opaque; bounded call-target window is not a function extent; no callee-saved ABI assumption.
-- Synthetic positive, opaque-call, negative and boundary regressions are included. CI pending; inspect raw job log and report artifact before marking VERIFIED_STATIC_CI_ONLY.
+- Synthetic positive, opaque-call, negative and boundary regressions are included. First run 46178770661/job 141083384612 failed at import because ARM64_OP_* constants were imported from the wrong module; fixed to capstone.arm64_const in the next commit. Rerun pending; inspect raw log and artifact before marking VERIFIED_STATIC_CI_ONLY.
 - Prior table CFG: 61,914/61,914 ADRP candidates selected, zero sampled/skipped pages; 1,032 unknown-bound-loop references, 1,432 widenings, five copy-back widenings and three state-budget-exhausted references remain. Global writer census false.
 - Next: continue direct/indirect writer census for BSS [0x4371800,0x4371A00), then prove callback/owner/lifecycle/async/rollback/unbind/destructor/archive precedence before any hook.
 

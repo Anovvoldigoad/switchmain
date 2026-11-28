@@ -1,6 +1,7 @@
 """Pinned-main read-only trace for the FileLoad BR X2 dispatch source."""
 import hashlib
-from capstone import ARM64_OP_MEM, ARM64_OP_REG, CS_ARCH_ARM64, CS_MODE_ARM, Cs
+from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
+from capstone.arm64_const import ARM64_OP_MEM, ARM64_OP_REG
 from .native_cpk_graph import MAIN_SHA256
 from .fileload_x20_provenance import _trace_register_source_chain
 from .native_fileopen_import import _read_image

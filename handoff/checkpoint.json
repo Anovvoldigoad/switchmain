@@ -4906,7 +4906,7 @@
       "No runtime hook until consumer ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor and archive precedence are all proven; keep all release flags false."
     ]
   },
-  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Parent before this slice: 1c3de4a0d752d7643deae6650adab98551dca38b. The FileLoad BR X2 source trace is PENDING_CI in native_fileload_br_x2_source_20261129. Run its direct push workflow and inspect the raw job log/artifact before marking it verified. The trace is host/static only: calls remain opaque, the bounded call-target window is not a function extent, and the BR X2 target/value, object identity, native ABI, owner/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence remain false. Continue the BSS [0x4371800,0x4371A00) writer census. Upstream 2.1.2.1: NSC-ModManager tag 502c38d3..., NSC-Toolbox tag 789fe96f..., UltimateStormAPI a2d0f220...; commands 27/28 pre-exist and command 29 is new PC Windows mutex/timer code, not Switch ABI. cpk-runtime 82488818... and REA 21cfc809... are offline references. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.",
+  "continuation": "Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Parent before this slice: 1c3de4a0d752d7643deae6650adab98551dca38b. The FileLoad BR X2 source trace is PENDING_CI after fixing the first-run Capstone import failure (run 46178770661/job 141083384612; ARM64_OP_* constants belong to capstone.arm64_const). in native_fileload_br_x2_source_20261129. Run its direct push workflow and inspect the raw job log/artifact before marking it verified. The trace is host/static only: calls remain opaque, the bounded call-target window is not a function extent, and the BR X2 target/value, object identity, native ABI, owner/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence remain false. Continue the BSS [0x4371800,0x4371A00) writer census. Upstream 2.1.2.1: NSC-ModManager tag 502c38d3..., NSC-Toolbox tag 789fe96f..., UltimateStormAPI a2d0f220...; commands 27/28 pre-exist and command 29 is new PC Windows mutex/timer code, not Switch ABI. cpk-runtime 82488818... and REA 21cfc809... are offline references. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.",
   "verified_component_commit": "2b06a49730dc3bdf9816cc7f4f984231aa34b4fe",
   "progress_since_previous_handoff": "The live branch advanced from a620bcb through an AArch64 CMP alias correction in FileLoad X20 reaching-definition analysis. CMP is now recorded as a non-writing instruction; the authentic report contains 11 compare-alias occurrences across 9 unique sites and exposes three previously masked LDP X20 sources (0xb93d4, 0xbb298, 0xbc06c), plus LDR at 0x45b690 and LDRH at 0x1194114. Unknown entry paths and opaque calls remain explicit. Targeted run 46157923589/job 141018565245 completed success; raw log and artifact hashes inspected. No runtime values, object identities, consumer ABI or lifecycle are inferred.",
   "native_fileopen_branch_dependency_checkpoint": {
@@ -5269,7 +5269,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Run the new pinned-main BR X2 source workflow and inspect the raw job log/artifact. Correct only from reproduced bytes if the instruction pair or X8 source chain differs. Then continue the BSS [0x4371800,0x4371A00) producer/writer census and prove callback/owner/lifecycle/async/rollback/unbind/destructor/archive precedence before any runtime hook.",
+  "next_action": "Rerun the pinned-main BR X2 source workflow after the Capstone arm64_const import fix. Inspect the original job log and artifact; fix any byte/trace regression from reproduced evidence only. Then continue the BSS writer census and native consumer lifecycle proof.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -9823,7 +9823,7 @@
   "next_execution": {
     "date": "2026-11-29",
     "branch_head_before": "1c3de4a0d752d7643deae6650adab98551dca38b",
-    "implementation_parent": "1c3de4a0d752d7643deae6650adab98551dca38b",
+    "implementation_parent": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
     "implementation_commit": "PENDING_COMMIT_SHA",
     "slice": "FileLoad X8+0x58 -> BR X2 bounded source trace",
     "state": "PENDING_CI",
@@ -9832,8 +9832,11 @@
     "workflow": ".github/workflows/verify-fileload-br-x2-source.yml",
     "evidence": "handoff/evidence_fileload_br_x2_source_20261129.md",
     "ci": {
-      "status": "PENDING",
-      "raw_job_log_inspected": false
+      "status": "PENDING_RERUN",
+      "previous_run_id": 46178770661,
+      "previous_job_id": 141083384612,
+      "previous_conclusion": "failure",
+      "raw_job_log_inspected": true
     },
     "limits": {
       "static_host_only": true,
@@ -10687,8 +10690,11 @@
       "branch": "BR X2"
     },
     "ci": {
-      "status": "PENDING",
-      "raw_job_log_inspected": false
+      "status": "PENDING_RERUN",
+      "previous_run_id": 46178770661,
+      "previous_job_id": 141083384612,
+      "previous_conclusion": "failure",
+      "raw_job_log_inspected": true
     },
     "limits": {
       "br_x2_target_resolved": false,
@@ -10703,6 +10709,26 @@
       "uzuy_runtime_tested": false,
       "gameplay_tested": false,
       "native_hook_added": false
+    },
+    "previous_attempts": [
+      {
+        "run_id": 46178770661,
+        "job_id": 141083384612,
+        "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
+        "fixed_in": "THIS_COMMIT"
+      }
+    ],
+    "last_failure": {
+      "run_id": 46178770661,
+      "job_id": 141083384612,
+      "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
+      "fixed_in": "THIS_COMMIT"
     }
   }
 }

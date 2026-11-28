@@ -2,7 +2,7 @@
 
 Date: 2026-11-29
 Branch: \`port/full-api-v170\`
-State: PENDING_CI
+State: PENDING_CI_AFTER_IMPORT_FIX
 Implementation parent: \`1c3de4a0d752d7643deae6650adab98551dca38b\`
 
 ## Research-first primary sources
@@ -35,3 +35,9 @@ The analyzer fails closed unless both instructions decode exactly, the load is 6
 ## Scope limits
 
 This static trace does not resolve the value loaded from \`[X8,#0x58]\`, the BR X2 destination, function identity/extent, object type, callback identity, native consumer ABI, owner/lifetime, lock/unlock, async completion, rollback/unbind/destructor or archive precedence. No runtime hook or game-byte modification is made. No emulated ARM64 analyzer run, Uzuy launch or gameplay test is claimed. Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236; keep all three release flags false.
+
+
+## First CI attempt and correction
+
+- Run 46178770661 / job 141083384612 failed at module import before reading the pinned main. The raw job log shows `ImportError: cannot import name 'ARM64_OP_MEM' from 'capstone'`.
+- Root cause: Capstone 5.0.6 exports these operand constants from `capstone.arm64_const`. The import is corrected in the follow-up code commit. No binary hypothesis was tested by the failed run; the exact-main trace remains pending.

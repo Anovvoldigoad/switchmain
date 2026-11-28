@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added a fail-closed pinned-main trace for FileLoad LDR X2,[X8,#0x58] -> BR X2 at 0x116b3d0/0x116b3d4. It follows X2 to the load and X8 through bounded GPR definitions with opaque call barriers; host/static CI pending, no runtime ABI or ownership claim.",
+  "implemented_this_change": "First targeted CI exposed an incorrect Capstone constant import; the import is now corrected to capstone.arm64_const. Exact-main instruction and X8 trace still pending a rerun; no runtime ABI or ownership claim.",
   "blocking_gaps": [
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
     "compressed PRM repacking and full package integration still missing; legacy helper-specific character filters still require review",
@@ -2535,29 +2535,15 @@
       "native_consumer_abi_verified": false
     }
   },
-  "latest_failed_code_commit": "49c6e8aa9ac45dc4513d6362a414ff3a949a63c7",
+  "latest_failed_code_commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
   "latest_failed_ci": {
-    "run_id": 46157602215,
-    "job_id": 141017581790,
+    "run_id": 46178770661,
+    "job_id": 141083384612,
+    "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
     "conclusion": "failure",
     "raw_job_log_inspected": true,
-    "root_cause": "Over-specific test assumed three caller states would become window-entry-unknown; removing CMP correctly exposed prior LDP definitions and opaque call barriers.",
-    "fixed_in_commit": "6d72c93ef72ea96c7b859658797f3fa2340dd939",
-    "earlier_failure": {
-      "run_id": 46157479344,
-      "job_id": 141017232903,
-      "root_cause": "Hard-coded status histogram did not account for prior definitions exposed after CMP no longer killed the state.",
-      "fixed_in_commit": "49c6e8aa9ac45dc4513d6362a414ff3a949a63c7"
-    },
-    "skipped_workflow": {
-      "run_id": 46157413502,
-      "jobs_skipped": [
-        "x20-proof",
-        "build",
-        "unwind-proof"
-      ],
-      "root_cause": "Path-only condition using join() did not match push payload; fixed with commit-message fallback plus path conditions in 62113a811097701c992483b51a320f7d49a6d060."
-    }
+    "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
+    "fixed_in": "THIS_COMMIT"
   },
   "native_fileload_registration_callee_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY",
@@ -4826,6 +4812,26 @@
       "emulated_arm64_analyzer_test": false,
       "uzuy_runtime_tested": false,
       "native_hook_added": false
+    },
+    "previous_attempts": [
+      {
+        "run_id": 46178770661,
+        "job_id": 141083384612,
+        "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
+        "fixed_in": "THIS_COMMIT"
+      }
+    ],
+    "last_failure": {
+      "run_id": 46178770661,
+      "job_id": 141083384612,
+      "commit": "5a5f85d9a441e0752b5ef546714a54de43fd78ae",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "root_cause": "Capstone 5.0.6 exports ARM64_OP_MEM and ARM64_OP_REG from capstone.arm64_const, not the top-level capstone module.",
+      "fixed_in": "THIS_COMMIT"
     }
   }
 }
