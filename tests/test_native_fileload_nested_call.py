@@ -7,7 +7,7 @@ from portlib.native_cpk_graph import MAIN_SHA256
 from portlib.native_fileload_nested_call import (
     BRANCH_SITES, CALLSITE, CALL_TARGET, CORRIDOR_END, CORRIDOR_START,
     MAX_FDE_TAIL_BYTES, analyze_corridor, analyze_nested_target,
-    decode_conditional_edge, inspect,
+    correlate_return_branch_partition, decode_conditional_edge, inspect,
 )
 
 
@@ -88,9 +88,113 @@ def synthetic_conditional_edges_and_join():
         "REGISTER_ZERO_TEST", "cbz", "0x28")
 
 
+def _synthetic_x0_return(site, mnemonic, operands, kind):
+    return {
+        "ret_site": site,
+        "architectural_x0_reaching_definitions": {
+            "trace": {
+                "status": "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW",
+                "reaching_definitions": [{
+                    "site": operands[0]["site"],
+                    "mnemonic": mnemonic,
+                    "operand_shape": operands[1],
+                    "kind": kind,
+                }],
+            },
+        },
+    }
+
+
+def synthetic_return_branch_partition():
+    zero_operands = [
+        {"site": "0x20c"},
+        [
+            {"kind": "register", "name": "x0"},
+            {"kind": "register", "name": "xzr"},
+        ],
+    ]
+    memory_operands = [
+        {"site": "0x210"},
+        [
+            {"kind": "register", "name": "x0"},
+            {"kind": "memory", "base": "x8", "index": None, "displacement": 40},
+        ],
+    ]
+    outer = {
+        "callsite": {"address": "0x100", "branch_kind": "BL", "target": "0x200"},
+        "fde_coverage": {"start": "0x200", "end_exclusive": "0x220"},
+        "control_flow_complete_within_bounded_tail": True,
+        "reachable_return_sites": ["0x210", "0x214"],
+        "architectural_x0_at_returns": [
+            _synthetic_x0_return("0x210", "mov", zero_operands, "REGISTER_COPY"),
+            _synthetic_x0_return("0x214", "ldr", memory_operands, "MEMORY_LOAD_DEFINITION"),
+        ],
+    }
+    edges = [
+        {
+            "site": "0x104", "mnemonic": "cbz", "predicate_registers": ["x19"],
+            "target": "0x120", "fallthrough": "0x108",
+            "predicate_register_traces": {"x19": {"trace": {
+                "status": "OPAQUE_CALL_BARRIER_REACHES_QUERY",
+                "call_barrier_sites": ["0x102"],
+            }}},
+        },
+        {
+            "site": "0x108", "mnemonic": "cbz", "predicate_registers": ["x0"],
+            "target": "0x130", "fallthrough": "0x10c",
+            "predicate_register_traces": {"x0": {"trace": {
+                "status": "OPAQUE_CALL_BARRIER_REACHES_QUERY",
+                "call_barrier_sites": ["0x102"],
+            }}},
+        },
+    ]
+    report = correlate_return_branch_partition(outer, edges, expected_target=0x200)
+    assert report["all_bounded_returns_partitioned"] is True
+    assert report["first_guard"]["value_resolved"] is False
+    assert report["first_guard"]["opaque_call_barriers"] == ["0x102"]
+    assert report["return_paths"][0]["x0_value_class"] == "ARCHITECTURAL_ZERO_FROM_XZR"
+    assert report["return_paths"][0]["cbz_x0_outcome"] == "TAKEN_TO_TARGET"
+    assert report["return_paths"][0]["dispatch_fallthrough"] == "BLOCKED_BY_CBZ_X0_ON_THIS_RETURN"
+    assert report["return_paths"][1]["x0_value_class"] == "MEMORY_LOADED_VALUE_UNKNOWN"
+    assert report["return_paths"][1]["cbz_x0_outcome"] == "UNRESOLVED_ZERO_OR_NONZERO"
+    assert "POSSIBLE_ONLY_IF_X19_NONZERO" in report["return_paths"][1]["dispatch_fallthrough"]
+
+    bad_register = [dict(edges[0]), dict(edges[1])]
+    bad_register[1]["predicate_registers"] = ["x1"]
+    expect_reject(
+        lambda: correlate_return_branch_partition(outer, bad_register, expected_target=0x200),
+        "wrong second guard register",
+    )
+    bad_target = dict(outer)
+    bad_target["callsite"] = dict(outer["callsite"], target="0x204")
+    expect_reject(
+        lambda: correlate_return_branch_partition(bad_target, edges, expected_target=0x200),
+        "wrong outer BL target",
+    )
+    missing_return = dict(outer)
+    missing_return["architectural_x0_at_returns"] = outer["architectural_x0_at_returns"][:1]
+    expect_reject(
+        lambda: correlate_return_branch_partition(missing_return, edges, expected_target=0x200),
+        "missing return-site X0 row",
+    )
+    duplicate_return = dict(outer)
+    duplicate_return["architectural_x0_at_returns"] = [
+        outer["architectural_x0_at_returns"][0],
+        dict(outer["architectural_x0_at_returns"][0]),
+    ]
+    expect_reject(
+        lambda: correlate_return_branch_partition(duplicate_return, edges, expected_target=0x200),
+        "duplicate return-site X0 row",
+    )
+    incomplete = dict(outer, control_flow_complete_within_bounded_tail=False)
+    partial = correlate_return_branch_partition(incomplete, edges, expected_target=0x200)
+    assert partial["all_bounded_returns_partitioned"] is False
+
+
 def run(main, output):
     synthetic_nested_target()
     synthetic_conditional_edges_and_join()
+    synthetic_return_branch_partition()
     raw = main.read_bytes()
     report = inspect(raw)
     assert report["original_main_sha256"] == MAIN_SHA256
@@ -167,6 +271,27 @@ def run(main, output):
     assert corridor["dispatch_register_traces"]["x8_at_ldr"]["trace"]["reaching_definitions"][0]["site"] == "0x116b3bc"
     assert all(not x["predicate_evaluated"] and not x["runtime_path_feasibility_resolved"] for x in edges)
     assert report["dispatch_corridor"]["both_successors_traced"] is True
+    partition = report["call_return_branch_partition"]
+    assert partition["outer_callsite"] == "0x116b3b0"
+    assert partition["outer_call_target"] == "0x116b82c"
+    assert partition["caller_return_address"] == "0x116b3b4"
+    assert partition["first_guard"]["site"] == "0x116b3b4"
+    assert partition["first_guard"]["predicate_register"] == "x19"
+    assert partition["first_guard"]["value_resolved"] is False
+    assert partition["first_guard"]["value_trace_status"] == "OPAQUE_CALL_BARRIER_REACHES_QUERY"
+    assert partition["second_guard"]["site"] == "0x116b3b8"
+    assert partition["second_guard"]["predicate_register"] == "x0"
+    assert partition["second_guard"]["zero_target"] == "0x116b3e0"
+    assert partition["second_guard"]["nonzero_fallthrough"] == "0x116b3bc"
+    assert partition["all_bounded_returns_partitioned"] is True
+    assert [x["return_site"] for x in partition["return_paths"]] == ["0x116b858", "0x116b870"]
+    assert partition["return_paths"][0]["x0_value_class"] == "MEMORY_LOADED_VALUE_UNKNOWN"
+    assert partition["return_paths"][0]["cbz_x0_outcome"] == "UNRESOLVED_ZERO_OR_NONZERO"
+    assert partition["return_paths"][1]["x0_definition_site"] == "0x116b868"
+    assert partition["return_paths"][1]["x0_value_class"] == "ARCHITECTURAL_ZERO_FROM_XZR"
+    assert partition["return_paths"][1]["cbz_x0_outcome"] == "TAKEN_TO_TARGET"
+    assert partition["return_paths"][1]["dispatch_fallthrough"] == "BLOCKED_BY_CBZ_X0_ON_THIS_RETURN"
+    assert partition["native_consumer_abi_verified"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
     assert report["limits"]["archive_precedence_verified"] is False
@@ -183,6 +308,9 @@ def run(main, output):
           "nested_returns", len(nested["reachable_return_sites"]),
           "conditional_edges", len(edges),
           "joins", sum(len(x["common_bounded_path_joins"]) for x in edges),
+          "outer_zero_return", partition["return_paths"][1]["return_site"],
+          "cbz_x0", partition["return_paths"][1]["cbz_x0_outcome"],
+          "memory_return", partition["return_paths"][0]["return_site"],
           "NO_FUNCTION_ID_NO_ABI_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY")
 
 

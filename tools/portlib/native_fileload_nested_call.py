@@ -4,7 +4,10 @@ from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
 from capstone.arm64_const import ARM64_OP_IMM
 from .fileload_x20_provenance import _trace_register_source_chain
 from .native_cpk_graph import MAIN_SHA256, direct_branch
-from .native_fileload_call_target import _cfi_for_pc
+from .native_fileload_call_target import (
+    CALLSITE as OUTER_CALLSITE, CALL_TARGET as OUTER_CALL_TARGET,
+    analyze_bounded_callee, _cfi_for_pc,
+)
 from .native_fileload_registration_target import analyze_window
 from .native_fileload_table_access import scan_direct_b_bl_inbound
 from .native_fileload_unwind import discover_metadata
@@ -140,6 +143,135 @@ def analyze_corridor(text, start=CORRIDOR_START, end=CORRIDOR_END, sites=BRANCH_
         }
     return result
 
+def _x0_trace_for_return(row):
+    wrapped = row.get("architectural_x0_reaching_definitions", {})
+    return wrapped.get("trace", {}) if isinstance(wrapped, dict) else {}
+
+
+def _is_architectural_x0_zero(trace):
+    if trace.get("status") != "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW":
+        return False
+    definitions = trace.get("reaching_definitions", [])
+    if len(definitions) != 1:
+        return False
+    definition = definitions[0]
+    operands = definition.get("operand_shape", [])
+    return (
+        definition.get("mnemonic") == "mov"
+        and len(operands) == 2
+        and operands[0].get("kind") == "register"
+        and operands[0].get("name") == "x0"
+        and operands[1].get("kind") == "register"
+        and operands[1].get("name") == "xzr"
+    )
+
+
+def correlate_return_branch_partition(outer_callee, conditional_edges,
+                                      expected_target=OUTER_CALL_TARGET):
+    """Correlate bounded callee X0 definitions with the caller's CBZ X0 edge."""
+    call = outer_callee.get("callsite", {})
+    if call.get("branch_kind") != "BL" or call.get("target") != _hex(expected_target):
+        raise ValueError("Outer callee is not the expected direct BL")
+    try:
+        callsite = int(call["address"], 16)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Outer callsite address is invalid")
+    if callsite & 3:
+        raise ValueError("Outer callsite is unaligned")
+
+    by_site = {row.get("site"): row for row in conditional_edges}
+    first = by_site.get(_hex(callsite + 4))
+    second = by_site.get(_hex(callsite + 8))
+    if first is None or second is None:
+        raise ValueError("The two caller guards after BL are not both present")
+    if (first.get("mnemonic") != "cbz" or first.get("predicate_registers") != ["x19"]
+            or first.get("fallthrough") != second.get("site")):
+        raise ValueError("The first post-call guard is not the expected CBZ X19")
+    if second.get("mnemonic") != "cbz" or second.get("predicate_registers") != ["x0"]:
+        raise ValueError("The second post-call guard is not the expected CBZ X0")
+
+    return_sites = outer_callee.get("reachable_return_sites", [])
+    rows = outer_callee.get("architectural_x0_at_returns", [])
+    row_sites = [row.get("ret_site") for row in rows]
+    if (len(return_sites) > 64 or len(set(return_sites)) != len(return_sites)
+            or len(set(row_sites)) != len(row_sites)
+            or set(row_sites) != set(return_sites)):
+        raise ValueError("Return-site X0 evidence is incomplete or ambiguous")
+
+    paths = []
+    for row in rows:
+        trace = _x0_trace_for_return(row)
+        definitions = trace.get("reaching_definitions", [])
+        source_site = definitions[0].get("site") if len(definitions) == 1 else None
+        if _is_architectural_x0_zero(trace):
+            value_class = "ARCHITECTURAL_ZERO_FROM_XZR"
+            zero_guard = "TAKEN_TO_TARGET"
+            dispatch = "BLOCKED_BY_CBZ_X0_ON_THIS_RETURN"
+        elif (trace.get("status") == "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+              and len(definitions) == 1
+              and definitions[0].get("kind") == "MEMORY_LOAD_DEFINITION"):
+            value_class = "MEMORY_LOADED_VALUE_UNKNOWN"
+            zero_guard = "UNRESOLVED_ZERO_OR_NONZERO"
+            dispatch = "POSSIBLE_ONLY_IF_X19_NONZERO_AND_LOADED_X0_NONZERO"
+        else:
+            value_class = "NONCONSTANT_OR_UNRESOLVED"
+            zero_guard = "UNRESOLVED"
+            dispatch = "UNRESOLVED"
+        paths.append({
+            "return_site": row["ret_site"],
+            "x0_definition_site": source_site,
+            "x0_value_class": value_class,
+            "cbz_x0_outcome": zero_guard,
+            "dispatch_fallthrough": dispatch,
+            "runtime_value_verified": False,
+        })
+
+    x19_wrapped = first.get("predicate_register_traces", {}).get("x19", {})
+    x19_trace = x19_wrapped.get("trace", {}) if isinstance(x19_wrapped, dict) else {}
+    return {
+        "status": "PINNED_FILELOAD_RETURN_TO_CBZ_X0_PARTITION_STATIC_ONLY",
+        "outer_callsite": _hex(callsite),
+        "outer_call_target": call["target"],
+        "caller_return_address": _hex(callsite + 4),
+        "outer_callee_fde": outer_callee.get("fde_coverage"),
+        "outer_callee_control_flow_complete_within_bounded_tail":
+            outer_callee.get("control_flow_complete_within_bounded_tail") is True,
+        "return_rows_match_reachable_returns": True,
+        "first_guard": {
+            "site": first["site"], "predicate_register": "x19",
+            "zero_target": first["target"], "nonzero_fallthrough": first["fallthrough"],
+            "value_trace_status": x19_trace.get("status", "UNAVAILABLE"),
+            "value_resolved": False,
+            "opaque_call_barriers": x19_trace.get("call_barrier_sites", []),
+        },
+        "second_guard": {
+            "site": second["site"], "predicate_register": "x0",
+            "zero_target": second["target"], "nonzero_fallthrough": second["fallthrough"],
+            "zero_path_blocks_indirect_dispatch": True,
+        },
+        "indirect_dispatch_requires": [
+            "first_guard_x19_nonzero",
+            "second_guard_x0_nonzero",
+        ],
+        "return_paths": paths,
+        "all_bounded_returns_partitioned": (
+            outer_callee.get("control_flow_complete_within_bounded_tail") is True
+            and len(paths) == len(return_sites)
+        ),
+        "branch_predicates_evaluated_at_runtime": False,
+        "function_identity_or_extent_verified": False,
+        "native_consumer_abi_verified": False,
+        "ownership_lifecycle_verified": False,
+        "lock_unlock_semantics_verified": False,
+        "async_completion_verified": False,
+        "rollback_unbind_destructor_verified": False,
+        "archive_precedence_verified": False,
+        "uzuy_runtime_tested": False,
+        "gameplay_tested": False,
+        "native_hook_added": False,
+    }
+
+
 def analyze_nested_target(text, callsite, target, fde_start, fde_end):
     if not isinstance(text, (bytes, bytearray, memoryview)):
         raise ValueError("AArch64 text must be bytes-like")
@@ -232,6 +364,16 @@ def inspect(nso):
         raise ValueError("Dispatch corridor lacks expected unique FDE coverage")
     corridor = analyze_corridor(text, CORRIDOR_START, CORRIDOR_END, BRANCH_SITES,
                                 (corridor_fdes[0]["start"], corridor_fdes[0]["end"]))
+    outer_fdes = [x for x in fdes if x["start"] <= OUTER_CALL_TARGET < x["end"]]
+    if len(outer_fdes) != 1:
+        raise ValueError("Outer FileLoad callee lacks unique FDE coverage")
+    outer_callee = analyze_bounded_callee(
+        text, OUTER_CALLSITE, OUTER_CALL_TARGET,
+        outer_fdes[0]["start"], outer_fdes[0]["end"],
+    )
+    return_branch_partition = correlate_return_branch_partition(
+        outer_callee, corridor["conditional_edges"]
+    )
     corridor["fde_coverage"] = {
         "start": _hex(corridor_fdes[0]["start"]),
         "end_exclusive": _hex(corridor_fdes[0]["end"]),
@@ -243,6 +385,7 @@ def inspect(nso):
         "original_main_sha256": digest, "original_main_bytes": len(nso),
         "text_sha256": hashlib.sha256(text).hexdigest(), "metadata_status": metadata["status"],
         "nested_callee": nested, "dispatch_corridor": corridor,
+        "call_return_branch_partition": return_branch_partition,
         "limits": {"function_identity_or_extent_verified": False,
                    "runtime_register_values_resolved": False,
                    "condition_flags_provenance_resolved": False,
