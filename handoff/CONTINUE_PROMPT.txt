@@ -1,13 +1,16 @@
 Continue FULL PC ModdingAPI -> Naruto Storm Connections Switch v1.70 on branch port/full-api-v170.
 
-Latest verified slice:
-- Code commit: c1b8f7c717f086c5816efec34a6a6bba370da6d4; parent: 66af70940fc87f65a9b1047a61a3f989910adec1.
-- Source: tools/portlib/fileload_x20_provenance.py (blob 5fe90dd38c2e3d29e812ba519bfa8187afaa2b67).
-- Tests: tests/test_fileload_x20_provenance.py (blob d6bca2d982c0a15fd68cc66c8b71b012a43fd14f).
-- Workflow routing fix: 66af70940fc87f65a9b1047a61a3f989910adec1.
-- Evidence: handoff/evidence_fileload_x20_memory_sources_20261128.md.
-- Targeted Actions run 46160285661/job 141025855482 COMPLETED SUCCESS; raw log inspected; artifact 15269024276; ZIP SHA256 9a3ac397c6011fad354b193753bfc456646b71a7129514f8a3826a7f9cd131bc; report SHA256 7634130ff84fde524e593d31637d5843e3383941370e6df2c8b2b7872db421ad.
-- The five X20 source loads are traced. Three X0 bases remain entry-unknown. X22 at 0x45b690 traces through LDR X22,[X22,#0x488] to ADRP X22,#0x2143000; address expression 0x2143488 is only a candidate. X19 at 0x1194114 merges MOV X19,X0 and an opaque BL 0x116b140; X0 remains entry-unknown.
-- Generic tracing preserves CMP as flag-only, all calls as opaque clobbers, Wn/Xn aliases, bounded direct CFG and a two-edge source chain. No loaded values, object identity, ABI, ownership or lifecycle are inferred.
-- Release flags remain full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. No runtime hooks. Preserve original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, Sakura aura107 and both Event236 variants.
-- Next: trace direct/indirect writers to BSS table [0x4371800,0x4371A00), investigate 0x2143488 only via exact relocation/data-byte evidence, then resolve [X8,#0x58] -> BR X2 at 0x116b3d0. Keep call barriers and FDE-as-coverage-only semantics. Do not repeat the verified X20 slice unless code or pinned bytes change.
+Latest verified static FileLoad slice:
+- Code commit: d6e03f3a027203704e11ad55306a61da492ade5b; parent: 963bdb25a61a5bb0e43e2bf3f852dd040baca2d4.
+- Source/test: tools/portlib/native_fileload_table_cfg.py, tests/test_native_fileload_table_cfg.py; tools/portlib/native_fileload_x22_source_cell.py, tests/test_native_fileload_x22_source_cell.py.
+- Workflow: .github/workflows/verify-fileload-registration-lifecycle.yml.
+- Evidence: handoff/evidence_fileload_x22_bss_field_anchor_20261128.md.
+- CI run 46167858188 / job 141049311614 COMPLETED SUCCESS; raw job log inspected.
+- Exact pinned main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9, 27,701,509 bytes.
+- Required anchor 0x45b684/X22 is retained in the 0x2143000 page sample without exceeding 4,096 refs. The exact X20 read 0x45b690 and X23 write 0x45b6bc are reproduced to link-time BSS cell 0x21ac4b8; its bytes are zero and no file-backed relocation exists.
+- Do not overclaim: cross-page provenance is false because the source page is sampled; direct field-page scan is true; selected-page CFG and complete global writer census are false. The source cell 0x2143488 has one R_AARCH64_RELATIVE addend 0x21a5710; runtime relocation/value is unverified.
+- Table CFG metrics: 61,914 candidate refs; 21,386 traced; 2 sampled pages; 0 skipped; 34 direct accesses; 9 indexed candidates; 32 branch-path writes; 214 static pointer cells; 1,617 loaded aliases; 364 unknown-bound loop refs and 479 widenings; 2 copy-back loops; 1 state-budget-exhausted ref.
+- X22 artifact 15271434792: ZIP SHA256 c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb; report SHA256 e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47. Table artifact 15271554827: ZIP SHA256 218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91; report SHA256 6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f.
+- Next: prove the full direct/indirect writer set for BSS [0x4371800,0x4371A00), then trace the memory source for [X8,#0x58] -> BR X2 at 0x116b3d0. Do not install hooks or infer owner/ABI/lifecycle/archive precedence from the single field.
+- Upstream research: NSC-ModManager and NSC-Toolbox 2.1.2.1; UltimateStormAPI a2d0f220... shows case 27/28 Start/Stop deflect existed in parent, while case 29 takeover is new; PC-only Windows timer/mutex/offset mechanics are not Switch ABI. cpk-runtime 82488818... and REA 21cfc809... are offline references only.
+- Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false.

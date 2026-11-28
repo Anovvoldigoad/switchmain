@@ -6,9 +6,9 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added and verified bounded GPR reaching definitions and two-edge source-register tracing for five pinned X20 memory loads. Authentic main evidence now exposes three X0 entry-unknown loads, an X22 self-load chain through ADRP 0x2143000 / LDR offset 0x488 (address expression 0x2143488), and an X19 MOV/call-barrier merge. Static CI only; no loaded value, object identity, ABI, ownership or runtime lifecycle is inferred.",
+  "implemented_this_change": "Verified by pinned-main CI: the exact ADRP X22 anchor 0x45b684 is retained within the 4,096-reference source-page cap, reproducing one X20 read at 0x45b690 and one X23 write at 0x45b6bc to derived BSS cell 0x21ac4b8. Cross-page scan remains explicitly incomplete; direct target-page census is complete. Static CI only; no loaded runtime value, object identity, producer identity, native consumer ABI or lifecycle is inferred.",
   "blocking_gaps": [
-    "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
+    "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
     "compressed PRM repacking and full package integration still missing; legacy helper-specific character filters still require review",
     "remaining MovesetPlus operations shadowed or narrowed; complete control semantics/subclass overrides and legacy UJ latch lifetime unverified",
     "CPK directory discovery, async completion/unbind lifecycle and archive precedence unverified; parameter-family coverage remains partial",
@@ -125,7 +125,8 @@
       "report_json_sha256": "13528ae1baeca899cf0d5debd5a947ea7abca045525310e1d4e47bf78a0bb970",
       "scope": "host/static original-main analysis and synthetic CFG regressions only; no native consumer ABI or gameplay"
     },
-    "https://github.com/Anovvoldigoad/switchmain/actions/runs/46160285661/artifacts/15269024276"
+    "https://github.com/Anovvoldigoad/switchmain/actions/runs/46160285661/artifacts/15269024276",
+    "handoff/evidence_fileload_x22_bss_field_anchor_20261128.md"
   ],
   "parameter_family_coverage": {
     "conditionprmManager.xfbin": "PARTIAL: validated appended descriptors; stock edits and raw 176-byte companion integration pending",
@@ -1114,10 +1115,13 @@
     "gameplay_verified": false
   },
   "latest_candidate": {
-    "parent": "66af70940fc87f65a9b1047a61a3f989910adec1",
-    "feature": "FileLoad X20 memory-source register chains including self-based load predecessor",
+    "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+    "commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
+    "feature": "Required-anchor retention and exact X20 BSS field read/write reproduction",
     "verification": "VERIFIED_STATIC_CI_ONLY",
-    "consumer_abi_verified": false
+    "consumer_abi_verified": false,
+    "ownership_lifecycle_verified": false,
+    "uzuy_verified": false
   },
   "fileopen_direct_cfg_edge_census": {
     "status": "PENDING_CI",
@@ -2119,31 +2123,50 @@
     "uzuy_verified": false,
     "next": "Inspect exact SP-relative X19 save/restore and all return paths in 0x120a6c8; require path-sensitive same-slot proof for every return and recursively apply only to exact direct targets. Preserve barriers for all unproven callees; no AAPCS64 assumption, no runtime hook."
   },
-  "latest_verified_code_commit": "c1b8f7c717f086c5816efec34a6a6bba370da6d4",
-  "latest_verified_code_parent": "66af70940fc87f65a9b1047a61a3f989910adec1",
+  "latest_verified_code_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
+  "latest_verified_code_parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
   "latest_verified_code_ci": {
-    "name": "Build NSC P32 file-open vs XFBIN-read trace / x20-proof",
-    "run_id": 46160285661,
-    "job_id": 141025855482,
-    "head": "c1b8f7c717f086c5816efec34a6a6bba370da6d4",
-    "parent": "66af70940fc87f65a9b1047a61a3f989910adec1",
+    "name": "Verify pinned FileLoad registration lifecycle evidence",
+    "run_id": 46167858188,
+    "job_id": 141049311614,
+    "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
+    "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_marker": "PINNED_FILELOAD_X20_MEMORY_SOURCES_PASS loads 5 register_traces 5 chain_depth 2 NO_RUNTIME_VALUES_NO_ABI_NO_OWNER_NO_UZUY",
-    "artifact_id": 15269024276,
-    "artifact_name": "FILELOAD_X20_MEMORY_SOURCE_STATIC_EVIDENCE",
-    "artifact_zip_sha256": "9a3ac397c6011fad354b193753bfc456646b71a7129514f8a3826a7f9cd131bc",
-    "report_json_sha256": "7634130ff84fde524e593d31637d5843e3383941370e6df2c8b2b7872db421ad",
-    "report_json_bytes": 472113,
-    "build_job": {
-      "id": 141025856759,
-      "conclusion": "skipped",
-      "reason": "FileLoad analysis-only commit; no new P32 subsdk9 artifact."
-    },
-    "unwind_job": {
-      "id": 141025856975,
-      "conclusion": "skipped",
-      "reason": "No unwind source/test/main change; prior unwind proof was not repeated."
+    "success_markers": [
+      "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
+      "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
+    ],
+    "artifacts": [
+      {
+        "id": 15271434792,
+        "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
+        "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
+        "report": "native_fileload_x22_source_cell.json",
+        "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
+        "report_bytes": 9947901
+      },
+      {
+        "id": 15271554827,
+        "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
+        "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
+        "report": "native_fileload_table_cfg.json",
+        "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
+        "report_bytes": 43873176,
+        "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
+      }
+    ],
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "original_main_bytes": 27701509,
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "br_x2_target_resolved": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false
     }
   },
   "native_fileload_x19_stack_restore_20261128": {
@@ -3519,38 +3542,56 @@
     "repaired_run": 46100950488
   },
   "latest_pending_head_ci": null,
-  "next_action": "Trace direct/indirect writers to BSS table [0x4371800,0x4371A00), beginning with the newly exposed ADRP/LDR address expression at 0x2143488 where byte/relocation evidence can connect it. Then resolve the exact memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve unknown bounds, call barriers and FDE-as-coverage-only labels; do not install runtime hooks.",
+  "next_action": "Continue read-only proof from the newly reproduced single BSS field read/write: trace all direct and indirect writers to [0x4371800,0x4371A00), then resolve the memory source for [X8,#0x58] -> BR X2 at 0x116b3d0. The 0x21ac4b8 field is one observed link-time access, not proof of a complete producer or object identity. Keep sampled cross-page scan incomplete; no hooks.",
   "next_execution": {
     "date": "2026-11-28",
-    "implementation_commit": "c1b8f7c717f086c5816efec34a6a6bba370da6d4",
-    "implementation_parent": "66af70940fc87f65a9b1047a61a3f989910adec1",
-    "verification_head": "c1b8f7c717f086c5816efec34a6a6bba370da6d4",
+    "implementation_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
+    "implementation_parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+    "verification_head": "d6e03f3a027203704e11ad55306a61da492ade5b",
     "ci": {
-      "name": "Build NSC P32 file-open vs XFBIN-read trace / x20-proof",
-      "run_id": 46160285661,
-      "job_id": 141025855482,
-      "head": "c1b8f7c717f086c5816efec34a6a6bba370da6d4",
-      "parent": "66af70940fc87f65a9b1047a61a3f989910adec1",
+      "name": "Verify pinned FileLoad registration lifecycle evidence",
+      "run_id": 46167858188,
+      "job_id": 141049311614,
+      "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
+      "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_X20_MEMORY_SOURCES_PASS loads 5 register_traces 5 chain_depth 2 NO_RUNTIME_VALUES_NO_ABI_NO_OWNER_NO_UZUY",
-      "artifact_id": 15269024276,
-      "artifact_name": "FILELOAD_X20_MEMORY_SOURCE_STATIC_EVIDENCE",
-      "artifact_zip_sha256": "9a3ac397c6011fad354b193753bfc456646b71a7129514f8a3826a7f9cd131bc",
-      "report_json_sha256": "7634130ff84fde524e593d31637d5843e3383941370e6df2c8b2b7872db421ad",
-      "report_json_bytes": 472113,
-      "build_job": {
-        "id": 141025856759,
-        "conclusion": "skipped",
-        "reason": "FileLoad analysis-only commit; no new P32 subsdk9 artifact."
-      },
-      "unwind_job": {
-        "id": 141025856975,
-        "conclusion": "skipped",
-        "reason": "No unwind source/test/main change; prior unwind proof was not repeated."
+      "success_markers": [
+        "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
+        "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
+      ],
+      "artifacts": [
+        {
+          "id": 15271434792,
+          "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
+          "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
+          "report": "native_fileload_x22_source_cell.json",
+          "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
+          "report_bytes": 9947901
+        },
+        {
+          "id": 15271554827,
+          "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
+          "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
+          "report": "native_fileload_table_cfg.json",
+          "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
+          "report_bytes": 43873176,
+          "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
+        }
+      ],
+      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+      "original_main_bytes": 27701509,
+      "limits": {
+        "native_consumer_abi_verified": false,
+        "ownership_lifecycle_verified": false,
+        "br_x2_target_resolved": false,
+        "archive_precedence_verified": false,
+        "emulated_arm64_analyzer_test": false,
+        "uzuy_runtime_tested": false,
+        "gameplay_tested": false,
+        "native_hook_added": false
       }
     },
-    "next_action": "Trace direct/indirect writers to BSS table [0x4371800,0x4371A00), beginning with the newly exposed ADRP/LDR address expression at 0x2143488 where byte/relocation evidence can connect it. Then resolve the exact memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve unknown bounds, call barriers and FDE-as-coverage-only labels; do not install runtime hooks.",
     "release_flags": {
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
@@ -4704,5 +4745,60 @@
       "emulator_tested": false
     },
     "next_action": "Trace direct/indirect writers to BSS table [0x4371800,0x4371A00), beginning with the newly exposed ADRP/LDR address expression at 0x2143488 where byte/relocation evidence can connect it. Then resolve the exact memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0. Preserve unknown bounds, call barriers and FDE-as-coverage-only labels; do not install runtime hooks."
+  },
+  "latest_fileload_x22_bss_field_anchor_20261128": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "implementation_commit": "d6e03f3a027203704e11ad55306a61da492ade5b",
+    "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+    "source": "tools/portlib/native_fileload_table_cfg.py",
+    "test": "tests/test_native_fileload_table_cfg.py",
+    "followup_source": "tools/portlib/native_fileload_x22_source_cell.py",
+    "followup_test": "tests/test_native_fileload_x22_source_cell.py",
+    "workflow": ".github/workflows/verify-fileload-registration-lifecycle.yml",
+    "evidence": "handoff/evidence_fileload_x22_bss_field_anchor_20261128.md",
+    "ci": {
+      "name": "Verify pinned FileLoad registration lifecycle evidence",
+      "run_id": 46167858188,
+      "job_id": 141049311614,
+      "head": "d6e03f3a027203704e11ad55306a61da492ade5b",
+      "parent": "963bdb25a61a5bb0e43e2bf3f852dd040baca2d4",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_markers": [
+        "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1",
+        "PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True"
+      ],
+      "artifacts": [
+        {
+          "id": 15271434792,
+          "name": "FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE",
+          "zip_sha256": "c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb",
+          "report": "native_fileload_x22_source_cell.json",
+          "report_sha256": "e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47",
+          "report_bytes": 9947901
+        },
+        {
+          "id": 15271554827,
+          "name": "FILELOAD_TABLE_CFG_STATIC_EVIDENCE",
+          "zip_sha256": "218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91",
+          "report": "native_fileload_table_cfg.json",
+          "report_sha256": "6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f",
+          "report_bytes": 43873176,
+          "source_sha256sums_sha256": "0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed"
+        }
+      ],
+      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+      "original_main_bytes": 27701509,
+      "limits": {
+        "native_consumer_abi_verified": false,
+        "ownership_lifecycle_verified": false,
+        "br_x2_target_resolved": false,
+        "archive_precedence_verified": false,
+        "emulated_arm64_analyzer_test": false,
+        "uzuy_runtime_tested": false,
+        "gameplay_tested": false,
+        "native_hook_added": false
+      }
+    }
   }
 }

@@ -3,7 +3,7 @@
 Date: 2026-11-28
 Branch: `port/full-api-v170`
 Parent HEAD: `963bdb25a61a5bb0e43e2bf3f852dd040baca2d4`
-State: PENDING_CI
+State: VERIFIED_STATIC_CI_ONLY
 
 ## Research-first primary sources
 
@@ -43,3 +43,15 @@ The correction does not promote the sampled scan to complete. It adds an explici
 ## Scope limits
 
 This is host-side static analysis plus synthetic regressions. It does not resolve runtime relocation or loaded register values, object identity, producer identity, function extent, the `BR X2` target, native consumer ABI, ownership/lifecycle, callback, lock/unlock, async completion, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer execution, Uzuy, or gameplay. No runtime hook or original game-byte modification is added. Preserve Sakura aura107, both Event236 variants, and all three release flags as false.
+
+
+## Successful exact-main CI evidence
+
+Implementation commit `d6e03f3a027203704e11ad55306a61da492ade5b`, parent `963bdb25a61a5bb0e43e2bf3f852dd040baca2d4`, was verified by direct push run [46167858188](https://github.com/Anovvoldigoad/switchmain/actions/runs/46167858188), job `141049311614`, COMPLETED SUCCESS. The raw job log was fetched and inspected. It contains:
+
+- `PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 21386 sampled_pages 2 skipped_pages 0 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 static_pointer_cells 214 loaded_aliases 1617 unknown_bound_loop_widening_refs 364 unknown_bound_loop_widenings 479 copy_back_loop_widenings 2 remaining_state_budget 1`.
+- `PINNED_FILELOAD_X22_X20_BSS_FIELD_TRACE_PASS x22_cell 0x2143488 x22_rela_addend 0x21a5710 x20_cell 0x21ac4b8 x20_raw 0x0 x20_relocation none x20_addends none field_reads 1 field_writes 1 field_read_sites 0x45b690 field_write_sites 0x45b6bc cross_page_trace_complete False field_page_scan_complete True`.
+
+X22 artifact [15271434792](https://github.com/Anovvoldigoad/switchmain/actions/runs/46167858188/artifacts/15271434792): ZIP SHA256 `c71b4f8c54196edc8d482c9a871e4e24148b822df705a06ce261fb0cef3efbdb`; JSON SHA256 `e4d26a3a7e2fe65ff04fef37fa4dddf074e035ec367dd491f9d4bdba8fb2cc47`, 9,947,901 bytes. Table CFG artifact [15271554827](https://github.com/Anovvoldigoad/switchmain/actions/runs/46167858188/artifacts/15271554827): ZIP SHA256 `218630208d25160944e623cec0d6d4ef94e76637086a6df718e3fef24e945c91`; JSON SHA256 `6b95d43b9d07cced5bac23d49ea67d35d4ba6e0c278991efe058d12dc4e5ba6f`, 43,873,176 bytes. The source hash manifest SHA256 is `0c95f584f118b41ea5dc794a96e8d37226a9df0f885e3f9f7cb1eb49880b24ed`.
+
+The reports both retain the pinned original-main SHA256. The one read/write is a bounded static access witness only; no runtime value, owner, global writer census, native consumer ABI or lifecycle is established.
