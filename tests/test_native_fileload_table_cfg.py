@@ -900,6 +900,48 @@ def synthetic_pointer_page_sampling():
     assert first["pointer_alias_trace_complete"] is False
     assert first["branch_path_witnesses_exhaustive"] is False
 
+    anchored_code = bytearray(0x40)
+    for index, pc in enumerate((0x00, 0x04, 0x08, 0x0C, 0x10, 0x14)):
+        put_word(anchored_code, pc, encode_adrp(pc, 8 + index, 0x5000))
+    anchored = scan_address_pages_cfg(
+        bytes(anchored_code), {TABLE_PAGE, 0x5000}, {},
+        window_bytes=0x20, max_states=16, max_references=4,
+        max_references_per_page=3,
+        required_reference_sites={(0x10, 12)},
+    )
+    anchor_sample = next(
+        row for row in anchored["pages_sampled"] if row["page"] == "0x5000"
+    )
+    assert anchor_sample["selection_method"] == (
+        "EVENLY_SPACED_WITH_REQUIRED_ANCHORS"
+    )
+    assert anchor_sample["required_reference_sites"] == [{
+        "site": "0x10", "destination_register": "x12"
+    }]
+    assert anchor_sample["forced_reference_count"] == 1
+    assert anchor_sample["selected_reference_count"] == 3
+    assert [row["site"] for row in anchored["page_references"]] == [
+        "0x0", "0x10", "0x14"
+    ]
+    assert anchored["reference_budget_exceeded"] is True
+    assert anchored["pointer_alias_trace_complete"] is False
+    expect_reject(
+        lambda: scan_address_pages_cfg(
+            bytes(anchored_code), {TABLE_PAGE, 0x5000}, {},
+            window_bytes=0x20, max_states=16, max_references=4,
+            max_references_per_page=3,
+            required_reference_sites={(0x10, 11)},
+        ),
+        "required ADRP anchor with wrong destination register",
+    )
+    expect_reject(
+        lambda: scan_address_pages_cfg(
+            bytes(anchored_code), {TABLE_PAGE, 0x5000}, {},
+            required_reference_sites={(0x3C, 31)},
+        ),
+        "invalid required ADRP anchor register and site",
+    )
+
     exact_cap = scan_address_pages_cfg(
         bytes(code), {TABLE_PAGE, 0x5000, 0x6000}, {},
         window_bytes=0x30, max_states=32, max_references=9,

@@ -153,6 +153,7 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
         target_start=field_address,
         target_end=field_address + 8,
         pointer_value_pages=pointer_value_pages,
+        required_reference_sites={(SOURCE_ADRP_PC, SOURCE_REGISTER)},
     )
     try:
         field_scan = scan_address_pages_cfg(

@@ -947,9 +947,15 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
     }
 
 
-def _select_page_candidates(page_candidates, limit):
-    """Select a deterministic, evenly spaced subset without claiming completeness."""
+def _select_page_candidates(page_candidates, limit, required_candidates=()):
+    """Select a bounded deterministic sample while retaining required anchors."""
     count = len(page_candidates)
+    required = set(required_candidates)
+    candidate_set = set(page_candidates)
+    if not required.issubset(candidate_set):
+        raise ValueError("Required ADRP anchors must exist in the selected page")
+    if len(required) > limit:
+        raise ValueError("Required ADRP anchors exceed the page reference budget")
     if count <= limit:
         return list(page_candidates), None
     if limit <= 0:
@@ -962,12 +968,34 @@ def _select_page_candidates(page_candidates, limit):
                    for index in range(limit)]
         formula = "floor(i*(N-1)/(K-1))"
     selected = [page_candidates[index] for index in indices]
+    missing = sorted(required.difference(selected))
+    for anchor in missing:
+        removable = [row for row in selected if row not in required]
+        if not removable:
+            raise ValueError("No sample slot remains for a required ADRP anchor")
+        endpoints = {selected[0], selected[-1]}
+        interior = [row for row in removable if row not in endpoints]
+        pool = interior or removable
+        dropped = min(pool, key=lambda row: (
+            abs(row[0] - anchor[0]), row[0], row[1]
+        ))
+        selected.remove(dropped)
+        selected.append(anchor)
+    selected.sort()
     selected_digest = hashlib.sha256(b"".join(
         struct.pack("<QB", pc, rd) for pc, rd in selected
     )).hexdigest()
     return selected, {
-        "selection_method": "EVENLY_SPACED_BY_PC_INDEX",
+        "selection_method": (
+            "EVENLY_SPACED_WITH_REQUIRED_ANCHORS"
+            if required else "EVENLY_SPACED_BY_PC_INDEX"
+        ),
         "selection_index_formula": formula,
+        "required_reference_sites": [
+            {"site": _hex(pc), "destination_register": f"x{rd}"}
+            for pc, rd in sorted(required)
+        ],
+        "forced_reference_count": len(missing),
         "candidate_reference_count": count,
         "selected_reference_count": len(selected),
         "omitted_reference_count": count - len(selected),
@@ -983,7 +1011,7 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
                            target_end=TABLE_END, window_bytes=DEFAULT_WINDOW_BYTES,
                            max_states=DEFAULT_MAX_STATES, max_references=MAX_REFERENCES,
                            max_references_per_page=MAX_REFERENCES_PER_PAGE,
-                           pointer_value_pages=None):
+                           pointer_value_pages=None, required_reference_sites=None):
     """Trace bounded branch paths from ADRP references to selected pages."""
     if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
         raise ValueError("AArch64 text must contain complete instructions")
@@ -1031,6 +1059,20 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
                        for row in entries)):
             raise ValueError("Malformed static pointer-cell map")
 
+    if required_reference_sites is None:
+        required_sites = set()
+    else:
+        if not isinstance(required_reference_sites, (list, tuple, set, frozenset)):
+            raise ValueError("Required ADRP references must be a bounded collection")
+        required_sites = set()
+        for row in required_reference_sites:
+            if (not isinstance(row, (list, tuple)) or len(row) != 2
+                    or not isinstance(row[0], int) or not isinstance(row[1], int)
+                    or row[0] < 0 or (row[0] & 3) or row[0] + 4 > len(text)
+                    or row[1] < 0 or row[1] > 30):
+                raise ValueError("Invalid required ADRP reference")
+            required_sites.add((row[0], row[1]))
+
     decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     decoder.detail = True
     candidates = {page: [] for page in page_set}
@@ -1044,6 +1086,16 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
         instruction = _decode_one(decoder, text, pc)
         if instruction is not None and instruction.mnemonic == "adrp":
             candidates[page].append((pc, rd))
+
+    candidate_sites = {
+        row for page_candidates in candidates.values() for row in page_candidates
+    }
+    if not required_sites.issubset(candidate_sites):
+        raise ValueError("Required ADRP reference is not present in selected pages")
+    required_by_page = {
+        page: tuple(sorted(row for row in required_sites if row in set(rows)))
+        for page, rows in candidates.items()
+    }
 
     references = []
     direct = {}
@@ -1095,7 +1147,7 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
             })
             continue
         selected_candidates, sampling = _select_page_candidates(
-            page_candidates, selection_limit
+            page_candidates, selection_limit, required_by_page.get(page, ())
         )
         if sampling is not None:
             if page == target_page:
@@ -1194,6 +1246,10 @@ def scan_address_pages_cfg(text, pages, pointer_cells=None, target_start=TABLE_S
         "pointer_value_pages": (
             None if alias_pages is None else [_hex(page) for page in sorted(alias_pages)]
         ),
+        "required_reference_sites": [
+            {"site": _hex(pc), "destination_register": f"x{rd}"}
+            for pc, rd in sorted(required_sites)
+        ],
         "cross_page_pointer_aliasing_enabled": alias_pages is not None and len(alias_pages) > 1,
         "pages_skipped": skipped_pages,
         "pages_sampled": sampled_pages,

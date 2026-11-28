@@ -201,9 +201,23 @@ def run(main, output):
     census = report["bss_field_access_census"]
     assert census["target_cell"] == "0x21ac4b8"
     assert census["cross_page_pointer_aliasing_enabled"] is True
-    assert census["cross_page_provenance_scan_complete"] is True
-    assert census["cross_page_provenance_scan"]["cross_page_pointer_aliasing_enabled"] is True
+    assert census["cross_page_provenance_scan_complete"] is False
+    assert census["field_page_direct_scan_complete"] is True
+    assert census["selected_page_cfg_complete"] is False
+    cross_scan = census["cross_page_provenance_scan"]
+    assert cross_scan["cross_page_pointer_aliasing_enabled"] is True
+    assert cross_scan["pointer_alias_trace_complete"] is False
+    source_page_sample = next(
+        row for row in cross_scan["pages_sampled"]
+        if row["page"] == "0x2143000"
+    )
+    assert source_page_sample["selected_reference_count"] == 4096
+    assert source_page_sample["forced_reference_count"] == 1
+    assert source_page_sample["required_reference_sites"] == [{
+        "site": "0x45b684", "destination_register": "x22"
+    }]
     assert report["pinned_x20_read_reproduced"] is True
+    assert "0x45b690" in census["direct_read_sites"]
     assert any(
         row["value"] == 0x21A5710
         and row["source"].endswith("R_AARCH64_RELATIVE")
