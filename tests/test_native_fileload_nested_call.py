@@ -110,10 +110,23 @@ def run(main, output):
     assert len(report["dispatch_corridor"]["conditional_edges"]) == len(BRANCH_SITES)
     assert report["dispatch_corridor"]["window"]["window_start"] == hex(CORRIDOR_START)
     assert report["dispatch_corridor"]["window"]["window_end_exclusive"] == hex(CORRIDOR_END)
-    edges = report["dispatch_corridor"]["conditional_edges"]
+    corridor = report["dispatch_corridor"]
+    assert corridor["fde_coverage"]["start"] == "0x116b390"
+    assert corridor["fde_coverage"]["end_exclusive"] == "0x116b3f0"
+    assert corridor["fde_coverage"]["range_is_unwind_coverage_not_function_identity"] is True
+    assert set(corridor["dispatch_register_traces"]) == {"x2_at_br", "x8_at_ldr"}
+    assert corridor["dispatch_register_traces"]["x2_at_br"]["register"] == "x2"
+    assert corridor["dispatch_register_traces"]["x8_at_ldr"]["register"] == "x8"
+    edges = corridor["conditional_edges"]
     assert [x["site"] for x in edges] == [hex(x) for x in BRANCH_SITES]
     assert [x["target"] for x in edges] == ["0x116b3d4", "0x116b3e0"]
+    assert [x["word_le"] for x in edges] == ["130100b4", "400100b4"]
+    assert [x["mnemonic"] for x in edges] == ["cbz", "cbz"]
+    assert [x["predicate_registers"] for x in edges] == [["x19"], ["x0"]]
+    assert [x["target_first_instruction"]["mnemonic"] for x in edges] == ["ldp", "mov"]
+    assert edges[1]["fallthrough_first_instruction"]["mnemonic"] == "ldr"
     assert all(x["fallthrough"] == hex(int(x["site"], 16) + 4) for x in edges)
+    assert all(x["predicate_register_traces"] for x in edges)
     assert all(not x["predicate_evaluated"] and not x["runtime_path_feasibility_resolved"] for x in edges)
     assert report["dispatch_corridor"]["both_successors_traced"] is True
     assert report["limits"]["native_consumer_abi_verified"] is False

@@ -15,14 +15,7 @@ on:
       - 'tools/portlib/native_cpk_cfg.py'
       - 'tools/portlib/native_cpk_graph.py'
       - 'tools/portlib/nso_profile.py'
-      - 'handoff/evidence_fileload_caller_contexts_20261129.md'
-      - 'handoff/checkpoint.json'
-      - 'PORT_STATUS.json'
-      - 'PORTING_PROGRESS.md'
-      - 'handoff/CONTINUE_PROMPT.txt'
-      - 'SOURCE_SHA256SUMS.txt'
       - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
-      - '.github/workflows/verify-fileload-callers.yml'
 
 jobs:
   verify:

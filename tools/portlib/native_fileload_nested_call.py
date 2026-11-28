@@ -11,7 +11,7 @@ from .native_fileload_unwind import discover_metadata
 from .nso_profile import segments
 
 CALLSITE, CALL_TARGET = 0x116B864, 0x12155A0
-CORRIDOR_START, CORRIDOR_END = 0x116B390, 0x116B3E4
+CORRIDOR_START, CORRIDOR_END = 0x116B390, 0x116B3F0
 BRANCH_SITES = (0x116B3B4, 0x116B3B8)
 MAX_FDE_TAIL_BYTES, MAX_REACHED = 0x10000, 4096
 
@@ -49,12 +49,13 @@ def decode_conditional_edge(text, pc):
     kind = ("NZCV_CONDITION" if mnemonic.startswith("b.") else
             "REGISTER_ZERO_TEST" if mnemonic in {"cbz", "cbnz"} else
             "REGISTER_BIT_TEST")
+    predicate_registers = [ins.reg_name(ins.operands[0].reg).lower()] if mnemonic in {"cbz", "cbnz", "tbz", "tbnz"} else []
     reads, writes = ins.regs_access()
     material = bytes(text[pc:pc + 4]) + bytes(text[target:target + 4]) + bytes(text[fallthrough:fallthrough + 4])
     return {
         "site": _hex(pc), "word_le": bytes(text[pc:pc + 4]).hex(),
         "mnemonic": mnemonic, "operands": ins.op_str,
-        "predicate_kind": kind,
+        "predicate_kind": kind, "predicate_registers": predicate_registers,
         "predicate": mnemonic[2:] if mnemonic.startswith("b.") else mnemonic,
         "registers_read": sorted({ins.reg_name(r).lower() for r in reads}),
         "registers_written": sorted({ins.reg_name(r).lower() for r in writes}),
@@ -88,7 +89,8 @@ def _reachable(graph, start, lo, hi):
     return reached
 
 
-def analyze_corridor(text, start=CORRIDOR_START, end=CORRIDOR_END, sites=BRANCH_SITES):
+def analyze_corridor(text, start=CORRIDOR_START, end=CORRIDOR_END, sites=BRANCH_SITES,
+                     register_trace_range=None):
     if (type(start) is not int or type(end) is not int or start < 0
             or end > len(text) or end <= start or (start & 3) or (end & 3)):
         raise ValueError("Invalid aligned corridor")
@@ -111,16 +113,32 @@ def analyze_corridor(text, start=CORRIDOR_START, end=CORRIDOR_END, sites=BRANCH_
             key=lambda x: int(x, 16),
         )
         edge["join_is_only_syntactic_within_window"] = True
+        edge["predicate_register_traces"] = {}
+        if register_trace_range is not None:
+            lo, hi = register_trace_range
+            for register in edge["predicate_registers"]:
+                edge["predicate_register_traces"][register] = _trace_register_source_chain(
+                    text, 0, lo, hi, site, register, max_depth=2
+                )
         edges.append(edge)
-    return {
+    result = {
         "window": graph, "conditional_edges": edges,
         "both_successors_traced": len(edges) == len(sites),
         "path_join_analysis_bounded": True,
         "branch_predicates_evaluated": False,
         "branch_flags_provenance_resolved": False,
         "function_extent_verified": False,
+        "control_flow_complete_within_fde_tail": not any((
+            graph["reached_undecodable_words"], graph["unresolved_indirect_call_sites"],
+            graph["indirect_terminators"], graph["out_of_window_or_unknown_edges"])),
     }
-
+    if register_trace_range is not None:
+        lo, hi = register_trace_range
+        result["dispatch_register_traces"] = {
+            "x2_at_br": _trace_register_source_chain(text, 0, lo, hi, 0x116B3D0, "x2", max_depth=2),
+            "x8_at_ldr": _trace_register_source_chain(text, 0, lo, hi, 0x116B3C4, "x8", max_depth=2),
+        }
+    return result
 
 def analyze_nested_target(text, callsite, target, fde_start, fde_end):
     if not isinstance(text, (bytes, bytearray, memoryview)):
@@ -208,11 +226,23 @@ def inspect(nso):
                                           CALLSITE, reg, max_depth=2)
         for reg in ("x0", "x1", "x8")
     }
+    corridor_fdes = [x for x in fdes if x["start"] <= CORRIDOR_START < x["end"]]
+    if (len(corridor_fdes) != 1 or corridor_fdes[0]["start"] != CORRIDOR_START
+            or corridor_fdes[0]["end"] != CORRIDOR_END):
+        raise ValueError("Dispatch corridor lacks expected unique FDE coverage")
+    corridor = analyze_corridor(text, CORRIDOR_START, CORRIDOR_END, BRANCH_SITES,
+                                (corridor_fdes[0]["start"], corridor_fdes[0]["end"]))
+    corridor["fde_coverage"] = {
+        "start": _hex(corridor_fdes[0]["start"]),
+        "end_exclusive": _hex(corridor_fdes[0]["end"]),
+        "fde_sha256": corridor_fdes[0]["fde_sha256"],
+        "range_is_unwind_coverage_not_function_identity": True,
+    }
     return {
         "status": "PINNED_FILELOAD_NESTED_CALLEE_AND_CONDITIONAL_EDGES_STATIC_ONLY",
         "original_main_sha256": digest, "original_main_bytes": len(nso),
         "text_sha256": hashlib.sha256(text).hexdigest(), "metadata_status": metadata["status"],
-        "nested_callee": nested, "dispatch_corridor": analyze_corridor(text),
+        "nested_callee": nested, "dispatch_corridor": corridor,
         "limits": {"function_identity_or_extent_verified": False,
                    "runtime_register_values_resolved": False,
                    "condition_flags_provenance_resolved": False,
