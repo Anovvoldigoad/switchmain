@@ -201,7 +201,8 @@ def run(main, output):
     census = report["bss_field_access_census"]
     assert census["target_cell"] == "0x21ac4b8"
     assert census["cross_page_pointer_aliasing_enabled"] is True
-    assert census["selected_page_cfg_complete"] is True
+    assert census["cross_page_provenance_scan_complete"] is True
+    assert census["cross_page_provenance_scan"]["cross_page_pointer_aliasing_enabled"] is True
     assert report["pinned_x20_read_reproduced"] is True
     assert any(
         row["value"] == 0x21A5710
@@ -236,7 +237,8 @@ def run(main, output):
         "field_writes", census["direct_write_count"],
         "field_read_sites", ",".join(census["direct_read_sites"]),
         "field_write_sites", ",".join(census["direct_write_sites"]),
-        "selected_pages_complete", census["selected_page_cfg_complete"],
+        "cross_page_trace_complete", census["cross_page_provenance_scan_complete"],
+        "field_page_scan_complete", census["field_page_direct_scan_complete"],
         "NO_GLOBAL_WRITER_CENSUS_NO_RUNTIME_VALUE_NO_OBJECT_IDENTITY_NO_ABI_NO_OWNER_NO_UZUY",
     )
 

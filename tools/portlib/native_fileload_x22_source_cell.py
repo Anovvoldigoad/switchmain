@@ -131,16 +131,12 @@ def _merge_pointer_cells(rows, memory, tags, pages):
 
 
 def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
-    pointer_value_pages = {
-        SOURCE_CELL & ~0xFFF,
-        base_addend & ~0xFFF,
-        field_address & ~0xFFF,
-    }
+    source_page = SOURCE_CELL & ~0xFFF
+    object_page = base_addend & ~0xFFF
+    field_page = field_address & ~0xFFF
+    pointer_value_pages = {source_page, object_page}
     pointer_cells = _merge_pointer_cells(
-        rows,
-        memory,
-        tags,
-        {base_addend & ~0xFFF, field_address & ~0xFFF},
+        rows, memory, tags, {object_page, field_page}
     )
     source_entries = pointer_cells.get(SOURCE_CELL, [])
     if not any(
@@ -150,35 +146,71 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
     ):
         raise ValueError("X22 source relocation is absent from pointer-cell map")
 
-    cfg = scan_address_pages_cfg(
+    cross_scan = scan_address_pages_cfg(
         text,
-        pointer_value_pages,
+        {source_page, object_page},
         pointer_cells,
         target_start=field_address,
         target_end=field_address + 8,
         pointer_value_pages=pointer_value_pages,
     )
-    field_accesses = list(cfg["direct_accesses"])
+    try:
+        field_scan = scan_address_pages_cfg(
+            text,
+            {field_page},
+            pointer_cells,
+            target_start=field_address,
+            target_end=field_address + 8,
+            pointer_value_pages={field_page},
+        )
+        field_scan_error = None
+    except ValueError as exc:
+        field_scan = {
+            "status": "INCOMPLETE_BOUNDED_FIELD_PAGE_SCAN",
+            "target_page": hex(field_page),
+            "direct_accesses": [],
+            "pages_skipped": [],
+            "pages_sampled": [],
+        }
+        field_scan_error = str(exc)
+
+    access_map = {}
+    for scan in (cross_scan, field_scan):
+        for row in scan["direct_accesses"]:
+            key = (
+                row["site"], row["operand_index"], row["direction"],
+                row["effective_address"], row["width_bytes"],
+            )
+            access_map.setdefault(key, row)
+    field_accesses = sorted(access_map.values(), key=lambda row: (
+        int(row["site"], 16), row["operand_index"], row["direction"]
+    ))
     field_reads = [row for row in field_accesses if row["direction"] == "read"]
     field_writes = [row for row in field_accesses if row["direction"] == "write"]
-    selected_page_cfg_complete = (
-        cfg["target_page_cfg_complete"]
-        and cfg["pointer_alias_trace_complete"]
-        and not cfg["state_budget_exceeded"]
-        and not cfg["undecodable_words"]
-        and not cfg["pages_skipped"]
-        and not cfg["pages_sampled"]
+    cross_scan_complete = (
+        cross_scan["pointer_alias_trace_complete"]
+        and not cross_scan["pages_skipped"]
+        and not cross_scan["pages_sampled"]
+    )
+    field_scan_complete = (
+        field_scan.get("target_page_cfg_complete", False)
+        and not field_scan.get("pages_skipped")
+        and not field_scan.get("pages_sampled")
     )
     return {
         "target_cell": hex(field_address),
-        "target_page": hex(field_address & ~0xFFF),
-        "selected_pages": [hex(page) for page in sorted(pointer_value_pages)],
+        "target_page": hex(field_page),
+        "selected_pages": [
+            hex(page) for page in sorted({source_page, object_page, field_page})
+        ],
         "pointer_cell_count": len(pointer_cells),
         "x22_source_pointer_cell_entries": source_entries,
-        "cross_page_pointer_aliasing_enabled": cfg[
+        "cross_page_pointer_aliasing_enabled": cross_scan[
             "cross_page_pointer_aliasing_enabled"
         ],
-        "selected_page_cfg_complete": selected_page_cfg_complete,
+        "cross_page_provenance_scan_complete": cross_scan_complete,
+        "field_page_direct_scan_complete": field_scan_complete,
+        "selected_page_cfg_complete": cross_scan_complete and field_scan_complete,
         "direct_access_count": len(field_accesses),
         "direct_read_count": len(field_reads),
         "direct_write_count": len(field_writes),
@@ -188,13 +220,16 @@ def _trace_bss_field(text, rows, memory, tags, field_address, base_addend):
                                      key=lambda value: int(value, 16)),
         "direct_accesses": field_accesses,
         "branch_path_write_sites": sorted({
-            row["site"] for row in cfg["branch_path_table_writes"]
+            row["site"]
+            for scan in (cross_scan, field_scan)
+            for row in scan.get("branch_path_table_writes", [])
         }, key=lambda value: int(value, 16)),
-        "scanner": cfg,
+        "cross_page_provenance_scan": cross_scan,
+        "field_page_direct_scan": field_scan,
+        "field_page_scan_error": field_scan_error,
         "complete_global_writer_census": False,
         "runtime_store_execution_verified": False,
     }
-
 
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
