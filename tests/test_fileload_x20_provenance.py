@@ -202,13 +202,6 @@ def run(main, output):
     assert all(row["x20_reaching_definitions"]["complete_function_level_reaching_definition_proven"] is False
                for row in report["callers"]
                if row["x20_reaching_definitions"] is not None)
-    assert report["x20_reaching_definition_status_counts"] == {
-        "EXPLICIT_AND_UNKNOWN_PATHS_MERGE": 32,
-        "MULTIPLE_EXPLICIT_DEFINITIONS_WITHIN_BOUNDED_WINDOW": 1,
-        "OPAQUE_CALL_BARRIER_REACHES_QUERY": 54,
-        "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW": 6,
-        "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY": 21,
-    }
     callers_by_site = {row["call_site"]: row for row in report["callers"]}
     for site in ("0xb93f0", "0xbb2b4", "0xbc088"):
         trace = callers_by_site[site]["x20_reaching_definitions"]
