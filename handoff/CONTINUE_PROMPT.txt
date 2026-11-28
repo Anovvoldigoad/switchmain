@@ -1,28 +1,26 @@
-Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Always read live HEAD, direct push workflow runs, and raw job logs first. Do not trust this file's SHA as the current branch head; do not repeat completed tests unless a relevant code change requires regression.
+Continue autonomous engineering on Anovvoldigoad/switchmain, branch port/full-api-v170. Verify live HEAD and direct push Actions runs first; do not trust any SHA in this prompt as current after the documentation sync.
 
-## Latest verified code slice
+## Latest verified code/test slice
+- CMP implementation commit: 248d90ab827bc6cc01c2e77717a9ce48f1aec84d (parent a29adac04614c0ae5d7e2b7b171a7c9906903c8b).
+- Final regression head: 925d67ed9752858ba416de5e570c04daf74dc3d7 (parent 6d72c93ef72ea96c7b859658797f3fa2340dd939).
+- Source: tools/portlib/fileload_x20_provenance.py; test: tests/test_fileload_x20_provenance.py; workflow: .github/workflows/build-subsdk9-p32.yml.
+- Original main: blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
+- CMP is flag-only. The analyzer records 11 X20 compare-alias occurrences across 9 unique sites and never emits CMP as an X20 reaching definition. It now exposes three earlier LDP X20 sources at 0xb93d4, 0xbb298 and 0xbc06c (X20,X8 from [X0,#0x150]), plus LDR X20 at 0x45b690 ([X22,#0x6da8]) and LDRH W20 at 0x1194114 ([X19,#0xf0]). Unknown paths and opaque calls remain.
+- 114 direct helper callers; 84 have SP-relative saved-X20 slots. Histogram: 34 explicit+unknown merges, 1 multiple definition, 52 opaque call barriers, 9 unique explicit definitions, 18 unknown bounded-window entry states. Static only; no runtime values.
+- CI run 46157923589 / job 141018565245: COMPLETED SUCCESS; raw log inspected; marker PINNED_FILELOAD_X20_PROVENANCE_PASS. Artifact 15268188191; ZIP SHA256 263727f4f1ea567c4cd60f354e1bbdbc98ae9484d9e7e0f41af88c39bea8b5b4; report JSON SHA256 2344a0a331228dcd58ee6ed66c2bd81f2c92c26b92ff1f4ba346a218fa10ccca (437,792 bytes). P32 build and unwind jobs were skipped by conditions; no new subsdk9 artifact.
+- Earlier CI recovery: 46157413502 skipped due the initial path condition; fixed in 62113a811097701c992483b51a320f7d49a6d060. 46157479344 failed on a brittle status histogram; fixed in 49c6e8aa9ac45dc4513d6362a414ff3a949a63c7. 46157602215 failed on an over-specific unknown-state assumption; fixed in 6d72c93ef72ea96c7b859658797f3fa2340dd939. Final run 46157923589 passed.
 
-- Code commit: a620bcbac3ac0eec42a2b2d70f3632fb70ce0b7b (parent 86aace982ff23ae759bebe2cfe766a27c2ffb64e).
-- Source: tools/portlib/native_fileload_unwind.py; tests: tests/test_native_fileload_unwind.py; evidence: handoff/evidence_fileload_unwind_20261128.md.
-- Added DWARF CFI -> current-SP saved-register recovery, only when CFA is based on DWARF register 31 (SP). Non-SP CFA and non-offset rules remain unresolved/non-stack.
-- Original Switch v1.70 main Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes; SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
-- Authentic results: 114/114 direct helper callers have SP-based CFA; X19/X20/X30 offset rules occur at 112/84/112 callsites. At 0x116b3d0, CFI recovers X20 at SP+0x10, X19 at SP+0x18 and X30 at SP+0x0, matching STR X30,[SP,#-0x20]! and STP X20,X19,[SP,#0x10] plus restore sites 0x116b3c8/0x116b3cc. Both table-path callsites 0x116b8a4 and 0x116b928 recover the same slots.
-- CI: run 46153330025, job 141004487845, COMPLETED SUCCESS; raw log inspected; artifact 15266551889; ZIP SHA256 97eb628069e6dc9a7d9d86404d86bfe0d6f28c59075cd20a7940edf724b50c25; report JSON SHA256 be9caad2970dab19a0ce238f4b69c7c15df49bdde772138fbcd1f6e3444002f7. The P32 build job was skipped by the workflow condition; this run did not produce a new subsdk9 build.
-- Scope: static host analysis only. CFI is unwind recovery metadata, not runtime register capture. No ABI, object type, BR X2 target, callback, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer run, Uzuy or gameplay proof. No hook/game-byte change. All release flags remain false.
-
-## Research pins refreshed
-
+## Research pins
 - NSC-ModManager 2.1.2.1 tag commit 502c38d3ee832509f9ee3951b7d3339826538fec; XfbinParser blob faf79d588fd8beb3f5761faebedd2252853b2f2b.
 - NSC-Toolbox 2.1.2.1 tag commit 789fe96f99cdaa77f952b90b563c6e3f49b6d697; XfbinParser blob 86c63708edf2698b5bc1c2a54c0480cce014b525.
-- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc adds PC command 29; 27/28 already existed. Windows mutex/timer/player-pointer behavior is not Switch ABI.
-- PyCriCodecs commit 755055ee7b056c9c1aefc6505a3daa3e45e2e111; CPK blob 2ed2cbb2c6112124013ab52755dba8a443e91306, UTF blob d1662d140a48cae37a6696213ee441aed4076edb.
-- REA latest commit 8e057e08d6e1a9590e745af39ad0d63aa46ba431; binary diagnostics blob 76da9004df7abee2831a2b1d9bc32e99d0e03f1c supports ELF64 little-endian AArch64 targets on Linux x64 host, not a live Switch NSO/runtime trace.
+- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc; MovesetPlus blob d7c5dbbebd60415f8d304321f083897658a86146 vs parent blob e96af51210e96926a7bdaa70c44b6645f1a2b2b6. Commands 27/28 pre-exist; command 29 is new. Its Windows mutex/GetTickCount64/250ms semantics are not Switch ABI.
+- PyCriCodecs commit 755055ee7b056c9c1aefc6505a3daa3e45e2e111; CPK blob 2ed2cbb2c6112124013ab52755dba8a443e91306, UTF blob d1662d140a48cae37a6696213ee441aed4076edb. CRI format reference only.
+- REA offline diagnostics commit 8e057e08d6e1a9590e745af39ad0d63aa46ba431; guide blob 76da9004df7abee2831a2b1d9bc32e99d0e03f1c. Linux x64 host can inspect ELF64 little-endian AArch64; no live Switch runtime/ownership proof.
 
-## Next engineering target
+## Next vertical slice
+1. Trace the three LDP X20 sources through bounded predecessor paths without assuming object identity or runtime value.
+2. Trace direct/indirect writers and producer paths for BSS table [0x4371800,0x4371A00), preserving 17 state-budget references and 366 unknown-bound-loop references.
+3. Resolve the exact memory source feeding [X8,#0x58] -> BR X2 at 0x116b3d0.
+4. Then prove callback identity, object type, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence before any runtime hook.
 
-1. Trace caller-specific X20 reaching definitions across the 114 direct helper callers, using the newly derived stack-slot locations without assuming function identity from FDE ranges.
-2. Trace all direct and indirect writers/producer paths for BSS table [0x4371800,0x4371A00); preserve the 17 state-budget references, 366 unknown-bound loop references and two sampled pointer pages as incomplete evidence.
-3. Resolve the actual memory source for [X8,#0x58] -> BR X2 at 0x116b3d0 only from pinned bytes/relocations/constructor dataflow.
-4. Then prove callback, object type, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence before any runtime hook.
-
-Do not install speculative hooks. Keep full_moddingapi=false, ready_for_gameplay_test=false and emulator_tested=false until a specific installable artifact passes Uzuy. Do not claim P32 build, emulated analyzer, runtime or gameplay success from this static CFI run.
+No runtime hook or game-byte change. Sakura aura107 and both Event236 variants remain untouched. Keep full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false until an installable artifact passes Uzuy.
