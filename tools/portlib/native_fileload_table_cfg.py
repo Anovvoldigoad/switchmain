@@ -1763,7 +1763,7 @@ def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=T
     )
     complete_target_page_direct_writer_census = (
         target_inventory_complete and target_cfg_complete
-        and target_page_out_of_window_edges == 0
+        and target_out_of_window_edges == 0
         and target_state_budget == 0 and target_undecodable == 0
         and not indexed_writes and target_page_not_sampled
     )
