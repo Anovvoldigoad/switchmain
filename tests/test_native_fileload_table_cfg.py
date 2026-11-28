@@ -596,6 +596,79 @@ def synthetic_unknown_bound_backedge_widening():
     assert non_self["dynamic_loop_widening_count"] == 0
 
 
+
+def synthetic_copy_back_loop_induction_widening():
+    pointer_page = 0x5000
+    target_start = 0x5080
+    target_end = 0x5090
+
+    def build(unrelated_source=False, call_barrier=False, out_of_window=False):
+        code = bytearray(0x50)
+        put_word(code, 0x00, encode_adrp(0x00, 8, pointer_page))
+        put_word(code, 0x04, 0xAA1F03E9)  # mov x9, xzr
+        put_word(code, 0x08, encode_add_register(10, 8, 9))
+        put_word(code, 0x0C, encode_ldr64(0, 10, 0x80))
+        source = 8 if unrelated_source else 9
+        put_word(code, 0x10, encode_add(11, source, 8))
+        cursor = 0x14
+        if call_barrier:
+            put_word(code, cursor, 0xD63F0180)  # blr x12
+            cursor += 4
+        put_word(code, cursor, 0xAA0B03E9)  # mov x9, x11
+        cursor += 4
+        target = 0x34 if out_of_window else 0x08
+        put_word(code, cursor, encode_branch(cursor, target))
+        return bytes(code)
+
+    positive = scan_address_pages_cfg(
+        build(), {pointer_page}, {}, window_bytes=0x30, max_states=12,
+        target_start=target_start, target_end=target_end,
+    )
+    assert positive["state_budget_exceeded"] is False
+    assert positive["dynamic_loop_widening_reference_count"] == 1
+    assert positive["dynamic_loop_widening_count"] == 1
+    reference = positive["page_references"][0]
+    widening = reference["dynamic_loop_widenings"][0]
+    assert widening["counter_register"] == "x9"
+    assert widening["update_site"] == "0x10"
+    assert widening["update_kind"] == "COPY_BACK_ADD_IMMEDIATE"
+    assert widening["stride"] == 8
+    assert widening["bound_verified"] is False
+    assert widening["preheader_value_verified"] is False
+    assert widening["call_preservation_verified"] is False
+    assert reference["branch_path_witnesses_exhaustive"] is False
+    indexed = next(
+        row for row in positive["indexed_access_candidates"]
+        if row["site"] == "0xc"
+    )
+    assert indexed["base_plus_displacement"] == hex(target_start)
+    assert indexed["effective_address_resolved"] is False
+    assert indexed["dynamic_index_terms"][0]["extension"] == (
+        "LOOP_INDUCTION_UNKNOWN_BOUND"
+    )
+
+    unrelated = scan_address_pages_cfg(
+        build(unrelated_source=True), {pointer_page}, {},
+        window_bytes=0x30, max_states=12,
+        target_start=target_start, target_end=target_end,
+    )
+    assert unrelated["dynamic_loop_widening_count"] == 0
+
+    call_barrier = scan_address_pages_cfg(
+        build(call_barrier=True), {pointer_page}, {},
+        window_bytes=0x30, max_states=12,
+        target_start=target_start, target_end=target_end,
+    )
+    assert call_barrier["dynamic_loop_widening_count"] == 0
+
+    outside = scan_address_pages_cfg(
+        build(out_of_window=True), {pointer_page}, {},
+        window_bytes=0x30, max_states=12,
+        target_start=target_start, target_end=target_end,
+    )
+    assert outside["dynamic_loop_widening_count"] == 0
+    assert any(row["target"] == "0x34" for row in outside["out_of_window_edges"])
+
 def synthetic_derived_register_widening():
     pointer_page = 0x5000
     target_start = 0x5080
@@ -786,6 +859,7 @@ def run(main, output):
     synthetic_counted_slot_loop()
     synthetic_loop_induction_widening()
     synthetic_unknown_bound_backedge_widening()
+    synthetic_copy_back_loop_induction_widening()
     synthetic_derived_register_widening()
     synthetic_pointer_page_budget_fail_closed()
     synthetic_pointer_page_sampling()
@@ -805,6 +879,20 @@ def run(main, output):
     assert cfg["target_page_state_budget_exceeded"] is False
     assert cfg["target_page_cfg_complete"] is True
     assert cfg["loop_widening_reference_count"] == 2
+    copy_back_widenings = [
+        (row["site"], widening)
+        for row in cfg["page_references"]
+        for widening in row.get("dynamic_loop_widenings", [])
+        if widening.get("update_kind") == "COPY_BACK_ADD_IMMEDIATE"
+    ]
+    assert any(
+        site == "0x3c1f0"
+        and widening["counter_register"] == "x11"
+        and widening["update_site"] == "0x3c298"
+        and widening["stride"] == 0x1C
+        for site, widening in copy_back_widenings
+    )
+    assert "0x3c1f0" not in {row["site"] for row in remaining_budget}
     remaining_budget = [
         row for row in cfg["page_references"] if row["state_budget_exceeded"]
     ]
@@ -936,6 +1024,7 @@ def run(main, output):
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),
         "unknown_bound_loop_widening_refs", cfg["dynamic_loop_widening_reference_count"],
         "unknown_bound_loop_widenings", cfg["dynamic_loop_widening_count"],
+        "copy_back_loop_widenings", len(copy_back_widenings),
         "remaining_state_budget", len(remaining_budget),
         "NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
     )

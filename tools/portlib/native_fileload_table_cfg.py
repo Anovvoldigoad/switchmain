@@ -306,6 +306,7 @@ def _unknown_loop_induction_state(summary):
             "scale": 1,
             "base_value_at_first_observed_header": summary["base_value_at_first_observed_header"],
             "stride": summary["stride"],
+            "update_kind": summary.get("update_kind", "SELF_ADD_IMMEDIATE"),
             "bound_verified": False,
             "preheader_value_verified": False,
             "call_preservation_verified": False,
@@ -316,6 +317,7 @@ def _unknown_loop_induction_state(summary):
             "register": summary["counter_register"],
             "base_value_at_first_observed_header": summary["base_value_at_first_observed_header"],
             "stride": summary["stride"],
+            "update_kind": summary.get("update_kind", "SELF_ADD_IMMEDIATE"),
             "backedge_site": summary["backedge_site"],
             "bound_verified": False,
             "preheader_value_verified": False,
@@ -356,10 +358,13 @@ def _derived_register_evidence(name, info, candidate_registers):
 
 
 def _detect_backedge_induction(header_known, backedge_known, target, branch_pc):
-    """Return exact self-ADD counters observed on an in-window backward edge.
+    """Widen exact self-ADD or copy-back ADD counters on a bounded backedge.
 
-    Other changed registers are accepted only when their recorded provenance
-    depends on one of the widened counters; their values remain symbolic.
+    A copy-back is accepted only when the backedge value's final two
+    provenance steps are ADD_IMMEDIATE temp <- counter+stride followed by
+    MOV_REGISTER counter <- temp, and the preceding chain exactly matches the
+    first observed loop-header value. Other changed registers remain derived
+    evidence and must depend on a recognized counter.
     """
     common = (set(header_known) & set(backedge_known)) - {"xzr"}
     changed = []
@@ -379,14 +384,30 @@ def _detect_backedge_induction(header_known, backedge_known, target, branch_pc):
         if not chain:
             return []
         update = chain[-1]
+        update_kind = "SELF_ADD_IMMEDIATE"
         is_self_add = (
             update.get("kind") == "ADD_IMMEDIATE"
             and update.get("source_register") == name
             and update.get("destination_register") == name
         )
         if not is_self_add:
-            derived.append((name, after))
-            continue
+            copy_back = False
+            if len(chain) >= 2 and update.get("kind") == "MOV_REGISTER":
+                add, move = chain[-2:]
+                source = move.get("source_register")
+                copy_back = (
+                    move.get("destination_register") == name
+                    and isinstance(source, str)
+                    and add.get("kind") == "ADD_IMMEDIATE"
+                    and add.get("source_register") == name
+                    and add.get("destination_register") == source
+                    and chain[:-2] == before.get("chain", [])
+                )
+            if not copy_back:
+                derived.append((name, after))
+                continue
+            update = chain[-2]
+            update_kind = "COPY_BACK_ADD_IMMEDIATE"
         if before.get("dynamic_terms") or after.get("dynamic_terms"):
             return []
         update_site = int(update.get("site", "-1"), 16)
@@ -402,8 +423,13 @@ def _detect_backedge_induction(header_known, backedge_known, target, branch_pc):
             "base_value_at_first_observed_header": before["address"],
             "stride": stride,
             "update_site": _hex(update_site),
+            "update_kind": update_kind,
             "origin_chain": list(before.get("chain", [])),
-            "state": "STATIC_SELF_ADD_BACKEDGE_WIDENING_UNKNOWN_BOUND",
+            "state": (
+                "STATIC_COPY_BACK_ADD_BACKEDGE_WIDENING_UNKNOWN_BOUND"
+                if update_kind == "COPY_BACK_ADD_IMMEDIATE"
+                else "STATIC_SELF_ADD_BACKEDGE_WIDENING_UNKNOWN_BOUND"
+            ),
             "first_state_source": "FIRST_OBSERVED_STATE_AT_TARGET_PC",
             "bound_verified": False,
             "preheader_value_verified": False,
@@ -440,7 +466,6 @@ def _detect_backedge_induction(header_known, backedge_known, target, branch_pc):
             if counter in row["depends_on_counters"]
         ]
     return candidates
-
 
 
 def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
