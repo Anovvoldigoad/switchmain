@@ -731,11 +731,6 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                 destination_operand = (
                     instruction.operands[0] if instruction.operands else None
                 )
-                destination_raw = (
-                    instruction.reg_name(destination_operand.reg).lower()
-                    if destination_operand is not None
-                    and destination_operand.type == ARM64_OP_REG else ""
-                )
                 destination_name = (
                     _reg_name(instruction, destination_operand.reg)
                     if destination_operand is not None
