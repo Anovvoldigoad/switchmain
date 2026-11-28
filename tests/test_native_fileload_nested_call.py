@@ -1,0 +1,143 @@
+"""Synthetic and exact-main regressions for nested FileLoad call/branch evidence."""
+import argparse
+import json
+import struct
+from pathlib import Path
+from portlib.native_cpk_graph import MAIN_SHA256
+from portlib.native_fileload_nested_call import (
+    BRANCH_SITES, CALLSITE, CALL_TARGET, CORRIDOR_END, CORRIDOR_START,
+    MAX_FDE_TAIL_BYTES, analyze_corridor, analyze_nested_target,
+    decode_conditional_edge, inspect,
+)
+
+
+def put_word(code, offset, word):
+    struct.pack_into("<I", code, offset, word)
+
+
+def encode_bl(site, target):
+    delta = target - site
+    if delta & 3:
+        raise ValueError("Branch target must be word aligned")
+    immediate = delta >> 2
+    if not -(1 << 25) <= immediate < (1 << 25):
+        raise ValueError("Branch target outside AArch64 BL range")
+    return 0x94000000 | (immediate & 0x03FFFFFF)
+
+
+def expect_reject(fn, label):
+    try:
+        fn()
+    except ValueError:
+        return
+    raise AssertionError(label + " was accepted")
+
+
+def synthetic_nested_target():
+    code = bytearray(0x80)
+    put_word(code, 0x00, encode_bl(0x00, 0x20))
+    put_word(code, 0x20, 0xA9BF7BFD)
+    put_word(code, 0x24, 0xAA0103E0)
+    put_word(code, 0x28, encode_bl(0x28, 0x60))
+    put_word(code, 0x2C, 0xAA1F03E0)
+    put_word(code, 0x30, 0xA8C17BFD)
+    put_word(code, 0x34, 0xD65F03C0)
+    report = analyze_nested_target(code, 0x00, 0x20, 0x20, 0x40)
+    assert report["callsite"]["branch_kind"] == "BL"
+    assert report["callsite"]["target"] == "0x20"
+    assert report["reachable_return_sites"] == ["0x34"]
+    assert report["bounded_cfg"]["direct_calls_not_walked"] == [{"site": "0x28", "target": "0x60"}]
+    assert report["control_flow_complete_within_bounded_tail"] is True
+    assert len(report["stack_memory_operands"]) == 2
+    assert {x["direction"] for x in report["stack_memory_operands"]} == {"read", "write"}
+    x0 = report["architectural_x0_at_returns"][0]["trace"]["trace"]
+    assert x0["reaching_definitions"][0]["site"] == "0x2c"
+    assert x0["reaching_definitions"][0]["mnemonic"] == "mov"
+    assert report["limits"]["native_consumer_abi_verified"] is False
+    expect_reject(lambda: analyze_nested_target(code, 0x00, 0x24, 0x20, 0x40), "wrong BL target")
+    expect_reject(lambda: analyze_nested_target(code, 0x01, 0x20, 0x20, 0x40), "unaligned callsite")
+    expect_reject(lambda: analyze_nested_target(code, 0x00, 0x20, 0x24, 0x40), "target outside FDE")
+    expect_reject(lambda: analyze_nested_target(
+        bytearray(MAX_FDE_TAIL_BYTES + 0x40), 0x00, 0x20, 0x20,
+        0x20 + MAX_FDE_TAIL_BYTES + 4), "oversized FDE tail")
+    expect_reject(lambda: analyze_nested_target(code, 0x00, 0x20, 0x20, 0x84), "FDE outside text")
+
+
+def synthetic_conditional_edges_and_join():
+    code = bytearray(0x40)
+    put_word(code, 0x10, 0x54000080)
+    for offset in range(0x14, 0x30, 4):
+        put_word(code, offset, 0xD503201F)
+    edge = decode_conditional_edge(code, 0x10)
+    assert (edge["mnemonic"], edge["predicate_kind"], edge["target"], edge["fallthrough"]) == (
+        "b.eq", "NZCV_CONDITION", "0x20", "0x14")
+    report = analyze_corridor(code, 0x10, 0x30, (0x10,))
+    assert report["both_successors_traced"] is True
+    assert "0x20" in report["conditional_edges"][0]["common_bounded_path_joins"]
+    expect_reject(lambda: decode_conditional_edge(code, 0x14), "non-conditional instruction")
+    expect_reject(lambda: decode_conditional_edge(code, 0x11), "unaligned branch site")
+    outside = bytearray(0x40)
+    put_word(outside, 0x10, 0x54000780)
+    expect_reject(lambda: decode_conditional_edge(outside, 0x10), "target outside text")
+    cbz = bytearray(0x40)
+    put_word(cbz, 0x18, 0xB4000080)
+    for offset in range(0x1C, 0x34, 4):
+        put_word(cbz, offset, 0xD503201F)
+    cbz_edge = decode_conditional_edge(cbz, 0x18)
+    assert (cbz_edge["predicate_kind"], cbz_edge["predicate"], cbz_edge["target"]) == (
+        "REGISTER_ZERO_TEST", "cbz", "0x28")
+
+
+def run(main, output):
+    synthetic_nested_target()
+    synthetic_conditional_edges_and_join()
+    raw = main.read_bytes()
+    report = inspect(raw)
+    assert report["original_main_sha256"] == MAIN_SHA256
+    assert report["original_main_bytes"] == 27701509
+    nested = report["nested_callee"]
+    assert nested["callsite"]["address"] == hex(CALLSITE)
+    assert nested["callsite"]["branch_kind"] == "BL"
+    assert nested["callsite"]["target"] == hex(CALL_TARGET)
+    assert nested["direct_B_BL_inbound"]
+    assert nested["caller_fde"]["start"] == "0x116b82c"
+    assert nested["caller_fde"]["end_exclusive"] == "0x116b874"
+    assert nested["caller_fde"]["range_is_unwind_coverage_not_function_identity"] is True
+    assert nested["callsite_cfi"]["status"] not in ("UNMAPPED", "AMBIGUOUS")
+    assert nested["target_cfi"]["status"] not in ("UNMAPPED", "AMBIGUOUS")
+    assert len(nested["return_site_cfi"]) == len(nested["reachable_return_sites"])
+    assert set(nested["nested_callsite_registers"]) == {"x0", "x1", "x8"}
+    assert len(report["dispatch_corridor"]["conditional_edges"]) == len(BRANCH_SITES)
+    assert report["dispatch_corridor"]["window"]["window_start"] == hex(CORRIDOR_START)
+    assert report["dispatch_corridor"]["window"]["window_end_exclusive"] == hex(CORRIDOR_END)
+    edges = report["dispatch_corridor"]["conditional_edges"]
+    assert [x["site"] for x in edges] == [hex(x) for x in BRANCH_SITES]
+    assert [x["target"] for x in edges] == ["0x116b3d4", "0x116b3e0"]
+    assert all(x["fallthrough"] == hex(int(x["site"], 16) + 4) for x in edges)
+    assert all(not x["predicate_evaluated"] and not x["runtime_path_feasibility_resolved"] for x in edges)
+    assert report["dispatch_corridor"]["both_successors_traced"] is True
+    assert report["limits"]["native_consumer_abi_verified"] is False
+    assert report["limits"]["ownership_lifecycle_verified"] is False
+    assert report["limits"]["archive_precedence_verified"] is False
+    assert report["limits"]["native_hook_added"] is False
+    mutated = bytearray(raw)
+    mutated[0] ^= 1
+    expect_reject(lambda: inspect(bytes(mutated)), "mutated original main")
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "native_fileload_nested_call.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("PINNED_FILELOAD_NESTED_CALL_PASS",
+          "nested_target", nested["call_target"],
+          "nested_fde", nested["fde_coverage"]["start"], nested["fde_coverage"]["end_exclusive"],
+          "nested_reachable", nested["bounded_cfg"]["reachable_decoded_words"],
+          "nested_returns", len(nested["reachable_return_sites"]),
+          "conditional_edges", len(edges),
+          "joins", sum(len(x["common_bounded_path_joins"]) for x in edges),
+          "NO_FUNCTION_ID_NO_ABI_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--main", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    run(args.main, args.output)

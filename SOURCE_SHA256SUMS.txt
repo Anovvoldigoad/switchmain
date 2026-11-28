@@ -1,5 +1,6 @@
 6717068f8e13783612edce1bb9364b4e346d0698186af08f55c4f5f62cc0a1d1  ./.github/workflows/build-runtime-r181.yml
-c486b2d0a8780bb65b895f77f3120b0aa39fffdfccdaa850ac448418972db514  ./.github/workflows/verify-port-foundation.yml
+391b8d910890429db5b75f206a690454809aad68cf2b40170a5eae7f633c611d  ./.github/workflows/verify-fileload-nested-call.yml
+f83636304274bf93649333437a54658b46b4d788741c07d8c289c0b0ef6ba43d  ./.github/workflows/verify-port-foundation.yml
 f230caeeb8366ecf26c5aa3ed14a317284c5967f01ccca328985d328ece3c237  ./.gitignore
 e98ef38b2c660e0d853150a84ce280d492847979dfc8779e2dcdcb64fdbe86c9  ./handoff/checkpoint.json
 5b656db9d24f6bdf9f6db222c7754f88489e604b76e45916e48d9cf2c0f70fef  ./handoff/CONTINUE_PROMPT.txt
@@ -99,6 +100,7 @@ fde1fd906f90ee1796b70f2e5838eaf614f203f941e60371dec2d0f425de7fa2  ./tests/test_n
 cf1abd7a3c3b8bd1454dee426bf392ce7b7bd147633a4646fedc9852b6c62b33  ./tests/test_native_cpk.py
 2be4c98c2a7ed1b653b66651e17ca2bd108c7c5626598b76c0b1bcefa3e759fb  ./tests/test_native_events.py
 4169e339605eeadc9296130b7d91c2aace6dca49b69dc228d8a962a0bf037dc3  ./tests/test_native_factory.py
+fd38caef16ccb52a6382073701a65f12e5f3c7b9b3b7005450f8c147e61f295b  ./tests/test_native_fileload_nested_call.py
 6c079b56e02c429da9bb783a4c1ee79f7f49d784cf3421c4b58a0c7bf834a542  ./tests/test_native_storage.py
 f0f8822f6c0ebb12800098214badf653ffe92894656c3dddf76cd291934cca17  ./tests/test_prm_marker.py
 4b823612f76fb66006a55ac8b592ac3e4dffdeaefb7a8903b1885dc64ca08550  ./tools/bootstrap_toolchain.py
@@ -114,6 +116,7 @@ e74a4f96933748c51874d2ea39168ac9b1dbc07126dd25d61195aadde50eb086  ./tools/portli
 a6e6ed2b0b7be08a31b9b37a2192177cfcfc31d27b3ce518559047b05637318e  ./tools/portlib/cpk_events.py
 c0fdfddec3ac3960ad136270b577bd53483137f4ee90fad2b8cc856d38d2d4d1  ./tools/portlib/cpk_profile.py
 f6f49cc62a427bb4f0e0157ef54b439263466d575a8179508824d8e14943b221  ./tools/portlib/factory_profile.py
+6a7c5d14e239eacf552f1a3da557f1a63dcfb48d10166c1c0fa5dd337329335d  ./tools/portlib/native_fileload_nested_call.py
 314ae1586d7bc93e242d9f5d400a7c81f221107c5228893443f079683220b94d  ./tools/portlib/nso_profile.py
 70cc09a1508680419cb9d6d8c36ef6e66f5b408f14cd7599f209e4dbec0e95ee  ./tools/portlib/prm_events.py
 9ea4191a281506047c3d565a1b46af5c3aab07f7914ccdc23f567dcc83513f5e  ./tools/prepare_test_images.py
