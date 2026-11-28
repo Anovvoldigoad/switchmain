@@ -34,8 +34,8 @@ from .native_fileload_table_access import (
 from .native_fileopen_import import _read_image, _tags
 
 MAX_PAGES = 64
-MAX_REFERENCES = 32768
-MAX_REFERENCES_PER_PAGE = 4096
+MAX_REFERENCES = 65536
+MAX_REFERENCES_PER_PAGE = 50000
 DEFAULT_WINDOW_BYTES = 0x100
 DEFAULT_MAX_STATES = 256
 RELATIVE_RELOCATION_TYPE = 1027
@@ -1657,8 +1657,18 @@ def inspect(nso):
             "single_level_static_pointer_loads_traced": True,
             "exact_counted_loop_induction_widening": True,
             "unknown_bound_self_add_backedge_widening": True,
-            "pointer_page_reference_selection": "EVENLY_SPACED_BY_PC_INDEX",
-            "pointer_page_sampling_is_exhaustive": False,
+            "pointer_page_reference_selection": (
+                "ALL_CANDIDATES" if not cfg["pages_sampled"] and not cfg["pages_skipped"]
+                else "EVENLY_SPACED_BY_PC_INDEX"
+            ),
+            "pointer_page_sampling_is_exhaustive": (
+                not cfg["pages_sampled"] and not cfg["pages_skipped"]
+            ),
+            "all_candidate_references_selected": (
+                len(cfg["page_references"]) == cfg["candidate_reference_count"]
+                and not cfg["pages_sampled"] and not cfg["pages_skipped"]
+            ),
+            "bounded_window_traces_complete": cfg["bounded_in_window_cfg_complete"],
             "indirect_callback_counter_preservation_assumed": False,
             "bss_or_heap_pointer_cells_without_relocations_scanned": False,
             "dynamic_pointer_values_resolved": False,

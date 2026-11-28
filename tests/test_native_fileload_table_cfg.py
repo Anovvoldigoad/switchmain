@@ -19,6 +19,8 @@ from portlib.native_fileload_table_cfg import (
     _summarize_counted_slot_loop,
     _window_live_in_registers,
     _detect_backedge_induction,
+    MAX_REFERENCES,
+    MAX_REFERENCES_PER_PAGE,
 )
 
 
@@ -898,6 +900,18 @@ def synthetic_pointer_page_sampling():
     assert selected_sites == ["0x4", "0x14", "0x18", "0x20"]
     assert first["reference_budget_exceeded"] is True
     assert first["pointer_alias_trace_complete"] is False
+
+    exhaustive = scan_address_pages_cfg(
+        bytes(code), {TABLE_PAGE, 0x5000, 0x6000}, {},
+        window_bytes=0x30, max_states=32,
+        max_references=9, max_references_per_page=8,
+    )
+    assert exhaustive["candidate_reference_count"] == 9
+    assert exhaustive["page_reference_count"] == 9
+    assert exhaustive["pages_sampled"] == []
+    assert exhaustive["pages_skipped"] == []
+    assert exhaustive["reference_budget_exceeded"] is False
+    assert exhaustive["pointer_alias_trace_complete"] is True
     assert first["branch_path_witnesses_exhaustive"] is False
 
     anchored_code = bytearray(0x40)
@@ -992,6 +1006,13 @@ def synthetic_limits():
                                                  max_states=0),
                   "zero CFG state budget")
     expect_reject(lambda: scan_address_pages_cfg(
+        bytes(code), {TABLE_PAGE}, {}, max_references=MAX_REFERENCES + 1
+    ), "reference budget above hard cap")
+    expect_reject(lambda: scan_address_pages_cfg(
+        bytes(code), {TABLE_PAGE}, {},
+        max_references_per_page=MAX_REFERENCES_PER_PAGE + 1
+    ), "per-page reference budget above hard cap")
+    expect_reject(lambda: scan_address_pages_cfg(
         bytes(code), {TABLE_PAGE}, {}, max_references_per_page=0
     ), "zero per-page reference budget")
 
@@ -1055,20 +1076,18 @@ def run(main, output):
     assert cfg["dynamic_loop_widening_count"] >= 37
     assert cfg["state_budget_exceeded"] == bool(remaining_budget)
     assert cfg["candidate_reference_count"] == 61914
-    assert cfg["page_reference_count"] == 21386
+    assert cfg["page_reference_count"] == cfg["candidate_reference_count"]
     assert cfg["pages_skipped"] == []
-    assert cfg["reference_budget"] == 32768
-    assert cfg["per_page_reference_budget"] == 4096
-    assert cfg["reference_budget_exceeded"] is True
-    sampled_pages = {row["page"]: row for row in cfg["pages_sampled"]}
-    assert set(sampled_pages) == {"0x2143000", "0x2144000"}
-    assert sampled_pages["0x2143000"]["candidate_reference_count"] == 44208
-    assert sampled_pages["0x2143000"]["selected_reference_count"] == 4096
-    assert sampled_pages["0x2143000"]["omitted_reference_count"] == 40112
-    assert sampled_pages["0x2144000"]["candidate_reference_count"] == 4512
-    assert sampled_pages["0x2144000"]["selected_reference_count"] == 4096
-    assert sampled_pages["0x2144000"]["omitted_reference_count"] == 416
-    assert report["pointer_page_sampling"] == cfg["pages_sampled"]
+    assert cfg["pages_sampled"] == []
+    assert cfg["reference_budget"] == MAX_REFERENCES == 65536
+    assert cfg["per_page_reference_budget"] == MAX_REFERENCES_PER_PAGE == 50000
+    assert cfg["reference_budget_exceeded"] is False
+    assert report["pointer_page_sampling"] == []
+    assert report["analysis_scope"]["pointer_page_sampling_is_exhaustive"] is True
+    assert report["analysis_scope"]["all_candidate_references_selected"] is True
+    assert report["analysis_scope"]["bounded_window_traces_complete"] is (
+        cfg["bounded_in_window_cfg_complete"]
+    )
     has_unknown_bound_loops = any(row["dynamic_loop_widenings"]
                                   for row in pointer_references)
     assert cfg["pointer_alias_trace_complete"] is (
