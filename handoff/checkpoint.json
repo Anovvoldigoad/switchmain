@@ -1196,7 +1196,7 @@
       "consumer_abi_proven": false,
       "emulator_tested": false
     },
-    "pending_ci_note": "No pending direct-push Actions runs remain for the code/test HEAD 925d67ed9752858ba416de5e570c04daf74dc3d7. Targeted X20 proof run 46157923589/job 141018565245 completed success; raw log inspected. The documentation sync commit will trigger the separate release-flag guard.",
+    "pending_ci_note": "The targeted X20 proof run 46157923589/job 141018565245 passed on code/test head 925d67ed9752858ba416de5e570c04daf74dc3d7. Release-flag guard 46158534771/job 141020428735 passed on documentation head dd006f3fe408482efc93164b108d493889a67b49; raw logs inspected. A metadata-only sync commit will trigger the guard again.",
     "native_fileopen_call_free_witness": {
       "status": "PENDING_CI",
       "parent_sha": "91325517c4ff7b4eedfef0ce55bfdbf18a66c8fb",
@@ -3594,17 +3594,16 @@
       }
     },
     "latest_release_flags_ci": {
-      "commit": "e6070b8f99c550318a5af5f446f1d919bf462509",
-      "parent_sha": "fbd13b35c07e88642ba3e5afb5818e678176807a",
-      "run_id": 46101407733,
-      "job_id": 140844449951,
+      "commit": "dd006f3fe408482efc93164b108d493889a67b49",
+      "parent_sha": "925d67ed9752858ba416de5e570c04daf74dc3d7",
+      "run_id": 46158534771,
+      "job_id": 141020428735,
       "conclusion": "success",
       "raw_job_log_inspected": true,
       "workflow": "Verify release flags (not a gameplay release)",
-      "artifact_id": 15245014970,
+      "artifact_id": 15268079742,
       "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
-      "artifact_zip_bytes": 388,
-      "artifact_zip_sha256": "43e96cdcdad07eb48ce49777a64478ce5a7bd1cdc166fc2f718e96da98511bce",
+      "artifact_zip_sha256": "2d16af0ddfbe2027bdaa25e53c8c93be4fe90f0f6a311f830013be8eaba9dddf",
       "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
       "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
       "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
@@ -4603,7 +4602,28 @@
     "artifact_id": 15268188191,
     "artifact_zip_sha256": "263727f4f1ea567c4cd60f354e1bbdbc98ae9484d9e7e0f41af88c39bea8b5b4",
     "report_json_sha256": "2344a0a331228dcd58ee6ed66c2bd81f2c92c26b92ff1f4ba346a218fa10ccca",
-    "raw_job_log_inspected": true
+    "raw_job_log_inspected": true,
+    "release_flags": {
+      "commit": "dd006f3fe408482efc93164b108d493889a67b49",
+      "parent_sha": "925d67ed9752858ba416de5e570c04daf74dc3d7",
+      "run_id": 46158534771,
+      "job_id": 141020428735,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "workflow": "Verify release flags (not a gameplay release)",
+      "artifact_id": 15268079742,
+      "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
+      "artifact_zip_sha256": "2d16af0ddfbe2027bdaa25e53c8c93be4fe90f0f6a311f830013be8eaba9dddf",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
+    }
   },
   "provenance": {
     "manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
@@ -6024,7 +6044,28 @@
       "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
     },
     "limits": "Static host analysis only; values in loaded registers remain runtime-unknown; FDE is unwind coverage only; no function identity, BR X2 target, consumer ABI, object type, callback, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer or Uzuy/gameplay proof.",
-    "next_action": "Trace the newly exposed X20 source loads (0xb93d4, 0xbb298, 0xbc06c, 0x45b690, 0x1194114) through bounded predecessor paths without assuming object identity; then trace all direct/indirect writers to BSS table [0x4371800,0x4371A00) and resolve the exact [X8,#0x58] -> BR X2 source at 0x116b3d0. Preserve call barriers and FDE-as-unwind-coverage-only semantics; no runtime hook."
+    "next_action": "Trace the newly exposed X20 source loads (0xb93d4, 0xbb298, 0xbc06c, 0x45b690, 0x1194114) through bounded predecessor paths without assuming object identity; then trace all direct/indirect writers to BSS table [0x4371800,0x4371A00) and resolve the exact [X8,#0x58] -> BR X2 source at 0x116b3d0. Preserve call barriers and FDE-as-unwind-coverage-only semantics; no runtime hook.",
+    "release_flags_ci": {
+      "commit": "dd006f3fe408482efc93164b108d493889a67b49",
+      "parent_sha": "925d67ed9752858ba416de5e570c04daf74dc3d7",
+      "run_id": 46158534771,
+      "job_id": 141020428735,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "workflow": "Verify release flags (not a gameplay release)",
+      "artifact_id": 15268079742,
+      "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
+      "artifact_zip_sha256": "2d16af0ddfbe2027bdaa25e53c8c93be4fe90f0f6a311f830013be8eaba9dddf",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
+    }
   },
   "latest_slice": {
     "date": "2026-11-28",
@@ -9110,15 +9151,25 @@
     }
   },
   "latest_release_flags_ci": {
-    "name": "Release-flag guard included in broad foundation",
-    "run_id": 46137650346,
-    "job_id": 140956456885,
-    "head": "31dceba3697d2a50c41ad8c9ada9b24027230696",
+    "commit": "dd006f3fe408482efc93164b108d493889a67b49",
+    "parent_sha": "925d67ed9752858ba416de5e570c04daf74dc3d7",
+    "run_id": 46158534771,
+    "job_id": 141020428735,
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15259834325,
-    "artifact_zip_sha256": "de804f8b234ef2bf4d5d4e78f7a8da927316b781ece2c5045c21fe0aae9c502c"
+    "workflow": "Verify release flags (not a gameplay release)",
+    "artifact_id": 15268079742,
+    "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
+    "artifact_zip_sha256": "2d16af0ddfbe2027bdaa25e53c8c93be4fe90f0f6a311f830013be8eaba9dddf",
+    "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+    "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+    "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+    "negative_invalid_statuses_rejected": 26,
+    "flags": {
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
   },
   "native_fileload_loop_widening_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -9672,7 +9723,29 @@
     "release_flags": {
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
-      "emulator_tested": false
+      "emulator_tested": false,
+      "guard_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY"
+    },
+    "release_flags_ci": {
+      "commit": "dd006f3fe408482efc93164b108d493889a67b49",
+      "parent_sha": "925d67ed9752858ba416de5e570c04daf74dc3d7",
+      "run_id": 46158534771,
+      "job_id": 141020428735,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "workflow": "Verify release flags (not a gameplay release)",
+      "artifact_id": 15268079742,
+      "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
+      "artifact_zip_sha256": "2d16af0ddfbe2027bdaa25e53c8c93be4fe90f0f6a311f830013be8eaba9dddf",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
+      "negative_invalid_statuses_rejected": 26,
+      "flags": {
+        "full_moddingapi": false,
+        "ready_for_gameplay_test": false,
+        "emulator_tested": false
+      }
     }
   },
   "native_fileload_derived_register_widening_20261128": {
