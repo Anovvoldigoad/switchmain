@@ -24,6 +24,8 @@ from portlib.native_fileload_table_cfg import (
     summarize_table_write_footprints,
     _bounded_branch_slice,
     _summarize_target_page_out_of_window_edges,
+    _bounded_branch_state_slice,
+    _trace_reference_cfg,
     MAX_BRANCH_SLICE_INSTRUCTIONS,
 )
 
@@ -1174,6 +1176,124 @@ def synthetic_bounded_branch_slices():
     )
 
 
+def synthetic_bounded_branch_state_slices():
+    edge_text = bytearray(0x80)
+    put_word(edge_text, 0x00, encode_adrp(0x00, 8, 0x1000))
+    put_word(edge_text, 0x04, encode_branch(0x04, 0x20))
+    put_word(edge_text, 0x20, encode_str64(0, 8, 8))
+    put_word(edge_text, 0x24, 0xD65F03C0)
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    decoder.detail = True
+    traced = _trace_reference_cfg(
+        bytes(edge_text), 0x00, 0x1000, 8, {},
+        0x1000, 0x1020, 0x08, 32, decoder,
+    )
+    reference = traced["reference"]
+    assert reference["out_of_window_edges"] == [
+        {"from": "0x4", "kind": "unconditional", "target": "0x20"}
+    ]
+    assert len(reference["out_of_window_edge_states"]) == 1
+    seed = reference["out_of_window_edge_states"][0]
+    assert seed["register_state"]["x8"]["address"] == 0x1000
+    assert seed["register_state"]["x8"]["chain"][0]["kind"] == "ADRP"
+    context = _summarize_target_page_out_of_window_edges(
+        bytes(edge_text), [reference], window_bytes=0x20,
+        target_start=0x1000, target_end=0x1020,
+    )
+    assert context["edge_state_variant_count"] == 1
+    assert context["state_capture_missing_edge_count"] == 0
+    assert context["stateful_slice_count"] == 1
+    assert context["register_state_propagated"] is True
+    assert context["stateful_direct_table_write_candidate_count"] == 1
+    write = context["stateful_direct_table_write_candidates"][0]
+    assert write["site"] == "0x20"
+    assert write["effective_address"] == "0x1008"
+    assert write["width_bytes"] == 8
+    assert write["origin_chain"][0]["kind"] == "ADRP"
+    assert context["stateful_window_slices_complete"] is True
+
+    dynamic_seed = {
+        "x8": {
+            "address": 0x1000,
+            "dynamic_terms": [{"register": "w1", "extension": "UXTW", "scale": 8}],
+            "chain": [{"site": "0x0", "kind": "ADRP", "page": "0x1000"}],
+        }
+    }
+    dynamic = _bounded_branch_state_slice(
+        bytes(edge_text), 0x20, dynamic_seed,
+        target_start=0x1000, target_end=0x1020,
+    )
+    assert dynamic["direct_table_write_candidates"] == []
+    assert len(dynamic["indexed_table_access_candidates"]) == 1
+
+    pointer_text = bytearray(0x80)
+    put_word(pointer_text, 0x20, encode_ldr64(8, 9, 0x10))
+    put_word(pointer_text, 0x24, encode_str64(0, 8, 8))
+    put_word(pointer_text, 0x28, 0xD65F03C0)
+    pointer_seed = {
+        "x9": {
+            "address": 0x2000, "dynamic_terms": [],
+            "chain": [{"site": "0x0", "kind": "ADRP", "page": "0x2000"}],
+        }
+    }
+    pointer = _bounded_branch_state_slice(
+        bytes(pointer_text), 0x20, pointer_seed,
+        target_start=0x1000, target_end=0x1020,
+        pointer_cells={0x2010: [{"value": 0x1000, "source": "RELA"}]},
+        pointer_value_pages={0x1000},
+    )
+    assert pointer["memory_loaded_aliases"][0]["loaded_value"] == "0x1000"
+    assert pointer["direct_table_write_candidates"][0]["effective_address"] == "0x1008"
+
+    ambiguous = _bounded_branch_state_slice(
+        bytes(pointer_text), 0x20, pointer_seed,
+        target_start=0x1000, target_end=0x1020,
+        pointer_cells={0x2010: [
+            {"value": 0x1000, "source": "RELA_A"},
+            {"value": 0x2000, "source": "RELA_B"},
+        ]},
+        pointer_value_pages={0x1000},
+    )
+    assert ambiguous["memory_loaded_aliases"] == []
+    assert ambiguous["direct_table_write_candidates"] == []
+    assert ambiguous["ambiguous_pointer_loads"][0]["reason"] == "multiple_static_values"
+
+    call_text = bytearray(0x80)
+    put_word(call_text, 0x20, encode_branch(0x20, 0x40, link=True))
+    put_word(call_text, 0x24, encode_str64(0, 8, 8))
+    put_word(call_text, 0x40, 0xD65F03C0)
+    call = _bounded_branch_state_slice(
+        bytes(call_text), 0x20, pointer_seed,
+        target_start=0x1000, target_end=0x1020,
+    )
+    assert len(call["call_barriers"]) == 1
+    assert call["direct_table_write_candidates"] == []
+
+    empty_seed = _bounded_branch_state_slice(
+        bytes(edge_text), 0x24, {}, target_start=0x1000, target_end=0x1020,
+    )
+    assert empty_seed["register_state_propagated"] is False
+    expect_reject(
+        lambda: _bounded_branch_state_slice(
+            bytes(edge_text), 0x20, {"x99": {"address": 0, "dynamic_terms": [], "chain": []}},
+        ),
+        "unknown register in edge state",
+    )
+    expect_reject(
+        lambda: _bounded_branch_state_slice(
+            bytes(edge_text), 0x20, {"x8": {"address": True, "dynamic_terms": [], "chain": []}},
+        ),
+        "boolean register address",
+    )
+    budget = _bounded_branch_state_slice(
+        bytes(edge_text), 0x20,
+        {"x8": {"address": 0x1000, "dynamic_terms": [], "chain": []}},
+        target_start=0x1000, target_end=0x1020, max_states=1,
+    )
+    assert budget["instruction_budget_exceeded"] is True
+    assert budget["bounded_slice_complete"] is False
+
+
 def synthetic_table_write_footprints():
     def build():
         return {
@@ -1337,6 +1457,7 @@ def run(main, output):
     synthetic_limits()
     synthetic_table_write_footprints()
     synthetic_bounded_branch_slices()
+    synthetic_bounded_branch_state_slices()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1517,9 +1638,29 @@ def run(main, output):
     assert edge_context["priority_targets"] == ["0x116b7c4", "0x116d420"]
     assert edge_context["priority_anchor_sweep_paths"] == ["0x116b8b0", "0x116b934"]
     assert len(edge_context["priority_edges"]) == 8
-    assert edge_context["register_state_propagated"] is False
+    assert edge_context["register_state_propagated"] is True
+    assert edge_context["edge_state_variant_count"] >= edge_context["edge_count"]
+    assert edge_context["state_capture_missing_edge_count"] == 0
+    assert edge_context["stateful_slice_count"] > 0
+    assert edge_context["stateful_slice_complete_count"] <= edge_context["stateful_slice_count"]
+    assert edge_context["stateful_window_slices_complete"] is (
+        edge_context["stateful_slice_complete_count"] == edge_context["stateful_slice_count"]
+        and edge_context["stateful_invalid_target_count"] == 0
+    )
+    assert edge_context["stateful_direct_table_write_candidate_count"] == len(
+        edge_context["stateful_direct_table_write_candidates"]
+    )
+    assert edge_context["stateful_indexed_table_access_candidate_count"] == len(
+        edge_context["stateful_indexed_table_access_candidates"]
+    )
+    assert edge_context["stateful_memory_loaded_alias_count"] == len(
+        edge_context["stateful_memory_loaded_aliases"]
+    )
     assert all(len(row["window_sha256"]) == 64
                for row in edge_context["target_slices"])
+    assert len(report["pointer_page_budget_stateful_slices"]) == 3
+    assert all(row["slice"]["seed_register_count"] > 0
+               for row in report["pointer_page_budget_stateful_slices"])
     assert all(row["register_state_propagated"] is False
                for row in edge_context["target_slices"])
     assert direct["target_page_out_of_window_edge_context"]["context_complete"] is (
@@ -1565,7 +1706,7 @@ def run(main, output):
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in direct["global_census_blockers"]
-    assert "bounded_branch_slices_do_not_propagate_register_state" in (
+    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
         direct["global_census_blockers"]
     )
     disassembly = report["target_page_counted_loop_disassembly"]

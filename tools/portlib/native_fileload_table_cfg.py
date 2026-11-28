@@ -59,6 +59,60 @@ def _clone_known(known):
     }
 
 
+def _restore_known_state(serialized):
+    if not isinstance(serialized, dict) or len(serialized) > len(_ALL_TRACKED_REGISTERS):
+        raise ValueError("Serialized register state is invalid")
+    known = {}
+    for name, value in serialized.items():
+        if (not isinstance(name, str) or name not in _ALL_TRACKED_REGISTERS
+                or not isinstance(value, dict)):
+            raise ValueError("Serialized register name or value is invalid")
+        address = value.get("address")
+        terms = value.get("dynamic_terms", [])
+        chain = value.get("chain", [])
+        if (not isinstance(address, int) or isinstance(address, bool)
+                or address < 0 or address > 0xFFFFFFFFFFFFFFFF
+                or not isinstance(terms, list) or not isinstance(chain, list)
+                or any(not isinstance(row, dict) for row in terms + chain)):
+            raise ValueError("Serialized register provenance is malformed")
+        known[name] = {
+            "address": address,
+            "dynamic_terms": [dict(row) for row in terms],
+            "chain": [dict(row) for row in chain],
+        }
+    return known
+
+
+def _reference_adrp_seed_state(text, pc, decoder=None):
+    """Rebuild the bounded straight-line prefix state and apply one ADRP."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if (not isinstance(pc, int) or isinstance(pc, bool) or pc < 0
+            or (pc & 3) or pc + 4 > len(text)):
+        raise ValueError("Reference ADRP must be aligned and inside text")
+    if decoder is None:
+        decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+        decoder.detail = True
+    known = _zero_register_state()
+    for prefix_pc in range(max(0, pc - PREFIX_BYTES), pc, 4):
+        instruction = _decode_one(decoder, text, prefix_pc)
+        if instruction is None:
+            known = _zero_register_state()
+            continue
+        edges = _edges(prefix_pc, instruction.mnemonic, instruction.op_str)
+        if any(kind in CALL_KINDS or kind in TERMINATOR_KINDS
+               or kind in {"conditional", "unconditional"}
+               for kind, _ in edges):
+            known = _zero_register_state()
+            continue
+        if not _update_known(instruction, text, prefix_pc, known):
+            known = _zero_register_state()
+    adrp = _decode_one(decoder, text, pc)
+    if adrp is None or adrp.mnemonic != "adrp" or not _update_known(adrp, text, pc, known):
+        raise ValueError("Reference seed is not a decodable ADRP")
+    return known
+
+
 def _state_signature(known, branch_reachable, live_registers=None):
     """Identify live address state while retaining its exact provenance."""
     registers = []
@@ -583,9 +637,22 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
     ambiguous = {}
     calls = {}
     outside = {}
+    outside_state_rows = {}
     undecodable = set()
     reached_branches = set()
     budget_exceeded = False
+
+    def record_outside_state(source_pc, kind, target, state, path):
+        signature = _state_signature(state, bool(path))
+        key = (source_pc, kind, target, tuple(path), signature)
+        outside_state_rows[key] = {
+            "source_reference_site": _hex(pc),
+            "from": _hex(source_pc),
+            "kind": kind,
+            "target": _hex(target) if target is not None else None,
+            "branch_sites": list(path),
+            "register_state": _clone_known(state),
+        }
     page_start = _target_page(target_start)
     page_end = page_start + 0x1000
     alias_pages = {page_start} if pointer_value_pages is None else pointer_value_pages
@@ -609,6 +676,7 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                 "kind": "queued_target",
                 "target": _hex(current_pc),
             }
+            record_outside_state(pc, "queued_target", current_pc, current_known, branch_sites)
             continue
         loop_entry_states.setdefault(current_pc, _clone_known(current_known))
         reached_branches.update(branch_sites)
@@ -829,6 +897,9 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                             "kind": kind,
                             "target": _hex(target),
                         }
+                        record_outside_state(
+                            current_pc, kind, target, _zero_register_state(), branch_sites
+                        )
             continue
 
         for kind, target in edges:
@@ -847,6 +918,7 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                     "kind": kind,
                     "target": None,
                 }
+                record_outside_state(current_pc, kind, None, next_known, branch_sites)
                 continue
             next_branches = branch_sites
             if kind in {"conditional", "unconditional"}:
@@ -893,6 +965,7 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
                     "kind": kind,
                     "target": _hex(target),
                 }
+                record_outside_state(current_pc, kind, target, state_for_target, next_branches)
 
     reference = {
         "site": _hex(pc),
@@ -934,6 +1007,14 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
         ),
         "calls_are_clobber_barriers": True,
         "out_of_window_edges": list(outside.values()),
+        "out_of_window_edge_states": sorted(
+            outside_state_rows.values(),
+            key=lambda row: (
+                int(row["from"], 16), row["kind"],
+                int(row["target"], 16) if row["target"] is not None else -1,
+                tuple(row["branch_sites"]),
+            ),
+        ),
     }
     return {
         "reference": reference,
@@ -1773,8 +1854,285 @@ def _bounded_branch_slice(text, site, window_bytes=DEFAULT_WINDOW_BYTES,
     }
 
 
+def _bounded_branch_state_slice(
+        text, site, initial_known, target_start=TABLE_START, target_end=TABLE_END,
+        pointer_cells=None, pointer_value_pages=None,
+        window_bytes=DEFAULT_WINDOW_BYTES, max_states=256):
+    """Propagate address provenance through one bounded edge window only."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if (not isinstance(site, int) or isinstance(site, bool) or site < 0
+            or (site & 3) or site + 4 > len(text)):
+        raise ValueError("State-slice start must be aligned and inside text")
+    if (not isinstance(target_start, int) or isinstance(target_start, bool)
+            or not isinstance(target_end, int) or isinstance(target_end, bool)
+            or target_start < 0 or target_end <= target_start):
+        raise ValueError("State-slice target range is invalid")
+    if (not isinstance(window_bytes, int) or isinstance(window_bytes, bool)
+            or window_bytes < 4 or (window_bytes & 3)
+            or window_bytes > MAX_BRANCH_SLICE_WINDOW_BYTES):
+        raise ValueError("State-slice window is outside the hard byte bound")
+    if (not isinstance(max_states, int) or isinstance(max_states, bool)
+            or max_states <= 0 or max_states > MAX_BRANCH_SLICE_INSTRUCTIONS):
+        raise ValueError("State-slice budget is invalid")
+    known_seed = _restore_known_state(initial_known)
+    pointer_cells = {} if pointer_cells is None else pointer_cells
+    if not isinstance(pointer_cells, dict):
+        raise ValueError("Static pointer cells must be a mapping")
+    alias_pages = (
+        {_target_page(target_start)} if pointer_value_pages is None
+        else set(pointer_value_pages)
+    )
+    if any(not isinstance(page, int) or isinstance(page, bool) or page < 0
+           or (page & 0xFFF) for page in alias_pages):
+        raise ValueError("Pointer-value pages must be page-aligned")
+
+    window_end = min(len(text), site + window_bytes)
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    decoder.detail = True
+    queue = deque([(site, known_seed, ())])
+    visited = set()
+    direct = {}
+    indexed = {}
+    aliases = {}
+    ambiguous = {}
+    calls = {}
+    outside = {}
+    undecodable = set()
+    malformed = {}
+    budget_exceeded = False
+
+    def add_outside(source_pc, kind, target, state, path):
+        signature = _state_signature(state, bool(path))
+        outside[(source_pc, kind, target, tuple(path), signature)] = {
+            "from": _hex(source_pc), "kind": kind,
+            "target": _hex(target) if target is not None else None,
+            "branch_sites": list(path), "register_state": _clone_known(state),
+        }
+
+    while queue:
+        current_pc, current_known, branch_sites = queue.popleft()
+        if current_pc < site or current_pc >= window_end or (current_pc & 3):
+            continue
+        state_key = (
+            current_pc, _state_signature(current_known, bool(branch_sites)),
+            tuple(branch_sites),
+        )
+        if state_key in visited:
+            continue
+        if len(visited) >= max_states:
+            budget_exceeded = True
+            break
+        visited.add(state_key)
+        if current_pc + 4 > window_end:
+            undecodable.add(current_pc)
+            continue
+        instruction = _decode_one(decoder, text, current_pc)
+        if instruction is None:
+            undecodable.add(current_pc)
+            continue
+        try:
+            reads, writes = instruction.regs_access()
+        except Exception:
+            undecodable.add(current_pc)
+            continue
+        read_names = sorted({_reg_name(instruction, value) for value in reads} - {None})
+        written_names = sorted({_reg_name(instruction, value) for value in writes} - {None})
+        next_known = _clone_known(current_known)
+        alias_to_apply = None
+
+        for operand_index, operand in enumerate(instruction.operands):
+            if operand.type != ARM64_OP_MEM:
+                continue
+            base = _reg_name(instruction, operand.mem.base)
+            index = _reg_name(instruction, operand.mem.index)
+            if base not in current_known:
+                continue
+            base_info = current_known[base]
+            address = base_info["address"] + operand.mem.disp
+            width, width_source = _memory_access_width(instruction)
+            if not isinstance(width, int) or width <= 0:
+                continue
+            terms = [dict(term) for term in base_info.get("dynamic_terms", [])]
+            if index:
+                terms.append({
+                    "register": index, "extension": "MEMORY_INDEX_UNRESOLVED",
+                    "scale": None,
+                })
+            direction = _direction(instruction.mnemonic)
+            if direction not in ("read", "write"):
+                continue
+            if _overlaps(address, width, target_start, target_end):
+                row = {
+                    "site": _hex(current_pc), "operand_index": operand_index,
+                    "word_le": bytes(text[current_pc:current_pc + 4]).hex(),
+                    "mnemonic": instruction.mnemonic, "operands": instruction.op_str,
+                    "direction": direction, "base_register": base,
+                    "base_plus_displacement": _hex(address), "width_bytes": width,
+                    "width_source": width_source, "branch_sites": list(branch_sites),
+                    "origin_chain": list(base_info["chain"]),
+                    "effective_address_resolved": not terms,
+                }
+                if terms:
+                    row["dynamic_index_terms"] = terms
+                    indexed[(row["site"], operand_index, direction,
+                             row["base_plus_displacement"], tuple(branch_sites))] = row
+                else:
+                    row["effective_address"] = _hex(address)
+                    row["read_registers"] = read_names
+                    row["written_registers"] = written_names
+                    direct[(row["site"], operand_index, direction,
+                            row["effective_address"], tuple(branch_sites))] = row
+
+            if (direction == "read" and width == 8 and not index and not terms
+                    and instruction.mnemonic.lower() in {"ldr", "ldur"}
+                    and address in pointer_cells):
+                entries = pointer_cells[address]
+                if not isinstance(entries, list):
+                    raise ValueError("Static pointer-cell entries are malformed")
+                values = sorted({
+                    entry["value"] for entry in entries
+                    if isinstance(entry, dict) and isinstance(entry.get("value"), int)
+                    and not isinstance(entry.get("value"), bool)
+                })
+                sources = sorted({
+                    entry["source"] for entry in entries
+                    if isinstance(entry, dict) and isinstance(entry.get("source"), str)
+                })
+                destination = instruction.operands[0] if instruction.operands else None
+                destination_name = (
+                    _reg_name(instruction, destination.reg)
+                    if destination is not None and destination.type == ARM64_OP_REG else None
+                )
+                in_alias_page = (
+                    len(values) == 1 and any(
+                        page <= values[0] < page + 0x1000 for page in alias_pages
+                    )
+                )
+                if (in_alias_page and destination_name is not None
+                        and destination_name.startswith("x") and destination_name != "xzr"):
+                    alias_to_apply = (
+                        destination_name, values[0], address, sources, base_info
+                    )
+                else:
+                    row = {
+                        "site": _hex(current_pc), "cell_address": _hex(address),
+                        "candidate_values": [_hex(value) for value in values],
+                        "destination_register": destination_name, "sources": sources,
+                        "branch_sites": list(branch_sites),
+                        "reason": (
+                            "multiple_static_values" if len(values) > 1
+                            else "outside_selected_pointer_value_pages"
+                            if len(values) == 1 and not in_alias_page
+                            else "missing_or_unsupported_static_value"
+                        ),
+                    }
+                    ambiguous[(row["site"], row["cell_address"], tuple(branch_sites))] = row
+
+        if not _update_known(instruction, text, current_pc, next_known):
+            next_known = _zero_register_state()
+        if alias_to_apply is not None:
+            destination, value, cell, sources, base_info = alias_to_apply
+            next_known[destination] = {
+                "address": value, "dynamic_terms": [],
+                "chain": list(base_info["chain"]) + [{
+                    "site": _hex(current_pc), "kind": "STATIC_POINTER_LOAD",
+                    "cell_address": _hex(cell), "loaded_value": _hex(value),
+                    "sources": sources, "destination_register": destination,
+                }],
+            }
+            alias = {
+                "site": _hex(current_pc), "cell_address": _hex(cell),
+                "loaded_value": _hex(value), "destination_register": destination,
+                "sources": sources, "origin_chain": list(base_info["chain"]),
+                "branch_sites": list(branch_sites), "static_candidate_only": True,
+            }
+            aliases[(alias["site"], alias["cell_address"], alias["loaded_value"], destination)] = alias
+
+        edges = _edges(current_pc, instruction.mnemonic, instruction.op_str)
+        is_call = any(kind in CALL_KINDS for kind, _ in edges)
+        if is_call:
+            for kind, target in edges:
+                if kind in CALL_KINDS:
+                    calls[(current_pc, kind, target)] = {
+                        "site": _hex(current_pc), "kind": kind,
+                        "target": _hex(target) if target is not None else None,
+                    }
+                elif kind.startswith("fallthrough_after"):
+                    if target is not None and site <= target < window_end and not (target & 3):
+                        queue.append((target, _zero_register_state(), branch_sites))
+                    elif target is not None:
+                        add_outside(current_pc, kind, target, _zero_register_state(), branch_sites)
+            continue
+
+        for kind, target in edges:
+            if kind in TERMINATOR_KINDS or kind in CALL_KINDS:
+                if kind in CALL_KINDS:
+                    calls[(current_pc, kind, target)] = {
+                        "site": _hex(current_pc), "kind": kind,
+                        "target": _hex(target) if target is not None else None,
+                    }
+                continue
+            if target is None:
+                continue
+            next_branches = branch_sites
+            if kind in {"conditional", "unconditional"}:
+                here = _hex(current_pc)
+                next_branches = branch_sites if here in branch_sites else branch_sites + (here,)
+            if site <= target < window_end and not (target & 3):
+                queue.append((target, _clone_known(next_known), next_branches))
+            elif target & 3:
+                malformed[(current_pc, kind, target)] = {
+                    "from": _hex(current_pc), "kind": kind, "target": _hex(target),
+                }
+            else:
+                add_outside(current_pc, kind, target, next_known, next_branches)
+
+    direct_rows = sorted(direct.values(), key=lambda row: (
+        int(row["site"], 16), row["operand_index"], row["direction"],
+        row["effective_address"], tuple(row["branch_sites"]),
+    ))
+    indexed_rows = sorted(indexed.values(), key=lambda row: (
+        int(row["site"], 16), row["operand_index"], row["direction"],
+        row["base_plus_displacement"], tuple(row["branch_sites"]),
+    ))
+    meaningful_seed = sorted(set(known_seed) - {"xzr"})
+    return {
+        "site": _hex(site),
+        "window_end_exclusive": _hex(window_end),
+        "window_sha256": hashlib.sha256(bytes(text[site:window_end])).hexdigest(),
+        "seed_register_names": meaningful_seed,
+        "seed_register_count": len(meaningful_seed),
+        "seed_state_sha256": hashlib.sha256(
+            repr(_state_signature(known_seed, False)).encode("utf-8")
+        ).hexdigest(),
+        "reachable_state_count": len(visited),
+        "decoded_instruction_count": len(visited) - len(undecodable),
+        "undecodable_words": [_hex(value) for value in sorted(undecodable)],
+        "instruction_budget_exceeded": budget_exceeded,
+        "bounded_slice_complete": not budget_exceeded and not undecodable and not malformed,
+        "direct_accesses": direct_rows,
+        "direct_table_write_candidates": [row for row in direct_rows if row["direction"] == "write"],
+        "direct_table_read_candidates": [row for row in direct_rows if row["direction"] == "read"],
+        "indexed_table_access_candidates": indexed_rows,
+        "memory_loaded_aliases": sorted(aliases.values(), key=lambda row: int(row["site"], 16)),
+        "ambiguous_pointer_loads": sorted(ambiguous.values(), key=lambda row: int(row["site"], 16)),
+        "call_barriers": sorted(calls.values(), key=lambda row: (int(row["site"], 16), row["kind"])),
+        "out_of_window_edges": sorted(outside.values(), key=lambda row: (
+            int(row["from"], 16), row["kind"],
+            int(row["target"], 16) if row["target"] is not None else -1,
+        )),
+        "register_state_propagated": bool(meaningful_seed),
+        "call_targets_followed": False,
+        "function_extent_verified": False,
+        "runtime_values_verified": False,
+    }
+
+
 def _summarize_target_page_out_of_window_edges(
-        text, references, window_bytes=DEFAULT_WINDOW_BYTES, max_instructions=256):
+        text, references, window_bytes=DEFAULT_WINDOW_BYTES, max_instructions=256,
+        target_start=TABLE_START, target_end=TABLE_END,
+        pointer_cells=None, pointer_value_pages=None):
     """Follow recorded target-page edges into deduplicated bounded CFG windows."""
     if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
         raise ValueError("AArch64 text must contain complete instructions")
@@ -1786,12 +2144,27 @@ def _summarize_target_page_out_of_window_edges(
     target_start = 0x116B000
     target_end = 0x116E000
     edges = []
+    state_variants_by_edge = {}
     for reference in references:
         if not isinstance(reference, dict) or not isinstance(reference.get("site"), str):
             raise ValueError("Malformed target-page reference")
         edge_rows = reference.get("out_of_window_edges")
         if not isinstance(edge_rows, list):
             raise ValueError("Target-page out-of-window edges are missing")
+        for state_row in reference.get("out_of_window_edge_states", []):
+            if not isinstance(state_row, dict):
+                raise ValueError("Malformed out-of-window edge state")
+            state_key = (
+                reference["site"], state_row.get("from"), state_row.get("kind"),
+                state_row.get("target"),
+            )
+            state = _restore_known_state(state_row.get("register_state"))
+            path = state_row.get("branch_sites", [])
+            if not isinstance(path, list) or any(not isinstance(site, str) for site in path):
+                raise ValueError("Malformed out-of-window branch path")
+            state_variants_by_edge.setdefault(state_key, []).append({
+                "branch_sites": list(path), "register_state": state,
+            })
         for edge in edge_rows:
             if (not isinstance(edge, dict) or not isinstance(edge.get("from"), str)
                     or not isinstance(edge.get("kind"), str)):
@@ -1807,12 +2180,16 @@ def _summarize_target_page_out_of_window_edges(
                 source_start <= source < source_end
                 or (target is not None and target_start <= target < target_end)
             )
+            edge_key = (
+                reference["site"], _hex(source), edge["kind"],
+                _hex(target) if target is not None else None,
+            )
             edges.append({
                 "source_reference_site": reference["site"],
-                "from": _hex(source),
-                "kind": edge["kind"],
+                "from": _hex(source), "kind": edge["kind"],
                 "target": _hex(target) if target is not None else None,
                 "priority": priority,
+                "register_state_variants": state_variants_by_edge.get(edge_key, []),
             })
 
     target_frequency = {}
@@ -1859,6 +2236,77 @@ def _summarize_target_page_out_of_window_edges(
             int(row["target"], 16) if row["target"] is not None else -1,
         ),
     )
+    seeds = {}
+    edge_state_variant_count = 0
+    for edge in ordered_edges:
+        for variant in edge["register_state_variants"]:
+            edge_state_variant_count += 1
+            if edge["target"] is None:
+                continue
+            known = _restore_known_state(variant["register_state"])
+            path = tuple(variant["branch_sites"])
+            key = (int(edge["target"], 16), _state_signature(known, bool(path)), path)
+            source_edge = {
+                "source_reference_site": edge["source_reference_site"],
+                "from": edge["from"], "kind": edge["kind"], "target": edge["target"],
+            }
+            if key not in seeds:
+                seeds[key] = {
+                    "target": int(edge["target"], 16), "known": known,
+                    "branch_sites": list(path), "source_edges": [],
+                }
+            if source_edge not in seeds[key]["source_edges"]:
+                seeds[key]["source_edges"].append(source_edge)
+
+    stateful_slices = []
+    stateful_writes = []
+    stateful_reads = []
+    stateful_indexed = []
+    stateful_aliases = []
+    stateful_ambiguous = []
+    stateful_calls = []
+    stateful_next_edges = []
+    invalid_targets = []
+    for seed in sorted(seeds.values(), key=lambda row: (
+            row["target"], tuple(row["branch_sites"]), repr(row["source_edges"]))):
+        target = seed["target"]
+        if (target & 3) or target + 4 > len(text):
+            invalid_targets.append(_hex(target))
+            continue
+        branch_slice = _bounded_branch_state_slice(
+            text, target, seed["known"], target_start=target_start,
+            target_end=target_end, pointer_cells=pointer_cells,
+            pointer_value_pages=pointer_value_pages,
+            window_bytes=window_bytes, max_states=max_instructions,
+        )
+        item = {
+            "target": _hex(target), "branch_sites": seed["branch_sites"],
+            "source_edges": seed["source_edges"], "slice": branch_slice,
+        }
+        stateful_slices.append(item)
+        for row in branch_slice["direct_table_write_candidates"]:
+            stateful_writes.append({"target": item["target"], "source_edges": item["source_edges"], **row})
+        for row in branch_slice["direct_table_read_candidates"]:
+            stateful_reads.append({"target": item["target"], "source_edges": item["source_edges"], **row})
+        for row in branch_slice["indexed_table_access_candidates"]:
+            stateful_indexed.append({"target": item["target"], "source_edges": item["source_edges"], **row})
+        for row in branch_slice["memory_loaded_aliases"]:
+            stateful_aliases.append({"target": item["target"], "source_edges": item["source_edges"], **row})
+        for row in branch_slice["ambiguous_pointer_loads"]:
+            stateful_ambiguous.append({"target": item["target"], "source_edges": item["source_edges"], **row})
+        stateful_calls.extend(branch_slice["call_barriers"])
+        stateful_next_edges.extend(branch_slice["out_of_window_edges"])
+
+    missing_edges = sum(
+        edge["target"] is not None and not edge["register_state_variants"]
+        for edge in ordered_edges
+    )
+    complete_count = sum(item["slice"]["bounded_slice_complete"] for item in stateful_slices)
+    stateful_complete = (
+        missing_edges == 0 and not invalid_targets and bool(stateful_slices)
+        and complete_count == len(stateful_slices)
+    )
+    propagated = any(item["slice"]["register_state_propagated"] for item in stateful_slices)
     priority_edges = [row for row in ordered_edges if row["priority"]]
     return {
         "status": "BOUNDED_CONTROL_FLOW_CONTEXT_ONLY",
@@ -1880,7 +2328,30 @@ def _summarize_target_page_out_of_window_edges(
         "edges": ordered_edges,
         "target_slices": target_slices,
         "context_complete": context_complete,
-        "register_state_propagated": False,
+        "edge_state_variant_count": edge_state_variant_count,
+        "state_capture_missing_edge_count": missing_edges,
+        "stateful_invalid_target_count": len(invalid_targets),
+        "stateful_invalid_targets": invalid_targets,
+        "stateful_slice_count": len(stateful_slices),
+        "stateful_slice_complete_count": complete_count,
+        "stateful_window_slices_complete": stateful_complete,
+        "register_state_propagated": propagated,
+        "stateful_target_slices": stateful_slices,
+        "stateful_direct_table_write_candidate_count": len(stateful_writes),
+        "stateful_direct_table_write_candidates": stateful_writes,
+        "stateful_direct_table_read_candidate_count": len(stateful_reads),
+        "stateful_direct_table_read_candidates": stateful_reads,
+        "stateful_indexed_table_access_candidate_count": len(stateful_indexed),
+        "stateful_indexed_table_access_candidates": stateful_indexed,
+        "stateful_memory_loaded_alias_count": len(stateful_aliases),
+        "stateful_memory_loaded_aliases": stateful_aliases,
+        "stateful_ambiguous_pointer_load_count": len(stateful_ambiguous),
+        "stateful_ambiguous_pointer_loads": stateful_ambiguous,
+        "stateful_call_barrier_count": len(stateful_calls),
+        "stateful_call_barriers": stateful_calls,
+        "stateful_next_hop_edge_count": len(stateful_next_edges),
+        "stateful_next_hop_edges": stateful_next_edges,
+        "stateful_trace_is_one_hop_only": True,
         "call_targets_followed": False,
         "function_extents_verified": False,
     }
@@ -2204,8 +2675,29 @@ def inspect(nso):
         for row in pointer_page_budget_refs
     ]
     target_page_out_of_window_edge_context = _summarize_target_page_out_of_window_edges(
-        text, target_page_refs
+        text, target_page_refs, pointer_cells=pointer_cells,
+        pointer_value_pages={_target_page(TABLE_START)},
     )
+    pointer_budget_decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    pointer_budget_decoder.detail = True
+    pointer_page_budget_stateful_slices = [
+        {
+            "source_reference_site": row["site"],
+            "target_page": row["target_page"],
+            "original_reachable_state_count": row["reachable_state_count"],
+            "original_state_budget_exceeded": row["state_budget_exceeded"],
+            "slice": _bounded_branch_state_slice(
+                text, int(row["site"], 16) + 4,
+                _reference_adrp_seed_state(text, int(row["site"], 16), pointer_budget_decoder),
+                target_start=TABLE_START, target_end=TABLE_END,
+                pointer_cells=pointer_cells,
+                pointer_value_pages={_target_page(TABLE_START)},
+                window_bytes=DEFAULT_WINDOW_BYTES,
+                max_states=MAX_BRANCH_SLICE_INSTRUCTIONS,
+            ),
+        }
+        for row in pointer_page_budget_refs
+    ]
     pointer_page_budget_basic_block_slices = [
         {
             "source_reference_site": row["site"],
@@ -2227,13 +2719,41 @@ def inspect(nso):
         "priority_edge_count": target_page_out_of_window_edge_context["priority_edge_count"],
         "priority_targets": target_page_out_of_window_edge_context["priority_targets"],
         "context_complete": target_page_out_of_window_edge_context["context_complete"],
-        "register_state_propagated": False,
+        "edge_state_variant_count": target_page_out_of_window_edge_context["edge_state_variant_count"],
+        "state_capture_missing_edge_count": target_page_out_of_window_edge_context["state_capture_missing_edge_count"],
+        "stateful_invalid_target_count": target_page_out_of_window_edge_context["stateful_invalid_target_count"],
+        "stateful_slice_count": target_page_out_of_window_edge_context["stateful_slice_count"],
+        "stateful_slice_complete_count": target_page_out_of_window_edge_context["stateful_slice_complete_count"],
+        "stateful_window_slices_complete": target_page_out_of_window_edge_context["stateful_window_slices_complete"],
+        "register_state_propagated": target_page_out_of_window_edge_context["register_state_propagated"],
+        "stateful_direct_table_write_candidate_count": target_page_out_of_window_edge_context["stateful_direct_table_write_candidate_count"],
+        "stateful_direct_table_read_candidate_count": target_page_out_of_window_edge_context["stateful_direct_table_read_candidate_count"],
+        "stateful_indexed_table_access_candidate_count": target_page_out_of_window_edge_context["stateful_indexed_table_access_candidate_count"],
+        "stateful_memory_loaded_alias_count": target_page_out_of_window_edge_context["stateful_memory_loaded_alias_count"],
+        "stateful_call_barrier_count": target_page_out_of_window_edge_context["stateful_call_barrier_count"],
+        "stateful_next_hop_edge_count": target_page_out_of_window_edge_context["stateful_next_hop_edge_count"],
+        "stateful_trace_is_one_hop_only": True,
     }
+    direct_table_write_footprints["out_of_window_edge_direct_table_write_candidates"] = (
+        target_page_out_of_window_edge_context["stateful_direct_table_write_candidates"]
+    )
     direct_table_write_footprints["pointer_page_budget_structure_slices"] = {
         "reference_count": len(pointer_page_budget_basic_block_slices),
         "bounded_slices_complete": pointer_budget_structure_complete,
         "original_state_budget_exhaustion_resolved": False,
         "register_state_propagated": False,
+        "stateful_followup_slice_count": len(pointer_page_budget_stateful_slices),
+        "stateful_followup_slice_complete_count": sum(
+            row["slice"]["bounded_slice_complete"] for row in pointer_page_budget_stateful_slices
+        ),
+        "stateful_followup_direct_table_write_candidate_count": sum(
+            len(row["slice"]["direct_table_write_candidates"])
+            for row in pointer_page_budget_stateful_slices
+        ),
+        "stateful_followup_memory_loaded_alias_count": sum(
+            len(row["slice"]["memory_loaded_aliases"])
+            for row in pointer_page_budget_stateful_slices
+        ),
     }
     if not target_page_out_of_window_edge_context["context_complete"]:
         direct_table_write_footprints["global_census_blockers"].append(
@@ -2243,8 +2763,21 @@ def inspect(nso):
         direct_table_write_footprints["global_census_blockers"].append(
             "pointer_page_budget_structure_slices_incomplete"
         )
+    direct_table_write_footprints["global_census_blockers"] = [
+        blocker for blocker in direct_table_write_footprints["global_census_blockers"]
+        if blocker != "target_page_out_of_window_edges_not_register_traced"
+    ]
+    if (target_page_out_of_window_edge_context["stateful_next_hop_edge_count"]
+            or not target_page_out_of_window_edge_context["stateful_window_slices_complete"]):
+        direct_table_write_footprints["global_census_blockers"].append(
+            "target_page_out_of_window_edge_chains_remain_after_one_bounded_hop"
+        )
+    if target_page_out_of_window_edge_context["state_capture_missing_edge_count"]:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "target_page_out_of_window_edge_register_state_missing"
+        )
     direct_table_write_footprints["global_census_blockers"].append(
-        "bounded_branch_slices_do_not_propagate_register_state"
+        "pointer_page_budget_followups_are_bounded_one_hop_only"
     )
     direct_table_write_footprints["global_census_blockers"].append(
         "pointer_page_state_budget_not_resolved_by_structure_slices"
@@ -2302,6 +2835,7 @@ def inspect(nso):
         "target_page_budget_reference_disassembly": target_page_budget_disassembly,
         "pointer_page_budget_reference_disassembly": pointer_page_budget_disassembly,
         "pointer_page_budget_basic_block_slices": pointer_page_budget_basic_block_slices,
+        "pointer_page_budget_stateful_slices": pointer_page_budget_stateful_slices,
         "target_page_out_of_window_edge_context": target_page_out_of_window_edge_context,
         "pointer_page_sampling": cfg["pages_sampled"],
         "target_page_counted_loop_disassembly": target_page_counted_loop_disassembly,
@@ -2313,8 +2847,18 @@ def inspect(nso):
             "conditional_and_unconditional_in_window_edges_followed": True,
             "out_of_window_edges_recorded_not_followed": True,
             "target_page_out_of_window_edge_context_sliced": True,
-            "target_page_edge_context_register_state_propagated": False,
+            "target_page_edge_context_register_state_propagated": (
+                target_page_out_of_window_edge_context["register_state_propagated"]
+            ),
+            "target_page_edge_state_propagation_bounded_one_hop": True,
             "pointer_page_budget_references_basic_block_sliced": True,
+            "pointer_page_budget_stateful_followups_sliced": (
+                len(pointer_page_budget_stateful_slices) == len(pointer_page_budget_refs)
+            ),
+            "pointer_page_budget_state_propagated": any(
+                row["slice"]["register_state_propagated"]
+                for row in pointer_page_budget_stateful_slices
+            ),
             "pointer_page_state_budget_resolved": False,
             "direct_and_authenticated_calls_are_clobber_barriers": True,
             "non_text_file_backed_8_byte_pointer_literals_scanned": True,
