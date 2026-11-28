@@ -106,6 +106,28 @@ def run(main, output):
     assert nested["callsite_cfi"]["status"] not in ("UNMAPPED", "AMBIGUOUS")
     assert nested["target_cfi"]["status"] not in ("UNMAPPED", "AMBIGUOUS")
     assert len(nested["return_site_cfi"]) == len(nested["reachable_return_sites"])
+    callee_cfg = nested["bounded_cfg"]
+    assert nested["fde_coverage"]["start"] == "0x12155a0"
+    assert nested["fde_coverage"]["end_exclusive"] == "0x12155cc"
+    assert nested["fde_coverage"]["tail_bytes"] == 44
+    assert callee_cfg["reachable_decoded_words"] == 11
+    assert callee_cfg["return_sites"] == ["0x12155c8"]
+    assert callee_cfg["direct_calls_not_walked"] == []
+    assert callee_cfg["indirect_terminators"] == []
+    assert callee_cfg["out_of_window_or_unknown_edges"] == []
+    assert [x["mnemonic"] for x in callee_cfg["decoded_reachable_instructions"]] == [
+        "sub", "stp", "str", "stp", "stp", "stp", "stp", "stp", "stp", "add", "ret"
+    ]
+    assert len(nested["stack_memory_operands"]) == 8
+    assert all(x["direction"] == "write" for x in nested["stack_memory_operands"])
+    x0_return = nested["architectural_x0_at_returns"][0]["trace"]["trace"]
+    assert x0_return["status"] == "REGISTER_REMAINS_UNKNOWN_FROM_BOUNDED_WINDOW_ENTRY"
+    assert nested["callsite_cfi"]["cfa"]["offset"] == 16
+    assert nested["target_cfi"]["cfa"]["offset"] == 0
+    assert nested["return_site_cfi"][0]["cfa"]["offset"] == 192
+    assert nested["nested_callsite_registers"]["x0"]["trace"]["reaching_definitions"][0]["site"] == "0x116b860"
+    assert nested["nested_callsite_registers"]["x1"]["trace"]["status"] == "REGISTER_REMAINS_UNKNOWN_FROM_BOUNDED_WINDOW_ENTRY"
+    assert nested["nested_callsite_registers"]["x8"]["trace"]["reaching_definitions"][0]["site"] == "0x116b848"
     assert set(nested["nested_callsite_registers"]) == {"x0", "x1", "x8"}
     assert len(report["dispatch_corridor"]["conditional_edges"]) == len(BRANCH_SITES)
     assert report["dispatch_corridor"]["window"]["window_start"] == hex(CORRIDOR_START)
@@ -114,6 +136,13 @@ def run(main, output):
     assert corridor["fde_coverage"]["start"] == "0x116b390"
     assert corridor["fde_coverage"]["end_exclusive"] == "0x116b3f0"
     assert corridor["fde_coverage"]["range_is_unwind_coverage_not_function_identity"] is True
+    assert corridor["window"]["reachable_decoded_words"] == 24
+    assert corridor["window"]["return_sites"] == ["0x116b3dc"]
+    assert corridor["window"]["indirect_terminators"] == ["0x116b3d0"]
+    assert corridor["control_flow_complete_within_fde_tail"] is False
+    assert corridor["window"]["out_of_window_or_unknown_edges"] == [
+        {"from": "0x116b3ec", "kind": "unconditional", "target": "0x116d820"}
+    ]
     assert set(corridor["dispatch_register_traces"]) == {"x2_at_br", "x8_at_ldr"}
     assert corridor["dispatch_register_traces"]["x2_at_br"]["register"] == "x2"
     assert corridor["dispatch_register_traces"]["x8_at_ldr"]["register"] == "x8"
@@ -127,6 +156,15 @@ def run(main, output):
     assert edges[1]["fallthrough_first_instruction"]["mnemonic"] == "ldr"
     assert all(x["fallthrough"] == hex(int(x["site"], 16) + 4) for x in edges)
     assert all(x["predicate_register_traces"] for x in edges)
+    assert [x["common_bounded_path_joins"] for x in edges] == [[], []]
+    assert [x["predicate_register_traces"][r]["trace"]["status"]
+            for x, r in zip(edges, ("x19", "x0"))] == [
+        "OPAQUE_CALL_BARRIER_REACHES_QUERY", "OPAQUE_CALL_BARRIER_REACHES_QUERY"
+    ]
+    assert all("0x116b3b0" in x["predicate_register_traces"][r]["trace"]["call_barrier_sites"]
+               for x, r in zip(edges, ("x19", "x0")))
+    assert corridor["dispatch_register_traces"]["x2_at_br"]["trace"]["reaching_definitions"][0]["site"] == "0x116b3c4"
+    assert corridor["dispatch_register_traces"]["x8_at_ldr"]["trace"]["reaching_definitions"][0]["site"] == "0x116b3bc"
     assert all(not x["predicate_evaluated"] and not x["runtime_path_feasibility_resolved"] for x in edges)
     assert report["dispatch_corridor"]["both_successors_traced"] is True
     assert report["limits"]["native_consumer_abi_verified"] is False
