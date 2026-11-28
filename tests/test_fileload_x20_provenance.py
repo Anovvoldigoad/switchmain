@@ -70,6 +70,28 @@ def synthetic_unique_definition():
     assert result["x20_runtime_value_resolved"] is False
 
 
+def synthetic_compare_alias_does_not_write_x20():
+    # CMP X20, X8 (bytes 9f 02 08 eb) is a flag-only alias.
+    code = bytearray(0x40)
+    put_word(code, 0x00, mov_x20_xzr())
+    put_word(code, 0x04, 0xEB08029F)
+    result = trace_x20_reaching_definitions(code, 0, 0, 0x20, 0x08)
+    assert result["status"] == "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+    assert result["reaching_definition_tokens"] == ["DEF@0x0"]
+    assert all(row.get("mnemonic") != "cmp"
+               for row in result["reaching_definitions"])
+
+    # CMP W20, W21, UXTH (bytes 9f 22 35 6b) must also preserve X20 provenance.
+    narrow = bytearray(0x40)
+    put_word(narrow, 0x00, 0x6B35229F)
+    result = trace_x20_reaching_definitions(narrow, 0, 0, 0x20, 0x04)
+    assert result["status"] == "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY"
+    assert result["explicit_definition_count"] == 0
+    assert result["reaching_definitions"][0]["kind"] == (
+        "UNKNOWN_VALUE_AT_BOUNDED_WINDOW_ENTRY"
+    )
+
+
 def synthetic_branch_join_and_bypass():
     joined = bytearray(0x40)
     put_word(joined, 0x00, encode_b_cond(0x00, 0x0c))
@@ -159,6 +181,7 @@ def synthetic_boundaries():
 
 def run(main, output):
     synthetic_unique_definition()
+    synthetic_compare_alias_does_not_write_x20()
     synthetic_branch_join_and_bypass()
     synthetic_multiple_definitions_and_call_barrier()
     synthetic_indirect_and_out_of_window_edges()
@@ -179,6 +202,29 @@ def run(main, output):
     assert all(row["x20_reaching_definitions"]["complete_function_level_reaching_definition_proven"] is False
                for row in report["callers"]
                if row["x20_reaching_definitions"] is not None)
+    assert report["x20_reaching_definition_status_counts"] == {
+        "EXPLICIT_AND_UNKNOWN_PATHS_MERGE": 32,
+        "MULTIPLE_EXPLICIT_DEFINITIONS_WITHIN_BOUNDED_WINDOW": 1,
+        "OPAQUE_CALL_BARRIER_REACHES_QUERY": 54,
+        "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW": 6,
+        "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY": 21,
+    }
+    callers_by_site = {row["call_site"]: row for row in report["callers"]}
+    for site in ("0xb93f0", "0xbb2b4", "0xbc088"):
+        trace = callers_by_site[site]["x20_reaching_definitions"]
+        assert trace["status"] == "X20_REMAINS_UNKNOWN_FROM_WINDOW_ENTRY"
+        assert trace["explicit_definition_count"] == 0
+    for site in ("0x45b7a4", "0x45b7b4"):
+        trace = callers_by_site[site]["x20_reaching_definitions"]
+        assert trace["status"] == "OPAQUE_CALL_BARRIER_REACHES_QUERY"
+        assert trace["call_barrier_sites"]
+    assert all(
+        definition.get("mnemonic") != "cmp"
+        for caller in report["callers"]
+        for definition in (caller.get("x20_reaching_definitions") or {}).get(
+            "reaching_definitions", []
+        )
+    )
     output.mkdir(parents=True, exist_ok=True)
     (output / "native_fileload_x20_provenance.json").write_text(
         json.dumps(report, indent=2) + "\n"

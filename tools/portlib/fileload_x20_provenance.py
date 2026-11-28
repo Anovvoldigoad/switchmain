@@ -251,14 +251,18 @@ def trace_x20_reaching_definitions(text, base_address, coverage_start,
                 call_barriers.append(hex(pc))
                 out_state = {token}
             else:
-                try:
-                    _reads, writes = ins.regs_access()
-                    writes_x20 = any(
-                        _reg_name(ins, register_id) == "x20"
-                        for register_id in writes
-                    )
-                except Exception:
-                    writes_x20 = None
+                if ins.mnemonic.lower() == "cmp":
+                    # AArch64 CMP aliases update NZCV only; X20 is a source, not a destination.
+                    writes_x20 = False
+                else:
+                    try:
+                        _reads, writes = ins.regs_access()
+                        writes_x20 = any(
+                            _reg_name(ins, register_id) == "x20"
+                            for register_id in writes
+                        )
+                    except Exception:
+                        writes_x20 = None
                 if writes_x20 is None:
                     token = "REGISTER_EFFECT_UNKNOWN@" + hex(pc)
                     definitions[token] = {
