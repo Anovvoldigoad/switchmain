@@ -11,6 +11,7 @@ on:
       - "handoff/CONTINUE_PROMPT.txt"
       - "handoff/evidence_fileload_return_provenance_20261128.md"
       - "handoff/evidence_fileload_loop_widening_20261128.md"
+      - "handoff/evidence_fileload_x22_source_cell_20261128.md"
       - "tests/test_release_flags.py"
       - ".github/workflows/verify-release-flags.yml"
 

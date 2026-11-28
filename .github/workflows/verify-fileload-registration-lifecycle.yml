@@ -53,7 +53,7 @@ jobs:
           mkdir -p table-cfg-proof-work
           sha256sum tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_table_cfg.py .github/workflows/verify-fileload-registration-lifecycle.yml handoff/evidence_fileload_pointer_retry_20261128.md handoff/evidence_fileload_pointer_loop_widening_20261128.md handoff/evidence_fileload_pointer_page_sampling_20261128.md handoff/evidence_fileload_live_register_pruning_20261128.md handoff/evidence_fileload_copyback_loop_widening_20261128.md > table-cfg-proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: github.event_name == 'workflow_dispatch' || contains(join(github.event.head_commit.modified, ','), 'native_fileload_table_cfg.py') || contains(join(github.event.head_commit.added, ','), 'native_fileload_table_cfg.py') || contains(join(github.event.head_commit.modified, ','), 'test_native_fileload_table_cfg.py') || contains(join(github.event.head_commit.added, ','), 'test_native_fileload_table_cfg.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main')
         with:
           name: FILELOAD_TABLE_CFG_STATIC_EVIDENCE
           path: table-cfg-proof-work/
