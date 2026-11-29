@@ -31,7 +31,7 @@ def expect_reject(fn, label):
     raise AssertionError(label + " was accepted")
 
 
-def synthetic_parent(address, target="0x40", complete=False):
+def synthetic_parent(address, target="0x40", ancestor_complete=False):
     edge = {
         "from": "0x3c",
         "kind": "unconditional",
@@ -52,26 +52,26 @@ def synthetic_parent(address, target="0x40", complete=False):
                 "parent_target_page": "0x2143000",
                 "parent_reachable_state_count": 256,
                 "parent_state_budget_exceeded": True,
-                "parent_slice_complete": complete,
+                "parent_slice_complete": ancestor_complete,
                 "from": "0x3c",
                 "kind": "unconditional",
                 "target": target,
             }],
             "slice": {
-                "bounded_slice_complete": complete,
+                "bounded_slice_complete": True,
                 "out_of_window_edges": [edge],
             },
         }]
     })
 
 
-def synthetic_trace(address):
+def synthetic_trace(address, ancestor_complete=False):
     code = bytearray(0x100)
     put_word(code, 0x40, encode_str64(1, 8, 0))
     put_word(code, 0x44, 0xD65F03C0)  # RET
     return trace_next_hop(
         bytes(code),
-        synthetic_parent(address),
+        synthetic_parent(address, ancestor_complete=ancestor_complete),
         {},
         {TABLE_START & ~0xFFF},
         window_bytes=0x20,
@@ -85,7 +85,13 @@ def synthetic_positive_and_negative_ranges():
     assert positive["direct_table_write_candidate_count"] == 1
     assert positive["direct_table_write_candidates"][0]["effective_address"] == hex(TABLE_START)
     assert positive["selected_seed_windows_complete"] is True
+    assert positive["selected_parent_incomplete_slice_count"] == 1
+    assert positive["selected_seed_paths_exhaustive"] is False
     assert positive["call_targets_followed"] is False
+
+    complete_ancestor = synthetic_trace(TABLE_START, ancestor_complete=True)
+    assert complete_ancestor["selected_parent_incomplete_slice_count"] == 0
+    assert complete_ancestor["selected_seed_paths_exhaustive"] is True
 
     below = synthetic_trace(TABLE_START - 8)
     assert below["direct_table_write_candidate_count"] == 0
@@ -113,6 +119,7 @@ def synthetic_parent_and_pointer_validation():
             "source_edges": [{
                 "parent_reference_site": "0x10",
                 "parent_target_page": "0x2143001",
+                "parent_slice_complete": True,
             }],
             "slice": {"out_of_window_edges": [], "bounded_slice_complete": True},
         }]}),
@@ -183,10 +190,15 @@ def run(main, parent_report, output):
     assert report["summary"]["static_pointer_cell_count"] == 214
     assert report["summary"]["next_hop_unique_seed_count"] == 43
     assert report["summary"]["next_hop_selected_seed_count"] == 43
+    assert report["summary"]["original_incomplete_parent_reference_sites"] == [
+        "0xab42e8", "0xc14000", "0xcd6574"
+    ]
     child = report["next_hop"]
     assert child["observed_parent_edge_count"] == 399
     assert child["unique_seed_count"] == len(child["stateful_slices"])
     assert child["selected_seed_count"] == len(child["stateful_slices"])
+    assert child["selected_parent_incomplete_slice_count"] == 3
+    assert child["selected_seed_paths_exhaustive"] is False
     assert child["direct_table_write_candidate_count"] == len(child["direct_table_write_candidates"])
     assert child["direct_table_read_candidate_count"] == len(child["direct_table_read_candidates"])
     assert child["indexed_table_access_candidate_count"] == len(child["indexed_table_access_candidates"])
@@ -197,6 +209,19 @@ def run(main, parent_report, output):
     assert child["call_targets_followed"] is False
     assert child["function_extents_verified"] is False
     assert child["runtime_values_verified"] is False
+    following = report["following_hop"]
+    assert following["observed_parent_edge_count"] == child["next_hop_edge_count"]
+    assert following["unique_seed_count"] == report["summary"]["following_hop_unique_seed_count"]
+    assert following["selected_seed_count"] == len(following["stateful_slices"])
+    assert following["selected_parent_incomplete_slice_count"] == 3
+    assert following["selected_seed_paths_exhaustive"] is False
+    assert following["direct_table_write_candidate_count"] == len(following["direct_table_write_candidates"])
+    assert following["direct_table_read_candidate_count"] == len(following["direct_table_read_candidates"])
+    assert following["indexed_table_access_candidate_count"] == len(following["indexed_table_access_candidates"])
+    assert following["memory_loaded_alias_count"] == len(following["memory_loaded_aliases"])
+    assert following["ambiguous_pointer_load_count"] == len(following["ambiguous_pointer_loads"])
+    assert following["call_barrier_count"] == len(following["call_barriers"])
+    assert following["next_hop_edge_count"] == len(following["next_hop_edges"])
     for key, value in report["limits"].items():
         assert value is False, (key, value)
 
@@ -224,6 +249,8 @@ def run(main, parent_report, output):
         "reads", report["summary"]["next_hop_direct_table_reads"],
         "calls", report["summary"]["next_hop_call_barriers"],
         "next_edges", report["summary"]["next_hop_outgoing_edges"],
+        "following_seeds", report["summary"]["following_hop_unique_seed_count"],
+        "following_edges", report["summary"]["following_hop_outgoing_edges"],
         "NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
     )
 

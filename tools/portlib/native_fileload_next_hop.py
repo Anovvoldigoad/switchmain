@@ -75,6 +75,16 @@ def build_parent_slices(followups):
             page = _parse_hex(target_page, "Parent target page")
             if page & 0xFFF:
                 raise ValueError("Parent target page is not page aligned")
+            ancestor_complete = source.get("parent_slice_complete")
+            if not isinstance(ancestor_complete, bool):
+                raise ValueError("Pointer-page ancestor completeness is missing")
+            mapped_slice = dict(slice_report)
+            mapped_slice["immediate_window_complete"] = (
+                slice_report["bounded_slice_complete"]
+            )
+            mapped_slice["bounded_slice_complete"] = (
+                slice_report["bounded_slice_complete"] and ancestor_complete
+            )
             parents.append({
                 "source_reference_site": reference_site,
                 "target_page": target_page,
@@ -82,7 +92,7 @@ def build_parent_slices(followups):
                     source.get("parent_reachable_state_count"),
                 "original_state_budget_exceeded":
                     source.get("parent_state_budget_exceeded"),
-                "slice": slice_report,
+                "slice": mapped_slice,
             })
     return parents
 
@@ -250,20 +260,56 @@ def inspect(nso, parent_report_bytes):
             or child.get("seed_budget_exceeded") is not False
             or child.get("missing_target_edge_count") != 0
             or child.get("invalid_target_count") != 0
-            or child.get("stateful_slice_count") != 43):
-        raise ValueError("Next-hop seed inventory is incomplete or malformed")
+            or child.get("stateful_slice_count") != 43
+            or child.get("selected_parent_incomplete_slice_count") != 3
+            or child.get("selected_seed_paths_exhaustive") is not False):
+        raise ValueError("Next-hop seed inventory or parent lineage is incomplete")
+
+    following_parents = build_parent_slices(child)
+    following_signature_count = _parent_signature_count(child["next_hop_edges"])
+    if len(following_parents) != child["stateful_slice_count"]:
+        raise ValueError("Following-hop parent lineage count changed")
+    following = trace_next_hop(
+        text,
+        following_parents,
+        pointer_cells,
+        {pointer_page},
+        window_bytes=DEFAULT_WINDOW_BYTES,
+        max_states=DEFAULT_MAX_STATES,
+        max_seeds=64,
+    )
+    if (following.get("observed_parent_edge_count") != child["next_hop_edge_count"]
+            or following.get("unique_seed_count") != following_signature_count
+            or following.get("selected_seed_count") != following_signature_count
+            or following.get("seed_budget_exceeded") is not False
+            or following.get("missing_target_edge_count") != 0
+            or following.get("invalid_target_count") != 0
+            or following.get("stateful_slice_count") != following_signature_count
+            or following.get("selected_parent_incomplete_slice_count") != 3
+            or following.get("selected_seed_paths_exhaustive") is not False):
+        raise ValueError("Following-hop seed inventory or ancestor lineage is incomplete")
 
     next_target_counts = dict(sorted(Counter(
         row["target"] for row in child["next_hop_edges"]
     ).items()))
+    following_target_counts = dict(sorted(Counter(
+        row["target"] for row in following["next_hop_edges"]
+    ).items()))
+    incomplete_parent_sites = sorted({
+        row["source_reference_site"] for row in parent_slices
+        if row["slice"]["bounded_slice_complete"] is False
+    })
     summary = {
         "parent_edge_count": len(parent_edges),
         "parent_unique_target_state_path_signatures": unique_signatures,
         "parent_target_counts": target_counts,
         "parent_stateful_slice_count": len(parent_slices),
+        "original_incomplete_parent_reference_sites": incomplete_parent_sites,
         "static_pointer_cell_count": len(pointer_cells),
         "next_hop_unique_seed_count": child["unique_seed_count"],
         "next_hop_selected_seed_count": child["selected_seed_count"],
+        "next_hop_selected_parent_incomplete_slice_count":
+            child["selected_parent_incomplete_slice_count"],
         "next_hop_windows_complete": child["selected_seed_windows_complete"],
         "next_hop_paths_exhaustive": child["selected_seed_paths_exhaustive"],
         "next_hop_direct_table_writes": child["direct_table_write_candidate_count"],
@@ -274,6 +320,25 @@ def inspect(nso, parent_report_bytes):
         "next_hop_call_barriers": child["call_barrier_count"],
         "next_hop_outgoing_edges": child["next_hop_edge_count"],
         "next_hop_target_counts": next_target_counts,
+        "following_hop_unique_seed_count": following["unique_seed_count"],
+        "following_hop_selected_seed_count": following["selected_seed_count"],
+        "following_hop_selected_parent_incomplete_slice_count":
+            following["selected_parent_incomplete_slice_count"],
+        "following_hop_windows_complete": following["selected_seed_windows_complete"],
+        "following_hop_paths_exhaustive": following["selected_seed_paths_exhaustive"],
+        "following_hop_direct_table_writes":
+            following["direct_table_write_candidate_count"],
+        "following_hop_direct_table_reads":
+            following["direct_table_read_candidate_count"],
+        "following_hop_indexed_accesses":
+            following["indexed_table_access_candidate_count"],
+        "following_hop_memory_loaded_aliases":
+            following["memory_loaded_alias_count"],
+        "following_hop_ambiguous_pointer_loads":
+            following["ambiguous_pointer_load_count"],
+        "following_hop_call_barriers": following["call_barrier_count"],
+        "following_hop_outgoing_edges": following["next_hop_edge_count"],
+        "following_hop_target_counts": following_target_counts,
     }
     return {
         "status": "PINNED_FILELOAD_NEXT_HOP_EDGE_CONTINUATION_STATIC_ONLY",
@@ -284,12 +349,15 @@ def inspect(nso, parent_report_bytes):
         "parent_report_bytes": len(parent_bytes),
         "summary": summary,
         "next_hop": child,
+        "following_hop": following,
         "analysis_scope": {
             "original_main_bytes_verified": True,
             "parent_report_bytes_and_sha256_verified": True,
             "parent_edge_targets_decoded_from_pinned_report": True,
             "one_bounded_window_per_unique_target_state_path": True,
             "static_pointer_cells_reused_only_when_unique": True,
+            "three_original_incomplete_parent_loops_preserved": True,
+            "two_additional_bounded_hops_traced": True,
             "call_targets_followed": False,
             "function_extents_verified": False,
             "runtime_values_verified": False,
