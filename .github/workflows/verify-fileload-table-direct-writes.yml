@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/portlib/native_fileload_table_cfg.py'
       - 'tests/test_native_fileload_table_cfg.py'
+      - 'tools/portlib/native_fileload_call_barrier_targets.py'
+      - 'tests/test_native_fileload_call_barrier_targets.py'
       - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
       - '.github/workflows/verify-fileload-table-direct-writes.yml'
 jobs:
@@ -21,9 +23,11 @@ jobs:
         run: python -m pip install capstone==5.0.6
       - name: Reproduce pinned-main table-page references, byte-exact write sweeps, pointer-state second/third-hop slices and pointer-page budget edge follow-ups
         run: PYTHONPATH=tools python tests/test_native_fileload_table_cfg.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output table-cfg-proof-work
-      - name: Hash analyzer, tests, workflow and pinned original main
+      - name: Trace FileLoad call barriers, caller register sources and direct targets from the exact-main report
+        run: PYTHONPATH=tools python tests/test_native_fileload_call_barrier_targets.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --table-report table-cfg-proof-work/native_fileload_table_cfg.json --output table-cfg-proof-work
+      - name: Hash analyzers, tests, workflow and pinned original main
         run: |
-          sha256sum tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_table_cfg.py .github/workflows/verify-fileload-table-direct-writes.yml original/atmosphere/contents/0100FA10190A0000/exefs/main > table-cfg-proof-work/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_table_cfg.py tools/portlib/native_fileload_call_barrier_targets.py tests/test_native_fileload_call_barrier_targets.py .github/workflows/verify-fileload-table-direct-writes.yml original/atmosphere/contents/0100FA10190A0000/exefs/main > table-cfg-proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE
