@@ -1409,6 +1409,45 @@ def synthetic_pointer_state_second_hop():
     )
 
 
+
+
+def synthetic_pointer_state_third_hop():
+    code = bytearray(0x80)
+    put_word(code, 0x20, encode_add(8, 8, 8))
+    put_word(code, 0x24, encode_str64(0, 8, 0))
+    put_word(code, 0x28, 0xD65F03C0)
+    seed = {
+        "x8": {
+            "address": 0x1000, "dynamic_terms": [],
+            "chain": [{"site": "0x0", "kind": "ADRP", "page": "0x1000"}],
+        }
+    }
+    edge = {
+        "from": "0x18", "kind": "unconditional", "target": "0x20",
+        "branch_sites": ["0x18"], "register_state": seed,
+    }
+    parent = {
+        "target": "0x10",
+        "source_edges": [{"from": "0x0c", "target": "0x10"}],
+        "slice": {"bounded_slice_complete": True, "out_of_window_edges": [edge]},
+    }
+    report = _summarize_target_page_pointer_state_second_hop(
+        bytes(code), {"stateful_target_slices": [parent]},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, hop_number=3,
+    )
+    assert report["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
+    assert report["hop_number"] == 3
+    assert report["direct_table_write_candidate_count"] == 1
+    assert report["direct_table_write_candidates"][0]["source_edges"][0]["parent_hop_number"] == 2
+    expect_reject(
+        lambda: _summarize_target_page_pointer_state_second_hop(
+            bytes(code), {"stateful_target_slices": [parent]}, hop_number=1,
+        ),
+        "invalid pointer-state hop number",
+    )
+
+
 def synthetic_table_write_footprints():
     def build():
         return {
@@ -1574,22 +1613,7 @@ def run(main, output):
     synthetic_bounded_branch_slices()
     synthetic_bounded_branch_state_slices()
     synthetic_pointer_state_second_hop()
-    third = _summarize_target_page_pointer_state_second_hop(
-        bytes(code), {"stateful_target_slices": parents},
-        target_start=0x1000, target_end=0x1020,
-        pointer_value_pages={0x1000}, hop_number=3,
-    )
-    assert third["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
-    assert third["hop_number"] == 3
-    assert third["direct_table_write_candidate_count"] == 1
-    assert third["direct_table_write_candidates"][0]["source_edges"][0]["parent_hop_number"] == 2
-    expect_reject(
-        lambda: _summarize_target_page_pointer_state_second_hop(
-            bytes(code), {"stateful_target_slices": parents}, hop_number=1,
-        ),
-        "invalid pointer-state hop number",
-    )
-
+    synthetic_pointer_state_third_hop()
 
     raw = main.read_bytes()
     report = inspect(raw)
