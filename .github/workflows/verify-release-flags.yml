@@ -1,4 +1,4 @@
-name: Verify release flags (not a gameplay release)\n# Status is authoritative; checkpoint-only metadata syncs do not rerun this guard.
+name: Verify release flags (status authoritative; not a gameplay release)
 
 on:
   workflow_dispatch:

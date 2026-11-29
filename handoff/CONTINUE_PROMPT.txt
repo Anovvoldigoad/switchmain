@@ -3,7 +3,7 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the live branch ref before every edit. Last verified code head: `9f29e44eee268650ece5a7324dc43f18fe39509f` (parent `d3c34b013b22bec8d85abf87a1b57fe78bd7a745`). The next documentation/status synchronization is a metadata-only child; resolve the actual branch HEAD before editing. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the live branch ref before every edit. Last verified code head: `9f29e44eee268650ece5a7324dc43f18fe39509f` (parent `d3c34b013b22bec8d85abf87a1b57fe78bd7a745`). Latest status/evidence sync commit: `1b4dda3aff5817b95ce28349041773c6f84469ba`; it passed the release guard and both targeted exact-main rechecks. A final checkpoint-only closeout may be a metadata-only child; resolve the actual branch HEAD before editing. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Latest completed engineering slices — VERIFIED_STATIC_CI_ONLY
 
@@ -50,3 +50,9 @@ The broad foundation run [46216566620](https://github.com/Anovvoldigoad/switchma
 ## Safety invariants
 
 Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and Event236 without the marker. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, and `emulator_tested=false`. Host/static CI and ARM64/modelled foundation checks are not Uzuy/gameplay proof.
+
+## Latest documentation-sync CI
+
+- Release guard on `1b4dda3aff5817b95ce28349041773c6f84469ba`: [run 46221391197](https://github.com/Anovvoldigoad/switchmain/actions/runs/46221391197), job `141216663696`, SUCCESS; raw log inspected; marker `RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF`.
+- PLT exact-main recheck: [run 46221391195](https://github.com/Anovvoldigoad/switchmain/actions/runs/46221391195), job `141216663652`, SUCCESS; raw log inspected.
+- Indirect provenance exact-main recheck: [run 46221391205](https://github.com/Anovvoldigoad/switchmain/actions/runs/46221391205), job `141216663894`, SUCCESS; raw log inspected.
