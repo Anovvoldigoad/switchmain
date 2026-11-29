@@ -1659,7 +1659,7 @@ def run(main, output):
     assert all(len(row["window_sha256"]) == 64
                for row in edge_context["target_slices"])
     assert len(report["pointer_page_budget_stateful_slices"]) == 3
-    assert all(row["state_budget"] == DEFAULT_MAX_STATES
+    assert all(row["state_budget"] == 256
                and row["slice"]["reachable_state_count"] <= row["state_budget"]
                and row["slice"]["seed_register_count"] > 0
                for row in report["pointer_page_budget_stateful_slices"])
