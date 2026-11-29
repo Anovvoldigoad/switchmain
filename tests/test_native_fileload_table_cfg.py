@@ -1537,6 +1537,28 @@ def synthetic_pointer_page_budget_edge_followups():
     assert limited["seed_budget_exceeded"] is True
     assert limited["selected_seed_paths_exhaustive"] is False
 
+    zero_seed_parent = dict(parent)
+    zero_seed_parent["slice"] = {
+        "bounded_slice_complete": False,
+        "out_of_window_edges": [{
+            **edge,
+            "register_state": {
+                "xzr": {
+                    "address": 0, "dynamic_terms": [],
+                    "chain": [{"kind": "ZERO_REGISTER", "register": "xzr"}],
+                }
+            },
+        }],
+    }
+    zero_seed = _summarize_pointer_page_budget_edge_followups(
+        bytes(code), [zero_seed_parent],
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, window_bytes=0x20, max_states=8,
+    )
+    assert zero_seed["stateful_slice_count"] == 1
+    assert zero_seed["stateful_slices"][0]["slice"]["seed_register_count"] == 0
+    assert zero_seed["stateful_slices"][0]["slice"]["register_state_propagated"] is False
+
     expect_reject(
         lambda: _summarize_pointer_page_budget_edge_followups(
             bytes(code), [parent], max_seeds=0,
@@ -1971,8 +1993,12 @@ def run(main, output):
         budget_followups["next_hop_edges"]
     )
     assert budget_followups["selected_seed_paths_exhaustive"] is False
-    assert all(row["slice"]["seed_register_count"] >= 1
-               for row in budget_followups["stateful_slices"])
+    assert all(
+        row["slice"]["register_state_propagated"] is (
+            row["slice"]["seed_register_count"] > 0
+        )
+        for row in budget_followups["stateful_slices"]
+    )
     assert third_hop["global_writer_census_complete"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
