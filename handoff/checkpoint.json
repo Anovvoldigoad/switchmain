@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Resolve PLT GOT slot 0x2141f98 with existing native_fileload_imports RELA/dynsym parser; then trace four indirect calls inside 0xc16e88 and X8 base provenance before 0xcd66b4. Continue 399 next-hop and 96 out-of-window edges without repeating completed scans.",
+  "next_action": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -7609,7 +7609,7 @@
     },
     "next": "Prove exact stack slot save/restore for 0x120a6c8 and other X19-writing direct callees; require all-return path proof and explicit SP delta; retain barriers otherwise. Do not infer AAPCS64, pointer type, ownership or ABI."
   },
-  "latest_verified_code_commit": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
+  "latest_verified_code_commit": "9f29e44eee268650ece5a7324dc43f18fe39509f",
   "latest_verified_ci_runs": [
     {
       "name": "fileload_registration_lifecycle",
@@ -7924,6 +7924,28 @@
       "steps_completed": 97,
       "artifact_id": 15292635651,
       "artifact_zip_sha256": "b8d469c290c85dee37c0a441a1ed1c673f7c4e77304b222c7fc768bb99ef5f26"
+    },
+    {
+      "name": "fileload_plt_import_resolution_20261129",
+      "run_id": 46220506011,
+      "job_id": 141213867024,
+      "head": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15293881479,
+      "artifact_zip_sha256": "d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716",
+      "report_json_sha256": "80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe"
+    },
+    {
+      "name": "fileload_indirect_register_provenance_20261129",
+      "run_id": 46220938056,
+      "job_id": 141215251146,
+      "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15293562935,
+      "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
+      "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a"
     }
   ],
   "native_fileload_x19_stack_restore_20261128": {
@@ -8101,29 +8123,46 @@
     "uzuy_verified": false,
     "next": "Continue from 0x116b698 and nested 0x116b6c0 -> 0x116b7b0. Prove exact pointer/stack alias provenance for X1/X19 and each unknown store; investigate 0x12f3690/0x12f36a0 bounded control-flow exits without assuming function extent. Keep 0x116f280 -> 0x120a6c8 as a call barrier until every nested stack/alias condition is proven."
   },
-  "latest_verified_code_parent": "166308aeb4cd0c1daf2fabb84fab1eba7e432bda",
+  "latest_verified_code_parent": "d3c34b013b22bec8d85abf87a1b57fe78bd7a745",
   "latest_verified_code_ci": {
-    "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-    "run_id": 46216566565,
-    "job_id": 141201927092,
-    "head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-    "parent": "166308aeb4cd0c1daf2fabb84fab1eba7e432bda",
-    "event": "push",
+    "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
+    "run_id": 46220938056,
+    "job_id": 141215251146,
+    "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_marker": "PINNED_FILELOAD_CALL_BARRIERS_PASS observations 33 sites 4 direct 3 indirect 1 caller_fde 4 caller_traced 4 direct_fde 2 direct_cfg 2 NO_ABI_NO_ARGS_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-    "artifact_id": 15291739745,
-    "artifact_zip_sha256": "5841f9d42c8604ae5f69ee70877a48e1cea3b5bc219d1b415948a20fd0d9a06a",
-    "report_json_sha256": "600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e",
-    "report_json_bytes": 976851,
+    "success_marker": "PINNED_FILELOAD_INDIRECT_REGISTER_PROVENANCE_PASS callee_indirect_calls 4 x8_load 0xcd66b4 x8_blr 0xcd66b8 load_reaches_call True NO_ABI_NO_TARGET_VALUE_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+    "artifact_id": 15293562935,
+    "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
+    "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a",
+    "report_json_bytes": 213903,
     "source_sha256": {
-      "table_analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
-      "table_test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
-      "call_barrier_analyzer": "abde848ac0e7247fb7e7b635f64444b4bf19b56765e3afed2b141214e60532c3",
-      "call_barrier_test": "1ba0e40812c4a01d7377bb27d33b69e3a5db4113fb563d39b9002e0750c7d1a5",
-      "workflow": "f95e2f7e5fa44989946d4a383285ee4a14e4cd849e5fb31351bbf08983777d88",
+      "analyzer": "9bf2b8a338ecdaed055b2390c7d29a7987db86285234cf0efcf09de7b7844705",
+      "test": "602ca5e3ba79b5229c96701ae14fec3ffb5752cf0872da9e1655d69b62be9b58",
+      "dependency_fileload_x20": "69a0adfdb5cd564db20b40d7b5b5236ad0d21cb57fabcbfffafd4d74d05e9755",
+      "dependency_registration_target": "f0bb95720ce9f08f81d0ba220d7b4b3f9fd216d4f08518cb8bf4d22303185aed",
+      "dependency_unwind": "ce8a8edd72cfca9bc573d36dbf1e6141dd4f1b0978a9edc70b6149573c0bb4a5",
+      "workflow": "38d51a90c732e1794d11c7cdfe36f63bab068eec150f87abde867cb3e2b94965",
+      "evidence": "52f4523bdffca1a4e181d614623ab5534bd7f2e09a4bb9423dac1ff752b0b093d",
       "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
-    }
+    },
+    "failed_attempts": [
+      {
+        "run_id": 46220845965,
+        "job_id": 141214946735,
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "cause": "Synthetic regression expected runtime_value_resolved; the reaching-definition result uses register_value_resolved."
+      },
+      {
+        "run_id": 46220897219,
+        "job_id": 141215118321,
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "cause": "The same trace-field mismatch remained in the exact-main assertion."
+      }
+    ],
+    "fixes_commit": "9f29e44eee268650ece5a7324dc43f18fe39509f"
   },
   "native_fileload_x19_recursive_proofs_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY_RECURSIVE_PROOF_TREE",
@@ -8361,18 +8400,39 @@
   },
   "native_fileload_imports": {
     "status": "verified_static",
-    "parent_head": "10ca61ba88f0b328fc9e73daf9189ef8cc2333cc",
-    "implementation_commit": "261e4aab417b1aebaaeddb9a83160a46dc812255",
+    "parent_head": "f0c80c8493395bd20e3b8ad89c9cc0c7bdb89444",
+    "implementation_commit": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
     "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-    "evidence_note": "handoff/evidence_fileload_imports_20261127.md",
+    "evidence_note": "handoff/evidence_fileload_import_resolution_20261129.md",
     "ci": {
-      "head": "261e4aab417b1aebaaeddb9a83160a46dc812255",
-      "foundation_run_id": 46071621142,
-      "foundation_job_id": 140749655985,
-      "artifact_id": 15233128327,
-      "artifact_sha256": "fbab9afc236c8a85356e9e7cf3f02e3f219ee208f003c00addadde7869dfc65b",
-      "raw_log_inspected": true,
-      "all_four_workflows_success": true
+      "workflow": "Verify pinned FileLoad PLT import resolution",
+      "run_id": 46220506011,
+      "job_id": 141213867024,
+      "head": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS fileload_table_helper_import=memset NO_IMPLEMENTATION_BINDING_OR_ABI",
+      "artifact_id": 15293881479,
+      "artifact_zip_sha256": "d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716",
+      "report_json_sha256": "80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe",
+      "report_json_bytes": 532712,
+      "source_sha256": {
+        "analyzer": "bda76dd5e59268c16248c8fc20487487308045f10d80c79d126b31a3e779d49d",
+        "test": "00c6a45cc3364dadf9f9cbb597d71ca725830c6215eb8209f372c6c027394656",
+        "workflow": "776452ff73391a451df97d56a9b037d2d770436bc0797946ece134de32708ebf",
+        "evidence": "c2d48dcbf73cc7ec4df32b8591e2d4a0f8f20adecdd12a2373d1825cce56f8705",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "failed_attempts": [
+        {
+          "run_id": 46220433985,
+          "job_id": 141213646354,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "Synthetic test expected relocation[\"offset\"]; the existing RELA parser exposes \"slot\".",
+          "fix_commit": "9a7621fae0688c98ee19a82c6cf86238b7588da5"
+        }
+      ]
     },
     "symbols": {
       "thread_context_provider": {
@@ -8414,6 +8474,21 @@
         "relocation_type": "R_AARCH64_JUMP_SLOT",
         "plt": "0x12f50e0",
         "plt_window_sha256": "90e5ce9415b2c04f5ce0b59c84715d65ed529490fb66cf1934913a3e048c393f"
+      },
+      "fileload_table_helper_import": {
+        "mangled": "memset",
+        "demangled": "memset",
+        "got_slot": "0x2141f98",
+        "symbol_index": 28,
+        "relocation_record_offset": "0x198f7a0",
+        "relocation_type": "R_AARCH64_JUMP_SLOT",
+        "relocation_table": "DT_JMPREL",
+        "plt": "0x12f37d0",
+        "plt_window_sha256": "4e5e196328373da42a701157cf8156c3dd0773fc0ea0d1331591231711b5a2d7",
+        "callsite": "0xc1415c",
+        "callsite_kind": "BL",
+        "st_value": "0x0",
+        "st_size": 0
       }
     },
     "incoming_direct_edge_counts": {
@@ -8451,8 +8526,8 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next_step": "Identify the original Switch import provider module from loader metadata and trace the bounded wrapper object's allocation/destruction; do not install a hook without runtime binding and lifecycle proof.",
-    "state": "VERIFIED_STATIC_CI_ONLY_SIX_IMPORTS",
+    "next_step": "Continue the remaining 399 FileLoad pointer-page next-hop edges and 96 out-of-window edges; do not repeat the global 1,024-state scan. The memset relocation is not a native engine consumer or runtime binding.",
+    "state": "VERIFIED_STATIC_CI_ONLY_SEVEN_IMPORTS",
     "nested_imports": {
       "acquire": {
         "callsite": "0x116b7e0",
@@ -10476,24 +10551,24 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-    "slice": "Resolve FileLoad PLT/GOT and indirect call target provenance",
-    "state": "NEXT_STATIC_ANALYSIS_SLICE_PENDING",
-    "next": "Resolve PLT GOT slot 0x2141f98 with existing native_fileload_imports RELA/dynsym parser; then trace four indirect calls inside 0xc16e88 and X8 base provenance before 0xcd66b4. Continue 399 next-hop and 96 out-of-window edges without repeating completed scans.",
+    "branch_head_before": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+    "slice": "FileLoad PLT relocation resolution and indirect dispatch register provenance",
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "next": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence.",
     "do_not_repeat": [
-      "Pointer-page 37-window follow-ups: run 46211789392/job 141186917700; complete, 399 edges remain.",
-      "Callsite address-state snapshots: run 46212118154/job 141187929661; do not repeat.",
-      "Call-barrier exact-main analysis: run 46216566565/job 141201927092; do not repeat absent regression.",
-      "Foundation regression: run 46216566620/job 141201927301; do not repeat absent source/test regression.",
-      "Direct write sweeps and first/second/third-hop scans: runs 46197217086, 46204810030, 46206193997, 46207328855; do not repeat absent regression."
+      "FileLoad PLT import exact-main run 46220506011/job 141213867024; successful, raw log inspected.",
+      "FileLoad indirect register provenance run 46220938056/job 141215251146; successful, raw log inspected.",
+      "Call-barrier run 46216566565/job 141201927092; do not repeat absent regression.",
+      "Foundation run 46216566620/job 141201927301; do not repeat absent source/test regression.",
+      "Pointer-page 37-window follow-ups and direct-write sweeps; 399 next edges and 96 out-of-window edges remain."
     ],
     "limits": {
-      "native_abi": false,
-      "argument_semantics": false,
-      "stack_argument_semantics": false,
       "function_identity": false,
+      "native_consumer_abi": false,
+      "argument_semantics": false,
+      "object_type": false,
+      "callback": false,
       "ownership_lifecycle": false,
-      "callbacks": false,
       "lock_unlock": false,
       "async_completion": false,
       "rollback_unbind_destructor": false,
@@ -11511,47 +11586,85 @@
     }
   },
   "current_head_ci": {
-    "head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-    "dedicated": {
-      "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-      "run_id": 46216566565,
-      "job_id": 141201927092,
-      "head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-      "parent": "166308aeb4cd0c1daf2fabb84fab1eba7e432bda",
-      "event": "push",
+    "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+    "imports": {
+      "workflow": "Verify pinned FileLoad PLT import resolution",
+      "run_id": 46220506011,
+      "job_id": 141213867024,
+      "head": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_CALL_BARRIERS_PASS observations 33 sites 4 direct 3 indirect 1 caller_fde 4 caller_traced 4 direct_fde 2 direct_cfg 2 NO_ABI_NO_ARGS_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-      "artifact_id": 15291739745,
-      "artifact_zip_sha256": "5841f9d42c8604ae5f69ee70877a48e1cea3b5bc219d1b415948a20fd0d9a06a",
-      "report_json_sha256": "600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e",
-      "report_json_bytes": 976851,
+      "success_marker": "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS fileload_table_helper_import=memset NO_IMPLEMENTATION_BINDING_OR_ABI",
+      "artifact_id": 15293881479,
+      "artifact_zip_sha256": "d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716",
+      "report_json_sha256": "80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe",
+      "report_json_bytes": 532712,
       "source_sha256": {
-        "table_analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
-        "table_test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
-        "call_barrier_analyzer": "abde848ac0e7247fb7e7b635f64444b4bf19b56765e3afed2b141214e60532c3",
-        "call_barrier_test": "1ba0e40812c4a01d7377bb27d33b69e3a5db4113fb563d39b9002e0750c7d1a5",
-        "workflow": "f95e2f7e5fa44989946d4a383285ee4a14e4cd849e5fb31351bbf08983777d88",
+        "analyzer": "bda76dd5e59268c16248c8fc20487487308045f10d80c79d126b31a3e779d49d",
+        "test": "00c6a45cc3364dadf9f9cbb597d71ca725830c6215eb8209f372c6c027394656",
+        "workflow": "776452ff73391a451df97d56a9b037d2d770436bc0797946ece134de32708ebf",
+        "evidence": "c2d48dcbf73cc7ec4df32b8591e2d4a0f8f20adecdd12a2373d1825cce56f8705",
         "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
-      }
+      },
+      "failed_attempts": [
+        {
+          "run_id": 46220433985,
+          "job_id": 141213646354,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "Synthetic test expected relocation[\"offset\"]; the existing RELA parser exposes \"slot\".",
+          "fix_commit": "9a7621fae0688c98ee19a82c6cf86238b7588da5"
+        }
+      ]
+    },
+    "indirect_targets": {
+      "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
+      "run_id": 46220938056,
+      "job_id": 141215251146,
+      "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_INDIRECT_REGISTER_PROVENANCE_PASS callee_indirect_calls 4 x8_load 0xcd66b4 x8_blr 0xcd66b8 load_reaches_call True NO_ABI_NO_TARGET_VALUE_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15293562935,
+      "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
+      "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a",
+      "report_json_bytes": 213903,
+      "source_sha256": {
+        "analyzer": "9bf2b8a338ecdaed055b2390c7d29a7987db86285234cf0efcf09de7b7844705",
+        "test": "602ca5e3ba79b5229c96701ae14fec3ffb5752cf0872da9e1655d69b62be9b58",
+        "dependency_fileload_x20": "69a0adfdb5cd564db20b40d7b5b5236ad0d21cb57fabcbfffafd4d74d05e9755",
+        "dependency_registration_target": "f0bb95720ce9f08f81d0ba220d7b4b3f9fd216d4f08518cb8bf4d22303185aed",
+        "dependency_unwind": "ce8a8edd72cfca9bc573d36dbf1e6141dd4f1b0978a9edc70b6149573c0bb4a5",
+        "workflow": "38d51a90c732e1794d11c7cdfe36f63bab068eec150f87abde867cb3e2b94965",
+        "evidence": "52f4523bdffca1a4e181d614623ab5534bd7f2e09a4bb9423dac1ff752b0b093d",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "failed_attempts": [
+        {
+          "run_id": 46220845965,
+          "job_id": 141214946735,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "Synthetic regression expected runtime_value_resolved; the reaching-definition result uses register_value_resolved."
+        },
+        {
+          "run_id": 46220897219,
+          "job_id": 141215118321,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "The same trace-field mismatch remained in the exact-main assertion."
+        }
+      ],
+      "fixes_commit": "9f29e44eee268650ece5a7324dc43f18fe39509f"
     },
     "foundation": {
-      "workflow": "Verify Switch port foundation (not a gameplay release)",
       "run_id": 46216566620,
       "job_id": 141201927301,
       "head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-      "parent": "166308aeb4cd0c1daf2fabb84fab1eba7e432bda",
-      "event": "push",
       "conclusion": "success",
       "raw_job_log_inspected": true,
       "steps_completed": 97,
-      "artifact_id": 15292635651,
-      "artifact_zip_sha256": "b8d469c290c85dee37c0a441a1ed1c673f7c4e77304b222c7fc768bb99ef5f26",
-      "markers": [
-        "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI",
-        "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      ],
-      "scope": "97-step foundation regression; not Uzuy/gameplay proof."
+      "not_repeated_for_targeted_changes": true
     }
   },
   "foundation_ci": {
@@ -11573,7 +11686,7 @@
     "scope": "97-step foundation regression; not Uzuy/gameplay proof."
   },
   "latest_documentation_sync_head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-  "last_checkpoint_parent_sha": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
+  "last_checkpoint_parent_sha": "9f29e44eee268650ece5a7324dc43f18fe39509f",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
     "run_id": 46216566620,
@@ -11598,7 +11711,7 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+  "latest_documentation_sync_parent": "9f29e44eee268650ece5a7324dc43f18fe39509f",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
@@ -11709,8 +11822,8 @@
       }
     }
   },
-  "current_head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
-  "latest_evidence_head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
+  "current_head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+  "latest_evidence_head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -12197,7 +12310,9 @@
         "decoded_words": 4,
         "kind": "PLT-style ADRP/LDR/ADD/BR",
         "got_slot_candidate": "0x2141f98",
-        "relocation_resolved": false
+        "relocation_resolved": true,
+        "got_slot": "0x2141f98",
+        "dynamic_symbol": "memset"
       },
       "0xd53ed8": {
         "fde": "[0xd53ed8,0xd53f08)",
@@ -12218,7 +12333,9 @@
       "instruction": "LDR X8, [X8]",
       "window_sha256": "1242118b6ff5f1981c5f256a0835c9d215ff79c687599a4c1cdc4c30a6bac6c6",
       "loaded_value_resolved": false,
-      "target_resolved": false
+      "target_resolved": false,
+      "x8_before_load_definition": "0xcd66ac LDR X8,[X19]",
+      "x19_source": "0xcd63c4 MOV X19,X0 plus opaque call barriers"
     },
     "failures": [
       {
@@ -12253,6 +12370,188 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next_action": "Resolve PLT GOT slot 0x2141f98 with existing native_fileload_imports RELA/dynsym parser; then trace four indirect calls inside 0xc16e88 and X8 base provenance before 0xcd66b4. Continue 399 next-hop and 96 out-of-window edges without repeating completed scans."
-  }
+    "next_action": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence."
+  },
+  "native_fileload_import_resolution_20261129": {
+    "status": "VERIFIED_STATIC_CI_ONLY",
+    "parent": "f0c80c8493395bd20e3b8ad89c9cc0c7bdb89444",
+    "code_commit": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
+    "ci": {
+      "workflow": "Verify pinned FileLoad PLT import resolution",
+      "run_id": 46220506011,
+      "job_id": 141213867024,
+      "head": "9a7621fae0688c98ee19a82c6cf86238b7588da5",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS fileload_table_helper_import=memset NO_IMPLEMENTATION_BINDING_OR_ABI",
+      "artifact_id": 15293881479,
+      "artifact_zip_sha256": "d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716",
+      "report_json_sha256": "80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe",
+      "report_json_bytes": 532712,
+      "source_sha256": {
+        "analyzer": "bda76dd5e59268c16248c8fc20487487308045f10d80c79d126b31a3e779d49d",
+        "test": "00c6a45cc3364dadf9f9cbb597d71ca725830c6215eb8209f372c6c027394656",
+        "workflow": "776452ff73391a451df97d56a9b037d2d770436bc0797946ece134de32708ebf",
+        "evidence": "c2d48dcbf73cc7ec4df32b8591e2d4a0f8f20adecdd12a2373d1825cce56f8705",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "failed_attempts": [
+        {
+          "run_id": 46220433985,
+          "job_id": 141213646354,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "Synthetic test expected relocation[\"offset\"]; the existing RELA parser exposes \"slot\".",
+          "fix_commit": "9a7621fae0688c98ee19a82c6cf86238b7588da5"
+        }
+      ]
+    },
+    "exact_target": {
+      "callsite": "0xc1415c",
+      "plt": "0x12f37d0",
+      "got_slot": "0x2141f98",
+      "symbol": "memset",
+      "symbol_index": 28,
+      "relocation": "DT_JMPREL R_AARCH64_JUMP_SLOT",
+      "relocation_record_offset": "0x198f7a0",
+      "plt_window_sha256": "4e5e196328373da42a701157cf8156c3dd0773fc0ea0d1331591231711b5a2d7"
+    },
+    "no_runtime_binding_or_engine_abi": true
+  },
+  "native_fileload_indirect_register_provenance_20261129": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+    "parent": "d3c34b013b22bec8d85abf87a1b57fe78bd7a745",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "evidence_note": "handoff/evidence_fileload_indirect_register_provenance_20261129.md",
+    "ci": {
+      "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
+      "run_id": 46220938056,
+      "job_id": 141215251146,
+      "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_INDIRECT_REGISTER_PROVENANCE_PASS callee_indirect_calls 4 x8_load 0xcd66b4 x8_blr 0xcd66b8 load_reaches_call True NO_ABI_NO_TARGET_VALUE_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15293562935,
+      "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
+      "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a",
+      "report_json_bytes": 213903,
+      "source_sha256": {
+        "analyzer": "9bf2b8a338ecdaed055b2390c7d29a7987db86285234cf0efcf09de7b7844705",
+        "test": "602ca5e3ba79b5229c96701ae14fec3ffb5752cf0872da9e1655d69b62be9b58",
+        "dependency_fileload_x20": "69a0adfdb5cd564db20b40d7b5b5236ad0d21cb57fabcbfffafd4d74d05e9755",
+        "dependency_registration_target": "f0bb95720ce9f08f81d0ba220d7b4b3f9fd216d4f08518cb8bf4d22303185aed",
+        "dependency_unwind": "ce8a8edd72cfca9bc573d36dbf1e6141dd4f1b0978a9edc70b6149573c0bb4a5",
+        "workflow": "38d51a90c732e1794d11c7cdfe36f63bab068eec150f87abde867cb3e2b94965",
+        "evidence": "52f4523bdffca1a4e181d614623ab5534bd7f2e09a4bb9423dac1ff752b0b093d",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      },
+      "failed_attempts": [
+        {
+          "run_id": 46220845965,
+          "job_id": 141214946735,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "Synthetic regression expected runtime_value_resolved; the reaching-definition result uses register_value_resolved."
+        },
+        {
+          "run_id": 46220897219,
+          "job_id": 141215118321,
+          "conclusion": "failure",
+          "raw_job_log_inspected": true,
+          "cause": "The same trace-field mismatch remained in the exact-main assertion."
+        }
+      ],
+      "fixes_commit": "9f29e44eee268650ece5a7324dc43f18fe39509f"
+    },
+    "callee_fde": "[0xc16e88,0xc16fe8)",
+    "indirect_calls": [
+      {
+        "site": "0xc16f48",
+        "branch": "BLR X9",
+        "target_register": "x9",
+        "last_definition": "0xc16f40 LDR X9,[X9,#0x60]",
+        "base_chain": [
+          "0xc16f3c LDR X9,[X0]",
+          "0xc16f38 LDR X0,[X9]",
+          "0xc16f34 LDR X9,[X9,#0xdc0]"
+        ],
+        "trace_status": "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+      },
+      {
+        "site": "0xc16f6c",
+        "branch": "BLR X9",
+        "target_register": "x9",
+        "last_definition": "0xc16f64 LDR X9,[X9,#0x68]",
+        "base_chain": [
+          "0xc16f60 LDR X9,[X0]",
+          "0xc16f5c LDR X0,[X9]",
+          "0xc16f58 LDR X9,[X9,#0xdc0]"
+        ],
+        "trace_status": "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+      },
+      {
+        "site": "0xc16f90",
+        "branch": "BLR X8",
+        "target_register": "x8",
+        "last_definition": "0xc16f8c LDR X8,[X8,#0x68]",
+        "base_chain": [
+          "0xc16f88 LDR X8,[X0]",
+          "0xc16f84 LDR X0,[X8]",
+          "0xc16f80 LDR X8,[X8,#0xdc0]"
+        ],
+        "trace_status": "UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW"
+      },
+      {
+        "site": "0xc16fc4",
+        "branch": "BLR X8",
+        "target_register": "x8",
+        "last_definitions": [
+          "0xc16ef4 LDR X8,[X8,#0x70]",
+          "0xc16fb8 LDR X8,[X8,#0x70]"
+        ],
+        "base_chains": [
+          "0xc16ef0 LDR X8,[X0]",
+          "0xc16eec LDR X0,[X8]",
+          "0xc16ee8 LDR X8,[X8,#0xdc0]",
+          "0xc16fb4 LDR X8,[X0]",
+          "0xc16fb0 LDR X0,[X8]",
+          "0xc16fac LDR X8,[X8,#0xdc0]"
+        ],
+        "trace_status": "MULTIPLE_EXPLICIT_DEFINITIONS_WITHIN_BOUNDED_WINDOW"
+      }
+    ],
+    "x8_indirect_call": {
+      "load_site": "0xcd66b4",
+      "load": "LDR X8,[X8]",
+      "call_site": "0xcd66b8",
+      "call": "BLR X8",
+      "before_load_definition": "0xcd66ac LDR X8,[X19]",
+      "x19_provenance": "MOV X19,X0 at 0xcd63c4 merged with opaque call barriers at 0xcd64c4, 0xcd6564, 0xcd660c, 0xcd663c, 0xcd6664, 0xcd6694",
+      "x0_source": "unknown from bounded window entry 0xcd6368",
+      "load_is_bounded_reaching_definition_before_call": true,
+      "loaded_value_resolved": false,
+      "branch_target_resolved": false
+    },
+    "limits": {
+      "function_identity": false,
+      "native_consumer_abi": false,
+      "argument_semantics": false,
+      "object_type": false,
+      "callback": false,
+      "ownership_lifecycle": false,
+      "lock_unlock": false,
+      "async_completion": false,
+      "rollback_unbind_destructor": false,
+      "archive_precedence": false,
+      "emulated_arm64_analyzer": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_hook": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
+  },
+  "release_flags_unchanged": true
 }

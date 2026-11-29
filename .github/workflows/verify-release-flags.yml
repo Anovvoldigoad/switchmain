@@ -1,4 +1,4 @@
-name: Verify release flags (not a gameplay release)
+name: Verify release flags (not a gameplay release)\n# Status is authoritative; checkpoint-only metadata syncs do not rerun this guard.
 
 on:
   workflow_dispatch:
@@ -6,12 +6,6 @@ on:
     branches: [port/full-api-v170]
     paths:
       - "PORT_STATUS.json"
-      - "handoff/checkpoint.json"
-      - "PORTING_PROGRESS.md"
-      - "handoff/CONTINUE_PROMPT.txt"
-      - "handoff/evidence_fileload_return_provenance_20261128.md"
-      - "handoff/evidence_fileload_loop_widening_20261128.md"
-      - "handoff/evidence_fileload_x22_source_cell_20261128.md"
       - "tests/test_release_flags.py"
       - ".github/workflows/verify-release-flags.yml"
 

@@ -32,4 +32,11 @@ A resolved relocation and symbol name proves only a pinned PLT/GOT address and d
 - Regression: `tests/test_native_fileload_imports.py`
 - Dedicated workflow: `.github/workflows/verify-fileload-imports.yml`
 - The broad foundation workflow excludes this single analyzer/test pair so a targeted import-resolution change does not rerun its unrelated 97-step regression lane; the dedicated workflow executes the exact same original-main regression and emits a source-hashed evidence artifact.
-- CI result: pending at initial commit; populate exact run/job, raw-log marker, artifact ID and hashes in the synchronized checkpoint/progress after the workflow completes.
+## Exact-main CI result
+
+- The first push run `46220433985` / job `141213646354` failed because the synthetic assertion looked for relocation key `offset`; the existing parser returns `slot`. The raw log was inspected and the regression was corrected in `9a7621fae0688c98ee19a82c6cf86238b7588da5`.
+- Final exact-main run [46220506011](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220506011), job `141213867024`, completed SUCCESS; raw job log inspected. Marker: `PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS`; the new import resolved to `memset`.
+- Artifact [FILELOAD_PLT_IMPORT_RESOLUTION_STATIC_EVIDENCE](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220506011/artifacts/15293881479), ID `15293881479`, ZIP SHA-256 `d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716`; report JSON SHA-256 `80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe` (532,712 bytes).
+- Exact resolved row: callsite `0xC1415C BL 0x12F37D0`; GOT `0x2141F98`; `DT_JMPREL` record `0x198F7A0`; `R_AARCH64_JUMP_SLOT`; symbol index 28, `memset`; PLT window SHA-256 `4e5e196328373da42a701157cf8156c3dd0773fc0ea0d1331591231711b5a2d7`.
+- Source SHA-256: analyzer `bda76dd5e59268c16248c8fc20487487308045f10d80c79d126b31a3e779d49d`; test `00c6a45cc3364dadf9f9cbb597d71ca725830c6215eb8209f372c6c027394656`; workflow `776452ff73391a451df97d56a9b037d2d770436bc0797946ece134de32708ebf`; evidence `c2d48dcbf73cc7ec4df32b8591e2d4a0f8f20adecdd12a2373d1825cce56f8705`.
+- Interpretation remains static relocation metadata only. The dynamic symbol's implementation, runtime GOT binding, call reachability, arguments, object identity and consumer ABI are not proven.

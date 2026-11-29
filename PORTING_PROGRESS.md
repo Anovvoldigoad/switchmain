@@ -1778,3 +1778,28 @@ Pointer-page budget follow-up code commits: `fda549e7cbe30298320b0046cdbe3464ada
 All 37 child windows are complete and show zero direct table reads/writes/indexed accesses, zero memory-loaded aliases and zero ambiguous pointer loads. They leave 399 outgoing edges (43 target/state/path signatures, seven PCs), 33 call barriers and three incomplete parent state-budget loops. Callsite snapshots are address provenance only, not argument-value or stack proof. The native consumer ABI, producer, ownership/lifecycle, callback, lock/async/rollback/unbind/destructor and archive precedence remain unverified. No Uzuy/gameplay proof; all release flags remain false.
 
 Next: inspect the 33 call barriers, prioritizing unresolved indirect call `0xcd66b8` and direct call targets `0xc16e88`, `0x12f37d0`, `0xd53ed8` with bounded read-only windows. Do not propagate caller snapshots into callees. Then continue the remaining 96 target-page edges and three incomplete parent loops; do not repeat the direct-write sweeps or global 1,024-state retry.
+
+
+## 2026-11-29 — FileLoad PLT relocation and indirect-register provenance VERIFIED_STATIC_CI_ONLY
+
+**Research-first refresh:** Re-read current NSC-ModManager and NSC-Toolbox 2.1.2.1 source pins, their XfbinParser blobs, UltimateStormAPI 2.1.2.1 MovesetPlus source versus its parent, PyCriCodecs CPK/@UTF parser, REA evidence guidance, and the pinned Switch v1.70 original main. The Mod Manager parser blob `faf79d588fd8beb3f5761faebedd2252853b2f2b` and Toolbox parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525` are not identical: Toolbox adds the 0x3C-derived BIN2-size path. UltimateStormAPI 2.1.2.1 adds PC-only `TakeOverEnemyProjectiles` (250 ms takeover window and mutex-protected tracking); `SetProjectileDeflection` was already present in its parent. These are PC source semantics, not Switch ABI. PyCriCodecs CPK/@UTF parsing is format evidence only, not archive precedence.
+
+### PLT/GOT import resolution
+
+- Extended `native_fileload_imports.py` with the exact `0xC1415C BL 0x12F37D0` PLT. The 16-byte stub words are `D0007270 F947CE11 913E6210 D61F0220`; ADRP/LDR and ADRP/ADD agree on GOT `0x2141F98`.
+- Exact pinned-main RELA parsing finds one `DT_JMPREL` `R_AARCH64_JUMP_SLOT` at `0x198F7A0`, symbol index 28, dynamic symbol `memset`. This resolves the candidate PLT; it does not identify the implementation body or runtime binding.
+- Dedicated workflow [46220506011](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220506011), job `141213867024`, SUCCESS; raw log inspected. Artifact `15293881479`, ZIP SHA-256 `d8d9f3609f26ee7e35ef58b7cc5234747e1914f87192f12272d7385861846716`; report SHA-256 `80cf529b59fecc6ae7dc9e9153ec03ee51b0051f33275b11ecc2e8d530893efe`.
+- First run [46220433985](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220433985) failed because the test expected relocation key `offset` rather than parser key `slot`; raw log inspected and the assertion was corrected.
+
+### Indirect-call target-register and X8 base provenance
+
+- Re-decoded four indirect calls reachable in the bounded CFG beginning at `0xC16E88`, FDE unwind coverage `[0xC16E88,0xC16FE8)`: `0xC16F48 BLR X9`, `0xC16F6C BLR X9`, `0xC16F90 BLR X8`, and `0xC16FC4 BLR X8`. Their register sources are memory-load chains ending at X0/X8/X9; the final X8 site has two reaching definitions and preserves both paths.
+- The separate `0xCD66B8 BLR X8` is preceded by `0xCD66B4 LDR X8,[X8]`; before that load, X8 is loaded from `[X19]` at `0xCD66AC`. X19 merges `MOV X19,X0` at `0xCD63C4` with six opaque call barriers; X0 remains unknown from the bounded window entry `0xCD6368`.
+- Dedicated workflow [46220938056](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220938056), job `141215251146`, SUCCESS; raw log inspected. Artifact `15293562935`, ZIP SHA-256 `b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0`; report SHA-256 `0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a`.
+- Two failed attempts [46220845965](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220845965) and [46220897219](https://github.com/Anovvoldigoad/switchmain/actions/runs/46220897219) had a test schema mismatch (`runtime_value_resolved` vs `register_value_resolved`); both raw logs were inspected and the test was corrected in `9f29e44eee268650ece5a7324dc43f18fe39509f`.
+
+### Verification boundaries and next work
+
+Both new slices are exact-main host/static evidence only. No imported implementation or runtime GOT binding, call target value, object type, function identity, native consumer ABI, ownership/lifecycle, callback, lock/unlock semantics, async completion, rollback/unbind/destructor, archive precedence, emulated ARM64 analyzer, Uzuy, or gameplay proof. The broad 97-step foundation workflow was not rerun; its already-verified head remains `c9042ac17769bccd3339e6126ceadaa06b43f8af`, and the new targeted analyzer/test pairs are excluded from that broad lane.
+
+Next: continue the remaining 399 pointer-page next-hop edges (43 signatures across seven PCs) and 96 out-of-window edges; preserve the three incomplete parent loops and do not rerun the global 1,024-state scan. Keep all release flags false.
