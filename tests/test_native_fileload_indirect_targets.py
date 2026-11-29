@@ -94,7 +94,7 @@ def run(main, output):
     assert report["c16e88"]["indirect_call_count"] == 4
     assert tuple(int(row["site"], 16)
                  for row in report["c16e88"]["indirect_calls"]) == EXPECTED_CALLEE_INDIRECT_CALLS
-    assert all(row["target_register_source_chain"]["trace"]["runtime_value_resolved"] is False
+    assert all(row["target_register_source_chain"]["trace"]["register_value_resolved"] is False
                for row in report["c16e88"]["indirect_calls"])
     assert report["cd66b8"]["load_before_indirect_call"]["site"] == hex(X8_LOAD_SITE)
     assert report["cd66b8"]["indirect_call"]["site"] == hex(X8_CALL_SITE)
