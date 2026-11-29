@@ -1079,6 +1079,15 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "target_equals_fde_start": target_fde["start"] == INITIALIZER_TARGET,
             "fde_range_is_unwind_coverage_not_function_identity": True,
             "reachable_instruction_count": len(callee_decoded),
+            "reachable_instruction_witnesses": [
+                {
+                    key: row.get(key) for key in (
+                        "pc", "word_le", "mnemonic", "operands",
+                        "read_registers", "written_registers", "successors"
+                    )
+                }
+                for row in callee_decoded
+            ],
             "return_sites": callee["reachable_return_sites"],
             "stack_memory_operands": callee["stack_memory_operands"],
             "x0_at_returns": callee["architectural_x0_at_returns"],

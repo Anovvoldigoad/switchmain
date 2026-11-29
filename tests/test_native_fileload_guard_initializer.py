@@ -455,8 +455,20 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert static_string["status"] == "NUL_TERMINATED_FILE_BACKED_STRING"
     assert static_string["address"] == "0x1a9bda1"
     assert static_string["segment_index"] == report["guard"]["initializer_argument_segment"]["segment_index"]
-    assert static_string["byte_length"] > 0
+    assert static_string["byte_length"] == 10
+    assert static_string["ascii_text"] == "1efc_dmy01"
+    assert static_string["raw_hex"] == "316566635f646d793031"
+    assert static_string["sha256"] == "119d29ffaee2722d7684376adf9f8a86707a4f879c7a62b8c1519217df670ab8"
+    assert static_string["segment_va"] == "0x12f6000"
+    assert static_string["segment_offset"] == "0x7a5da1"
     assert len(static_string["sha256"]) == 64
+    instruction_witnesses = report["initializer_callee"]["reachable_instruction_witnesses"]
+    assert len(instruction_witnesses) == report["initializer_callee"]["reachable_instruction_count"] == 22
+    assert instruction_witnesses[0]["pc"] == "0x12154d0"
+    nested_bl = [row for row in instruction_witnesses if row["mnemonic"].lower() in ("bl", "blr")]
+    assert len(nested_bl) == 1
+    assert nested_bl[0]["pc"] == "0x12154dc"
+    assert nested_bl[0]["word_le"] == "7d780394"
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
