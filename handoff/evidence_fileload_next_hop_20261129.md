@@ -43,7 +43,8 @@ Pre-change branch HEAD: e8f8fe7bfd71537ed0b714c6d55b61617821a42a
 - Parent push run 46212118154, job 141187929661, completed SUCCESS; its raw job log was inspected.
 - Artifact 15290381538, ZIP SHA-256 f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6.
 - Parent report native_fileload_table_cfg.json: 202,329,303 bytes, SHA-256 ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836.
-- The artifact's SOURCE_SHA256SUMS.txt pins the parent analyzer, test, workflow and exact original main. The new workflow downloads this existing artifact and verifies those hashes; it does not rerun the 61,914-reference scan or the 97-step foundation workflow.
+- The artifact was produced at commit 93cb4efe8185d1d526d8c07d8f3f8d5540be24b0. Its historical workflow SHA-256 is 925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2. The current workflow later added the call-barrier trace, so its current bytes intentionally differ; the new workflow fetches the historical file from the producing commit and verifies the artifact's recorded hash. The unchanged parent analyzer, test, and exact original-main hashes are verified directly from the artifact.
+- The new workflow downloads this existing artifact and verifies its source pins; it does not rerun the 61,914-reference scan or the 97-step foundation workflow. The foundation workflow's broad filename globs now explicitly exclude this standalone follow-up analyzer/test.
 
 The parent report records 37 completed bounded follow-up windows, 399 outgoing edges, 43 unique target/register-state/branch-path signatures across seven target PCs, and 33 call barriers. It recorded zero direct table writes, reads, indexed accesses, memory-loaded aliases, or ambiguous pointer loads in those first-hop windows. Three parent state-budget loops remain incomplete, so neither the 37 windows nor their descendants can be called exhaustive.
 

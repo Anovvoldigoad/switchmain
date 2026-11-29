@@ -40,6 +40,8 @@ on:
       - '!tests/test_native_fileload_imports.py'
       - '!tools/portlib/native_fileload_indirect_targets.py'
       - '!tests/test_native_fileload_indirect_targets.py'
+      - '!tools/portlib/native_fileload_next_hop.py'
+      - '!tests/test_native_fileload_next_hop.py'
 jobs:
   verify:
     runs-on: ubuntu-latest
