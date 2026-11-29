@@ -400,6 +400,195 @@ def trace_strlen_argument(text, entry, callsite, target, incoming_x0):
     }
 
 
+CRC_TABLE_SITE = 0x12154F0
+CRC_TABLE_ADDRESS = 0x1B97DC84
+CRC_TABLE_BYTES = 256 * 4
+
+
+def read_file_backed_range(rows, address, size):
+    """Read a bounded range from exactly one file-backed NSO segment."""
+    if type(address) is not int or address < 0 or type(size) is not int or size <= 0:
+        raise ValueError("File-backed range address/size is invalid")
+    if size > 0x10000 or not isinstance(rows, (list, tuple)) or not rows:
+        raise ValueError("File-backed range bound or NSO segment rows are invalid")
+    matches = [
+        (index, segment_va, data)
+        for index, (segment_va, data, _stored) in enumerate(rows)
+        if type(segment_va) is int and isinstance(data, (bytes, bytearray, memoryview))
+        and segment_va <= address < segment_va + len(data)
+    ]
+    if len(matches) != 1:
+        raise ValueError("File-backed range must map to exactly one segment")
+    index, segment_va, data = matches[0]
+    offset = address - segment_va
+    if offset + size > len(data):
+        raise ValueError("File-backed range crosses its segment boundary")
+    value = bytes(data[offset:offset + size])
+    return value, {
+        "segment_index": index,
+        "segment_va": _hex(segment_va),
+        "segment_offset": _hex(offset),
+        "byte_length": size,
+        "sha256": _sha256(value),
+    }
+
+
+def build_crc32_be_table():
+    """Build the non-reflected CRC-32 table used by the exact initializer loop."""
+    polynomial = 0x04C11DB7
+    table = bytearray()
+    for index in range(256):
+        value = index << 24
+        for _ in range(8):
+            if value & 0x80000000:
+                value = ((value << 1) ^ polynomial) & 0xFFFFFFFF
+            else:
+                value = (value << 1) & 0xFFFFFFFF
+        table.extend(struct.pack("<I", value))
+    return bytes(table)
+
+
+def compute_table_driven_crc32(data, table_bytes):
+    """Replay the AArch64 X8/W8 table recurrence without assuming a runtime library."""
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise ValueError("CRC input must be bytes-like")
+    if not isinstance(table_bytes, (bytes, bytearray, memoryview)) or len(table_bytes) != CRC_TABLE_BYTES:
+        raise ValueError("CRC table must contain exactly 256 little-endian words")
+    crc = 0xFFFFFFFF
+    for byte in bytes(data):
+        index = ((crc >> 24) ^ byte) & 0xFF
+        table_value = struct.unpack_from("<I", table_bytes, index * 4)[0]
+        crc = (table_value ^ ((crc << 8) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return (~crc) & 0xFFFFFFFF
+
+
+def analyze_initializer_crc32(text, rows, input_string):
+    """Verify the exact lookup-loop bytes, table pointer and data-derived hash candidate."""
+    if not isinstance(input_string, (bytes, bytearray, memoryview)):
+        raise ValueError("Initializer CRC input must be bytes-like")
+    expected_words = {
+        0x12154E8: "097c4092",
+        0x12154EC: "08008012",
+        0x12154F0: "0a4c00d0",
+        0x12154F4: "4a113291",
+        0x12154F8: "6b164038",
+        0x12154FC: "6b61484a",
+        0x1215500: "4b596bb8",
+        0x1215504: "6821084a",
+        0x1215508: "290500f1",
+        0x121550C: "61ffff54",
+        0x1215510: "e003282a",
+    }
+    for site, expected in expected_words.items():
+        if site < 0 or site + 4 > len(text) or bytes(text[site:site + 4]).hex() != expected:
+            raise ValueError("Pinned initializer CRC instruction changed at " + _hex(site))
+    table_address = adrp_add_target(
+        int.from_bytes(text[CRC_TABLE_SITE:CRC_TABLE_SITE + 4], "little"),
+        int.from_bytes(text[CRC_TABLE_SITE + 4:CRC_TABLE_SITE + 8], "little"),
+        CRC_TABLE_SITE,
+    )
+    if table_address != CRC_TABLE_ADDRESS:
+        raise ValueError("Initializer CRC table ADRP/ADD target changed")
+    loop_edges = [
+        edge for edge in _edges(0x121550C, "b.ne", "#0x12154f8")
+        if edge[0] == "conditional"
+    ]
+    if len(loop_edges) != 1 or loop_edges[0][1] != 0x12154F8:
+        raise ValueError("Initializer CRC loop back-edge changed")
+    table_bytes, table_location = read_file_backed_range(
+        rows, table_address, CRC_TABLE_BYTES
+    )
+    canonical = build_crc32_be_table()
+    value = compute_table_driven_crc32(input_string, table_bytes)
+    matches = table_bytes == canonical
+    return {
+        "status": (
+            "CRC32_BE_POLYNOMIAL_04C11DB7_TABLE_MATCH"
+            if matches else "PINNED_TABLE_DRIVEN_32BIT_HASH_UNCLASSIFIED"
+        ),
+        "table_address": _hex(table_address),
+        "table_location": table_location,
+        "table_bytes": len(table_bytes),
+        "table_sha256": _sha256(table_bytes),
+        "table_matches_canonical_crc32_be": matches,
+        "polynomial_if_canonical": "0x04c11db7" if matches else None,
+        "input_byte_length": len(input_string),
+        "input_sha256": _sha256(input_string),
+        "computed_value": _hex(value),
+        "known_crc32_bzip2_vector": _hex(compute_table_driven_crc32(b"123456789", canonical)),
+        "value_is_runtime_captured": False,
+        "loop_count_depends_on_imported_strlen_return": True,
+        "dynamic_strlen_binding_verified": False,
+        "initializer_function_identity_or_extent_verified": False,
+    }
+
+
+def validate_guard_payload_sequence(text, window_start, guard_address,
+                                     initializer_target, release_target):
+    """Validate the exact pre/post-call stores around the C++ guard initializer."""
+    if any(type(value) is not int for value in
+           (window_start, guard_address, initializer_target, release_target)):
+        raise ValueError("Guard payload sequence addresses must be integers")
+    if window_start < 0 or window_start & 3 or guard_address <= 0:
+        raise ValueError("Guard payload sequence base is invalid")
+    expected_words = {
+        0x20: "7f0b00b9",
+        0x24: "7f330039",
+        0x28: "e00317aa",
+        0x2C: "7f0b00f9",
+        0x34: "600b00b9",
+        0x38: "28008052",
+        0x3C: "e0031baa",
+        0x40: "68330039",
+        0x44: "770b00f9",
+    }
+    for offset, expected in expected_words.items():
+        site = window_start + offset
+        if site + 4 > len(text) or bytes(text[site:site + 4]).hex() != expected:
+            raise ValueError("Guard payload store instruction changed at " + _hex(site))
+    init_site = window_start + 0x30
+    release_site = window_start + 0x48
+    for site, expected_target in ((init_site, initializer_target), (release_site, release_target)):
+        if site + 4 > len(text):
+            raise ValueError("Guard payload callsite leaves text")
+        branch = direct_branch(int.from_bytes(text[site:site + 4], "little"), site)
+        if branch != ("BL", expected_target):
+            raise ValueError("Guard payload direct BL target changed at " + _hex(site))
+    return {
+        "status": "PINNED_GUARD_PAYLOAD_STORE_SEQUENCE_STATIC_ONLY",
+        "base_register": "x27",
+        "guard_base_before_initializer": _hex(guard_address),
+        "pre_call_writes": [
+            {"site": _hex(window_start + 0x20), "offset": "0x8", "width_bytes": 4,
+             "source_register": "wzr", "value": 0, "absolute_guard_address_proven": True},
+            {"site": _hex(window_start + 0x24), "offset": "0xc", "width_bytes": 1,
+             "source_register": "wzr", "value": 0, "absolute_guard_address_proven": True},
+            {"site": _hex(window_start + 0x2C), "offset": "0x10", "width_bytes": 8,
+             "source_register": "xzr", "value": 0, "absolute_guard_address_proven": True},
+        ],
+        "initializer_callsite": _hex(init_site),
+        "initializer_target": _hex(initializer_target),
+        "post_call_writes": [
+            {"site": _hex(window_start + 0x34), "offset": "0x8", "width_bytes": 4,
+             "source_register": "w0", "value_source": "initializer_return",
+             "absolute_guard_address_proven": False},
+            {"site": _hex(window_start + 0x40), "offset": "0xc", "width_bytes": 1,
+             "source_register": "w8", "value": 1, "absolute_guard_address_proven": False},
+            {"site": _hex(window_start + 0x44), "offset": "0x10", "width_bytes": 8,
+             "source_register": "x23", "value_source": "caller_string_pointer_not_revalidated_after_import",
+             "absolute_guard_address_proven": False},
+        ],
+        "post_call_x27_value_preserved_verified": False,
+        "post_call_x23_value_preserved_verified": False,
+        "release_callsite": _hex(release_site),
+        "release_target": _hex(release_target),
+        "release_x0_source_register": "x27",
+        "release_argument_same_guard_proven": False,
+        "post_call_absolute_field_addresses_unresolved": True,
+        "function_or_object_type_verified": False,
+    }
+
+
 def _decode_window(text, start, end):
     if not (0 <= start < end <= len(text)) or start & 3 or end & 3:
         raise ValueError("Guard instruction window is out of bounds/alignment")
@@ -1013,6 +1202,17 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
         not callee_calls
         or nested_call_trace.get("x27_preserved_on_bounded_returns") is True
     )
+    string_bytes = bytes.fromhex(
+        nested_call_trace["static_c_string_argument"]["raw_hex"]
+    ) if nested_call_trace.get("static_c_string_argument", {}).get("raw_hex") is not None else None
+    crc_analysis = (
+        analyze_initializer_crc32(text, rows, string_bytes)
+        if string_bytes is not None else None
+    )
+    guard_payload_sequence = validate_guard_payload_sequence(
+        text, GUARD_WINDOW_START, GUARD_ADDRESS,
+        INITIALIZER_TARGET, RELEASE_PLT
+    )
     x27_preserved_across_initializer = bool(
         callee["control_flow_complete_within_bounded_tail"]
         and callee["reachable_return_sites"]
@@ -1095,6 +1295,7 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "callee_call_count": len(callee_calls),
             "return_cfi": callee_return_cfi,
             "nested_call_trace": nested_call_trace,
+            "crc_hash_analysis": crc_analysis,
             "x27_preserved_across_initializer": x27_preserved_across_initializer,
             "x27_preservation_scope": (
                 "bounded reachable CFG and one unique-FDE direct nested callee; "
@@ -1103,6 +1304,7 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "control_flow_complete_within_bounded_fde_tail": callee["control_flow_complete_within_bounded_tail"],
             "direct_and_indirect_call_targets_remain_opaque": True,
         },
+        "guard_payload_sequence": guard_payload_sequence,
         "guard_pair": {
             "acquire_dynamic_symbol_name_observed": imported_symbols["__cxa_guard_acquire"]["symbol_name_is_dynamic_relocation_evidence_only"],
             "release_dynamic_symbol_name_observed": imported_symbols["__cxa_guard_release"]["symbol_name_is_dynamic_relocation_evidence_only"],

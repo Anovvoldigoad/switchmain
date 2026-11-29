@@ -13,6 +13,10 @@ from portlib.native_fileload_guard_initializer import (
     _bss_bounds,
     _segment_for_address,
     _verify_bl,
+    read_file_backed_range,
+    build_crc32_be_table,
+    compute_table_driven_crc32,
+    validate_guard_payload_sequence,
     read_static_c_string,
     trace_strlen_argument,
     analyze_guard_branch_path,
@@ -375,6 +379,73 @@ def synthetic_tests():
     else:
         raise AssertionError("null string pointer was accepted")
 
+    # The initializer's exact table recurrence is CRC-32/BZIP2-compatible.
+    canonical_table = build_crc32_be_table()
+    assert len(canonical_table) == 1024
+    assert compute_table_driven_crc32(b"123456789", canonical_table) == 0xFC891918
+    assert compute_table_driven_crc32(b"1efc_dmy01", canonical_table) == 0x4EB9C732
+    changed_table = bytearray(canonical_table)
+    changed_table[0] ^= 1
+    assert compute_table_driven_crc32(b"1efc_dmy01", changed_table) != 0x4EB9C732
+    try:
+        compute_table_driven_crc32(b"abc", canonical_table[:-4])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("truncated CRC table was accepted")
+    raw_range, range_info = read_file_backed_range(
+        [(0x1000, b"abcdef", b"")], 0x1002, 3
+    )
+    assert raw_range == b"cde" and range_info["byte_length"] == 3
+    for bad_rows, bad_address, bad_size in (
+        ([(0x1000, b"abc", b"")], 0x1002, 2),
+        ([(0x1000, b"abc", b""), (0x1000, b"abc", b"")], 0x1000, 1),
+        ([(0x1000, b"abc", b"")], 0x1000, 0),
+    ):
+        try:
+            read_file_backed_range(bad_rows, bad_address, bad_size)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("out-of-bounds, ambiguous or empty range was accepted")
+
+    # The guard's pre/post-call store sequence is byte-pinned and labels
+    # post-import base-register values as unresolved rather than assuming ABI.
+    guard_text = bytearray(0x200)
+    guard_start = 0x100
+    guard_words = {
+        0x20: "7f0b00b9", 0x24: "7f330039", 0x28: "e00317aa",
+        0x2C: "7f0b00f9", 0x34: "600b00b9", 0x38: "28008052",
+        0x3C: "e0031baa", 0x40: "68330039", 0x44: "770b00f9",
+    }
+    for offset, word in guard_words.items():
+        guard_text[guard_start + offset:guard_start + offset + 4] = bytes.fromhex(word)
+    guard_text[guard_start + 0x30:guard_start + 0x34] = _encode_bl(guard_start + 0x30, 0x180)
+    guard_text[guard_start + 0x48:guard_start + 0x4C] = _encode_bl(guard_start + 0x48, 0x190)
+    guard_sequence = validate_guard_payload_sequence(
+        bytes(guard_text), guard_start, 0x5000, 0x180, 0x190
+    )
+    assert [row["offset"] for row in guard_sequence["pre_call_writes"]] == ["0x8", "0xc", "0x10"]
+    assert [row["offset"] for row in guard_sequence["post_call_writes"]] == ["0x8", "0xc", "0x10"]
+    assert guard_sequence["post_call_x27_value_preserved_verified"] is False
+    assert guard_sequence["post_call_x23_value_preserved_verified"] is False
+    bad_guard_text = bytearray(guard_text)
+    bad_guard_text[guard_start + 0x34:guard_start + 0x38] = bytes.fromhex("600f00b9")
+    try:
+        validate_guard_payload_sequence(bytes(bad_guard_text), guard_start, 0x5000, 0x180, 0x190)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("changed guard field offset was accepted")
+    bad_guard_text = bytearray(guard_text)
+    bad_guard_text[guard_start + 0x30:guard_start + 0x34] = _encode_bl(guard_start + 0x30, 0x184)
+    try:
+        validate_guard_payload_sequence(bytes(bad_guard_text), guard_start, 0x5000, 0x180, 0x190)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("changed guard initializer BL target was accepted")
+
     text = bytearray(8)
     text[:4] = _encode_bl(0, 0x100)
     assert _verify_bl(bytes(text), 0, 0x100)["target"] == "0x100"
@@ -462,6 +533,21 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert static_string["segment_va"] == "0x12f6000"
     assert static_string["segment_offset"] == "0x7a5da1"
     assert len(static_string["sha256"]) == 64
+    crc = report["initializer_callee"]["crc_hash_analysis"]
+    assert crc["status"] == "CRC32_BE_POLYNOMIAL_04C11DB7_TABLE_MATCH"
+    assert crc["table_address"] == "0x1b97dc84"
+    assert crc["table_bytes"] == 1024
+    assert crc["table_matches_canonical_crc32_be"] is True
+    assert crc["computed_value"] == "0x4eb9c732"
+    assert crc["known_crc32_bzip2_vector"] == "0xfc891918"
+    assert crc["value_is_runtime_captured"] is False
+    payload = report["guard_payload_sequence"]
+    assert payload["status"] == "PINNED_GUARD_PAYLOAD_STORE_SEQUENCE_STATIC_ONLY"
+    assert [row["offset"] for row in payload["pre_call_writes"]] == ["0x8", "0xc", "0x10"]
+    assert [row["offset"] for row in payload["post_call_writes"]] == ["0x8", "0xc", "0x10"]
+    assert payload["post_call_x27_value_preserved_verified"] is False
+    assert payload["post_call_x23_value_preserved_verified"] is False
+    assert payload["release_argument_same_guard_proven"] is False
     instruction_witnesses = report["initializer_callee"]["reachable_instruction_witnesses"]
     assert len(instruction_witnesses) == report["initializer_callee"]["reachable_instruction_count"] == 22
     assert instruction_witnesses[0]["pc"] == "0x12154d0"
@@ -507,6 +593,9 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
         " strlen_x0 " + report["initializer_callee"]["nested_call_trace"]["callsite_argument_flow"]["x0_at_callsite"] +
         " string_sha256 " + report["initializer_callee"]["nested_call_trace"]["static_c_string_argument"]["sha256"] +
         " string_bytes " + str(report["initializer_callee"]["nested_call_trace"]["static_c_string_argument"]["byte_length"]) +
+        " crc32 " + report["initializer_callee"]["crc_hash_analysis"]["computed_value"] +
+        " crc_table_sha256 " + report["initializer_callee"]["crc_hash_analysis"]["table_sha256"] +
+        " guard_payload_writes " + str(len(report["guard_payload_sequence"]["pre_call_writes"]) + len(report["guard_payload_sequence"]["post_call_writes"])) +
         " STATIC_ONLY"
     )
     print("report_bytes", len(payload))
