@@ -19,7 +19,6 @@ from .native_fileload_pointer_edge_resume import (
 from .native_fileload_resume_next_hop_followup import (
     MAIN_BYTES,
     MAIN_SHA256,
-    STATIC_POINTER_VALUE_PAGE,
     CHILD_WINDOW_BYTES,
     _pointer_cells_from_table_report,
 )
@@ -159,10 +158,6 @@ def _validate_parent_group(group, text):
         and len(path) == len(set(path)),
         "Second-hop parent branch path is malformed",
     )
-    for site_value in path:
-        site = _address(site_value, "Second-hop parent branch site", len(text))
-        _expect(target <= site < target + CHILD_WINDOW_BYTES,
-                "Second-hop parent branch site is outside its window")
 
     known = _restore_known_state(group.get("register_state"))
     signature = (
@@ -185,6 +180,37 @@ def _validate_parent_group(group, text):
         ).hexdigest(),
         "Second-hop parent source-edge digest mismatch",
     )
+    for source_edge in source_edges:
+        _expect(isinstance(source_edge, dict),
+                "Second-hop parent source edge is malformed")
+        parent_start = _address(
+            source_edge.get("second_hop_target"),
+            "Second-hop source parent", len(text), size=CHILD_WINDOW_BYTES,
+        )
+        source = _address(
+            source_edge.get("from"), "Second-hop source edge", len(text)
+        )
+        _expect(parent_start <= source < parent_start + CHILD_WINDOW_BYTES,
+                "Second-hop source edge is outside its source window")
+        _expect(source_edge.get("target") == hex(target),
+                "Second-hop source edge target differs from its group")
+        _expect(source_edge.get("kind") in EDGE_KINDS,
+                "Second-hop source edge kind is unsupported")
+        _expect(source_edge.get("branch_sites") == path,
+                "Second-hop source edge branch path differs from its group")
+        source_known = _restore_known_state(source_edge.get("register_state"))
+        _expect(
+            _state_signature(source_known, bool(path))
+            == _state_signature(known, bool(path)),
+            "Second-hop source edge register provenance differs from its group",
+        )
+        lineage = source_edge.get("first_hop_lineage")
+        _expect(isinstance(lineage, list) and lineage,
+                "Second-hop source edge lost first-hop lineage")
+        for site_value in path:
+            site = _address(site_value, "Second-hop parent branch site", len(text))
+            _expect(parent_start <= site < parent_start + CHILD_WINDOW_BYTES,
+                    "Second-hop parent branch site is outside its source window")
 
     traced = group.get("slice")
     _expect(

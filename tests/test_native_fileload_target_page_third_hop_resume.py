@@ -2,7 +2,6 @@
 import argparse
 import copy
 import hashlib
-import json
 import struct
 from pathlib import Path
 
@@ -14,7 +13,13 @@ from portlib.native_fileload_target_page_edge_resume import (
 from portlib.native_fileload_target_page_third_hop_resume import (
     _edge_byte_witness,
     _load_second_hop_report,
+    _validate_parent_group,
+    _canonical_json_bytes,
     inspect,
+)
+from portlib.native_fileload_table_cfg import (
+    _restore_known_state,
+    _state_signature,
 )
 
 ZERO_STATE = {
@@ -211,6 +216,76 @@ def synthetic_trace_and_byte_integrity():
     )
 
 
+
+def synthetic_parent_group_path_domain():
+    text = bytearray(0x400)
+    struct.pack_into("<I", text, 0x110, 0x1400003C)
+    known = _restore_known_state(ZERO_STATE)
+    path = ["0x110"]
+    target = 0x200
+    signature = (target, _state_signature(known, True), tuple(path))
+    source_edges = [{
+        "second_hop_target": "0x100",
+        "from": "0x110",
+        "kind": "unconditional",
+        "target": "0x200",
+        "branch_sites": path,
+        "register_state": copy.deepcopy(ZERO_STATE),
+        "first_hop_lineage": _lineage("0x100", "0x80"),
+    }]
+    group = {
+        "target": "0x200",
+        "branch_sites": path,
+        "register_state": copy.deepcopy(ZERO_STATE),
+        "seed_signature_sha256": hashlib.sha256(
+            repr(signature).encode("utf-8")
+        ).hexdigest(),
+        "source_edges": source_edges,
+        "source_edges_sha256": hashlib.sha256(
+            _canonical_json_bytes(source_edges)
+        ).hexdigest(),
+        "slice": {
+            "site": "0x200",
+            "window_end_exclusive": "0x300",
+            "window_sha256": hashlib.sha256(text[0x200:0x300]).hexdigest(),
+            "seed_state_sha256": hashlib.sha256(
+                repr(_state_signature(known, False)).encode("utf-8")
+            ).hexdigest(),
+            "bounded_slice_complete": True,
+            "instruction_budget_exceeded": False,
+            "branch_history_merge_enabled": True,
+            "liveness_aware_state_merge_enabled": True,
+            "branch_path_witnesses_are_exhaustive": False,
+            "call_targets_followed": False,
+            "function_extent_verified": False,
+            "runtime_values_verified": False,
+        },
+    }
+    # The branch path belongs to the source window 0x100..0x200, not the
+    # destination child window 0x200..0x300.
+    assert _validate_parent_group(group, bytes(text))["target"] == "0x200"
+
+    bad = copy.deepcopy(group)
+    bad["source_edges"][0]["second_hop_target"] = "0x180"
+    bad["source_edges_sha256"] = hashlib.sha256(
+        _canonical_json_bytes(bad["source_edges"])
+    ).hexdigest()
+    _expect_reject(
+        lambda: _validate_parent_group(bad, bytes(text)),
+        "parent branch path outside its source window",
+    )
+
+    bad = copy.deepcopy(group)
+    bad["source_edges"][0]["target"] = "0x204"
+    bad["source_edges_sha256"] = hashlib.sha256(
+        _canonical_json_bytes(bad["source_edges"])
+    ).hexdigest()
+    _expect_reject(
+        lambda: _validate_parent_group(bad, bytes(text)),
+        "parent source edge target differs from group",
+    )
+
+
 def synthetic_parent_digest_fail_closed():
     _expect_reject(
         lambda: _load_second_hop_report(b"{}"),
@@ -223,6 +298,7 @@ def run_exact(main, parent_report, table_report, output):
     synthetic_negative_and_boundary_cases()
     synthetic_edge_byte_witnesses()
     synthetic_trace_and_byte_integrity()
+    synthetic_parent_group_path_domain()
     synthetic_parent_digest_fail_closed()
 
     raw_main = main.read_bytes()

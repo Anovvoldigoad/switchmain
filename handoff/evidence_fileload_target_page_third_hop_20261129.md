@@ -1,6 +1,6 @@
 # FileLoad target-page third-hop continuation — 2026-11-29
 
-State at implementation commit: PENDING_CI. This is a read-only static slice, not a native-consumer or runtime claim.
+State at repair commit: PENDING_CI. The first exact-main attempt is recorded below; the source-window validation is corrected. This is a read-only static slice, not a native-consumer or runtime claim.
 
 ## Research-first source pins
 
@@ -34,3 +34,10 @@ Hypothesis: 75 outgoing edges collapse to 18 provenance-distinct child seeds; an
 ## Limits and safety
 
 Host/static exact-main analysis only. It does not prove function identity/extent, native consumer ABI for the nine PC parsers, object type, ownership/lifetime, callback identity/invocation, lock/unlock, async completion, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay. No runtime hook is installed and original main is not modified. Keep full_moddingapi=false, ready_for_gameplay_test=false, and emulator_tested=false.
+
+
+## First exact-main attempt and correction
+
+Run 46281762819, job 141405322320, authenticated both parent push runs, downloaded both immutable artifacts, verified the 383,609-byte second-hop report, 202,327,838-byte pointer-table report, source manifest, and original-main SHA-256. The analysis then failed in the new parent-group validator because it incorrectly required the parent branch path to lie in the destination group's 0x100-byte child window. Raw job log inspected.
+
+Correction: parent branch sites are validated against each source edge's own second-hop source window, while the group's destination window remains independently SHA-checked. The validator now cross-checks each source edge's target, branch path, register provenance and first-hop lineage against the grouped seed. A synthetic regression explicitly proves that a branch path outside the destination window but inside its source window is accepted, and rejects the same path when its source window is shifted.
