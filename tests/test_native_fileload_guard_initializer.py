@@ -13,6 +13,8 @@ from portlib.native_fileload_guard_initializer import (
     _bss_bounds,
     _segment_for_address,
     _verify_bl,
+    read_static_c_string,
+    trace_strlen_argument,
     analyze_guard_branch_path,
     decode_dynamic_plt,
     trace_single_nested_call,
@@ -29,6 +31,14 @@ def _encode_bl(site, target):
     word = 0x94000000 | ((delta >> 2) & 0x03FFFFFF)
     return word.to_bytes(4, "little")
 
+
+
+def _encode_cbz_x0(site, target):
+    delta = target - site
+    if delta & 3 or not -(1 << 20) <= delta < (1 << 20):
+        raise ValueError("synthetic CBZ target is out of range")
+    word = 0xB4000000 | (((delta >> 2) & 0x7FFFF) << 5)
+    return word.to_bytes(4, "little")
 
 
 def _encode_b(site, target):
@@ -287,6 +297,84 @@ def synthetic_tests():
     else:
         raise AssertionError("non-JUMP_SLOT guard import was accepted")
 
+    # Exact four-instruction X0 flow into strlen, including the null-guard boundary.
+    entry, callsite, strlen_target = 0x100, 0x10C, 0x200
+    strlen_text = bytearray(0x204)
+    strlen_text[entry:entry + 4] = bytes.fromhex("fe4fbfa9")  # STP X30,X19,[SP,#-0x10]!
+    strlen_text[entry + 4:entry + 8] = _encode_cbz_x0(entry + 4, entry + 0x44)
+    strlen_text[entry + 8:entry + 12] = bytes.fromhex("f30300aa")  # MOV X19,X0
+    strlen_text[callsite:callsite + 4] = _encode_bl(callsite, strlen_target)
+    flow = trace_strlen_argument(
+        bytes(strlen_text), entry, callsite, strlen_target, 0x2345
+    )
+    assert flow["status"] == "NONZERO_INPUT_FALLTHROUGH_PRESERVES_X0_TO_CALLSITE"
+    assert flow["x0_at_callsite"] == "0x2345"
+    assert flow["x0_write_sites_before_call"] == []
+    null_flow = trace_strlen_argument(
+        bytes(strlen_text), entry, callsite, strlen_target, 0
+    )
+    assert null_flow["status"] == "NULL_GUARD_TAKEN_CALL_UNREACHABLE"
+    assert null_flow["call_reachable_for_input"] is False
+
+    bad_flow = bytearray(strlen_text)
+    _put_word(bad_flow, entry + 8, 0xAA0103E0)  # MOV X0,X1
+    try:
+        trace_strlen_argument(bytes(bad_flow), entry, callsite, strlen_target, 0x2345)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("X0 overwrite before strlen was accepted")
+    bad_flow = bytearray(strlen_text)
+    bad_flow[entry + 4:entry + 8] = _encode_cbz_x0(entry + 4, entry + 0x48)
+    try:
+        trace_strlen_argument(bytes(bad_flow), entry, callsite, strlen_target, 0x2345)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("changed null-guard target was accepted")
+    bad_flow = bytearray(strlen_text)
+    bad_flow[callsite:callsite + 4] = _encode_bl(callsite, strlen_target + 4)
+    try:
+        trace_strlen_argument(bytes(bad_flow), entry, callsite, strlen_target, 0x2345)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("changed strlen BL target was accepted")
+    try:
+        trace_strlen_argument(bytes(strlen_text[:callsite + 3]), entry, callsite, strlen_target, 0x2345)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("truncated strlen callsite was accepted")
+
+    string_rows = [
+        (0x1000, b"\x00", b""),
+        (0x2000, b"prefix\x00tail", b""),
+    ]
+    string = read_static_c_string(string_rows, 0x2002)
+    assert string["status"] == "NUL_TERMINATED_FILE_BACKED_STRING"
+    assert string["ascii_text"] == "efix"
+    assert string["byte_length"] == 4
+    assert string["raw_hex"] == "65666978"
+    assert read_static_c_string([(0x3000, b"a\x00", b"")], 0x3000, 2)["byte_length"] == 1
+    for bad_rows, bad_address, bad_bound in (
+        (string_rows, 0x9000, 16),
+        ([(0x4000, b"abc", b"")], 0x4000, 3),
+        ([(0x5000, b"abc\x00", b""), (0x5000, b"abc\x00", b"")], 0x5000, 4),
+    ):
+        try:
+            read_static_c_string(bad_rows, bad_address, bad_bound)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("unmapped, unterminated or ambiguous string was accepted")
+    try:
+        read_static_c_string(string_rows, 0, 4)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("null string pointer was accepted")
+
     text = bytearray(8)
     text[:4] = _encode_bl(0, 0x100)
     assert _verify_bl(bytes(text), 0, 0x100)["target"] == "0x100"
@@ -358,6 +446,17 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert isinstance(report["guard_pair"]["branch_taken_path_bypasses_release_callsite_verified"], bool)
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["initializer_callee"]["target"] == "0x12154d0"
+    argument_flow = report["initializer_callee"]["nested_call_trace"]["callsite_argument_flow"]
+    assert argument_flow["status"] == "NONZERO_INPUT_FALLTHROUGH_PRESERVES_X0_TO_CALLSITE"
+    assert argument_flow["incoming_x0"] == report["parent_evidence"]["context"]["initializer_x0"]
+    assert argument_flow["x0_at_callsite"] == "0x1a9bda1"
+    assert argument_flow["call_target"] == "0x12f36d0"
+    static_string = report["initializer_callee"]["nested_call_trace"]["static_c_string_argument"]
+    assert static_string["status"] == "NUL_TERMINATED_FILE_BACKED_STRING"
+    assert static_string["address"] == "0x1a9bda1"
+    assert static_string["segment_index"] == report["guard"]["initializer_argument_segment"]["segment_index"]
+    assert static_string["byte_length"] > 0
+    assert len(static_string["sha256"]) == 64
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
@@ -393,6 +492,9 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
         " initializer " + report["initializer_callee"]["target"] +
         " returns " + str(len(report["initializer_callee"]["return_sites"])) +
         " release_same_guard " + str(report["guard_pair"]["release_argument_same_guard_proven"]) +
+        " strlen_x0 " + report["initializer_callee"]["nested_call_trace"]["callsite_argument_flow"]["x0_at_callsite"] +
+        " string_sha256 " + report["initializer_callee"]["nested_call_trace"]["static_c_string_argument"]["sha256"] +
+        " string_bytes " + str(report["initializer_callee"]["nested_call_trace"]["static_c_string_argument"]["byte_length"]) +
         " STATIC_ONLY"
     )
     print("report_bytes", len(payload))

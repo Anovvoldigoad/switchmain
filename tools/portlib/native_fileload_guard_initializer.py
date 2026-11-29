@@ -277,6 +277,129 @@ def _segment_for_address(rows, address):
     return None
 
 
+def read_static_c_string(rows, address, max_bytes=4096):
+    """Read one bounded NUL-terminated string from a unique file-backed NSO segment."""
+    if type(address) is not int or address <= 0:
+        raise ValueError("Static string address must be a non-zero integer")
+    if type(max_bytes) is not int or not 1 <= max_bytes <= 0x10000:
+        raise ValueError("Static string bound must be between 1 and 65536 bytes")
+    if not isinstance(rows, (list, tuple)) or not rows:
+        raise ValueError("NSO segment rows are missing")
+
+    matches = [
+        (index, segment_va, data)
+        for index, (segment_va, data, _stored) in enumerate(rows)
+        if type(segment_va) is int and isinstance(data, (bytes, bytearray, memoryview))
+        and segment_va <= address < segment_va + len(data)
+    ]
+    if len(matches) != 1:
+        raise ValueError("Static string pointer must map to exactly one file-backed segment")
+
+    index, segment_va, data = matches[0]
+    offset = address - segment_va
+    available = len(data) - offset
+    sample_bytes = min(available, max_bytes)
+    sample = bytes(data[offset:offset + sample_bytes])
+    terminator = sample.find(b"\\x00")
+    if terminator < 0:
+        raise ValueError("Static string has no NUL terminator within the bounded segment window")
+
+    value = sample[:terminator]
+    printable = all(0x20 <= byte <= 0x7e for byte in value)
+    return {
+        "status": "NUL_TERMINATED_FILE_BACKED_STRING",
+        "address": _hex(address),
+        "segment_index": index,
+        "segment_va": _hex(segment_va),
+        "segment_offset": _hex(offset),
+        "available_segment_bytes": available,
+        "sample_bound_bytes": sample_bytes,
+        "terminator_offset": terminator,
+        "byte_length": len(value),
+        "raw_hex": value.hex(),
+        "sha256": _sha256(value),
+        "ascii_text": value.decode("ascii") if printable else None,
+        "ascii_printable": printable,
+    }
+
+
+def trace_strlen_argument(text, entry, callsite, target, incoming_x0):
+    """Prove the exact four-instruction non-null X0 path into one strlen BL."""
+    if not isinstance(text, (bytes, bytearray, memoryview)):
+        raise ValueError("Initializer text must be bytes-like")
+    if any(type(value) is not int for value in (entry, callsite, target, incoming_x0)):
+        raise ValueError("Initializer argument trace values must be integers")
+    if incoming_x0 < 0:
+        raise ValueError("Initializer X0 cannot be negative")
+    if (entry < 0 or entry & 3 or callsite != entry + 12
+            or callsite + 4 > len(text) or target & 3):
+        raise ValueError("Initializer argument trace window is invalid")
+
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    decoder.detail = True
+    decoded = list(decoder.disasm(bytes(text[entry:callsite + 4]), entry))
+    if len(decoded) != 4 or any(row.size != 4 for row in decoded):
+        raise ValueError("Initializer argument trace contains an undecodable instruction")
+    expected = ("stp", "cbz", "mov", "bl")
+    if tuple(row.mnemonic.lower() for row in decoded) != expected:
+        raise ValueError("Initializer argument instruction sequence changed")
+    if decoded[2].op_str.replace(" ", "").lower() != "x19,x0":
+        raise ValueError("Initializer no longer copies incoming X0 to X19")
+    conditional_edges = [
+        edge for edge in _edges(
+            decoded[1].address, decoded[1].mnemonic, decoded[1].op_str
+        ) if edge[0] == "conditional"
+    ]
+    if (len(conditional_edges) != 1
+            or conditional_edges[0][1] != entry + 0x44
+            or not decoded[1].op_str.lower().startswith("x0,")):
+        raise ValueError("Initializer null-guard branch target or register changed")
+    branch = direct_branch(
+        int.from_bytes(bytes(decoded[3].bytes), "little"), decoded[3].address
+    )
+    if branch != ("BL", target):
+        raise ValueError("Initializer strlen call target changed")
+
+    instruction_rows = []
+    x0_write_sites = []
+    for row in decoded:
+        reads, writes = row.regs_access()
+        read_names = sorted({decoder.reg_name(register).lower() for register in reads})
+        write_names = sorted({decoder.reg_name(register).lower() for register in writes})
+        if "x0" in write_names:
+            x0_write_sites.append(_hex(row.address))
+        instruction_rows.append({
+            "pc": _hex(row.address),
+            "word_le": bytes(row.bytes).hex(),
+            "mnemonic": row.mnemonic,
+            "operands": row.op_str,
+            "read_registers": read_names,
+            "written_registers": write_names,
+        })
+    if x0_write_sites:
+        raise ValueError("Initializer overwrites X0 before the strlen callsite")
+
+    call_reachable = incoming_x0 != 0
+    return {
+        "status": (
+            "NONZERO_INPUT_FALLTHROUGH_PRESERVES_X0_TO_CALLSITE"
+            if call_reachable else "NULL_GUARD_TAKEN_CALL_UNREACHABLE"
+        ),
+        "entry": _hex(entry),
+        "callsite": _hex(callsite),
+        "call_target": _hex(target),
+        "incoming_x0": _hex(incoming_x0),
+        "null_guard_site": _hex(decoded[1].address),
+        "null_guard_target": _hex(conditional_edges[0][1]),
+        "null_guard_taken": not call_reachable,
+        "call_reachable_for_input": call_reachable,
+        "x0_at_callsite": _hex(incoming_x0) if call_reachable else None,
+        "x0_write_sites_before_call": x0_write_sites,
+        "instruction_witness": instruction_rows,
+        "register_flow_scope": "exact four-instruction path only; no imported implementation or engine ABI claim",
+    }
+
+
 def _decode_window(text, start, end):
     if not (0 <= start < end <= len(text)) or start & 3 or end & 3:
         raise ValueError("Guard instruction window is out of bounds/alignment")
@@ -512,7 +635,7 @@ def decode_dynamic_plt(text, pc):
     }
 
 
-def resolve_nested_import(nso, text, callsite, target, initializer_fde_end):
+def resolve_nested_import(nso, text, callsite, target, initializer_fde_end, initializer_x0, rows):
     """Resolve one nested direct BL through its structurally verified PLT GOT slot."""
     if callsite + 4 > len(text):
         raise ValueError("Nested import callsite leaves text")
@@ -541,6 +664,19 @@ def resolve_nested_import(nso, text, callsite, target, initializer_fde_end):
             argument_origins[register] = {
                 "status": "UNRESOLVED_BOUNDED_REGISTER_TRACE",
                 "error": str(exc),
+            }
+    callsite_argument_flow = None
+    static_c_string_argument = None
+    if symbol.get("name") == "strlen":
+        callsite_argument_flow = trace_strlen_argument(
+            text, INITIALIZER_TARGET, callsite, target, initializer_x0
+        )
+        if callsite_argument_flow["call_reachable_for_input"]:
+            static_c_string_argument = read_static_c_string(rows, initializer_x0)
+        else:
+            static_c_string_argument = {
+                "status": "NOT_READ_NULL_GUARD_TAKEN",
+                "address": _hex(initializer_x0),
             }
     context_start = max(INITIALIZER_TARGET, callsite - 16)
     decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
@@ -572,6 +708,8 @@ def resolve_nested_import(nso, text, callsite, target, initializer_fde_end):
         "relocation": relocation,
         "symbol": symbol,
         "argument_origins": argument_origins,
+        "callsite_argument_flow": callsite_argument_flow,
+        "static_c_string_argument": static_c_string_argument,
         "runtime_import_binding_verified": False,
         "imported_implementation_or_lifecycle_verified": False,
         "x27_preserved_on_bounded_returns": False,
@@ -579,7 +717,8 @@ def resolve_nested_import(nso, text, callsite, target, initializer_fde_end):
 
 
 
-def trace_single_nested_call(nso, text, call_rows, fdes, initializer_fde_end):
+def trace_single_nested_call(nso, text, call_rows, fdes, initializer_fde_end,
+                             initializer_x0=None, rows=None):
     """Resolve one direct nested BL as a bounded code target or a PLT import."""
     calls = [
         row for row in call_rows
@@ -634,7 +773,7 @@ def trace_single_nested_call(nso, text, call_rows, fdes, initializer_fde_end):
     if not target_fdes:
         try:
             imported = resolve_nested_import(
-                nso, text, site, target, initializer_fde_end
+                nso, text, site, target, initializer_fde_end, initializer_x0, rows
             )
             imported["call_sites"] = witnesses
             imported["call_targets_not_followed"] = True
@@ -868,7 +1007,7 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
     ]
     callee_x27_writes = callee["register_write_sites"].get("x27", [])
     nested_call_trace = trace_single_nested_call(
-        nso, text, callee_calls, fdes, target_fde["end"]
+        nso, text, callee_calls, fdes, target_fde["end"], initializer_argument, rows
     )
     nested_call_x27_preserved = (
         not callee_calls
