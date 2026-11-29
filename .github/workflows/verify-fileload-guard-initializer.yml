@@ -7,6 +7,7 @@ on:
     paths:
       - 'tools/portlib/native_fileload_guard_initializer.py'
       - 'tools/portlib/native_fileload_initializer_emulation.py'
+      - 'tools/portlib/native_fileload_guard_caller_emulation.py'
       - 'tests/test_native_fileload_guard_initializer.py'
       - 'tests/test_native_fileload_initializer_emulation.py'
       - 'handoff/evidence_fileload_guard_initializer_20261129.md'
@@ -104,6 +105,7 @@ jobs:
           sha256sum \
             tools/portlib/native_fileload_guard_initializer.py \
             tools/portlib/native_fileload_initializer_emulation.py \
+            tools/portlib/native_fileload_guard_caller_emulation.py \
             tests/test_native_fileload_guard_initializer.py \
             tests/test_native_fileload_initializer_emulation.py \
             tools/portlib/native_fileload_call_target.py \

@@ -55,3 +55,17 @@ This is emulated AArch64 execution with a modeled import, not Switch libc execut
 ## Regression and CI
 
 Exact-main workflow result is pending when this evidence note is first committed. The post-run checkpoint must record the final run/job IDs, raw-log inspection, artifact ID and report SHA-256 before this slice is marked verified.
+
+
+## Guard caller extension (same bounded vertical slice)
+
+The exact original caller block at \`0x117D210..0x117D25C\` is now also emulated. The static report pins its 19 little-endian instruction words, including:
+- \`BL 0x12F3690\` to the dynamic \`__cxa_guard_acquire\` PLT;
+- \`CBZ W0, 0x117CCA0\` bypass;
+- \`BL 0x12154D0\` to the exact CRC initializer;
+- post-call stores \`STR W0,[X27,#8]\`, \`STRB W8,[X27,#0xC]\`, and \`STR X23,[X27,#0x10]\`;
+- \`BL 0x12F36A0\` to the dynamic \`__cxa_guard_release\` PLT.
+
+The emulation redirects only those three GOT slots to modeled stubs. With acquire returning 1, the original instructions store CRC \`0x4EB9C732\`, initialized flag \`1\`, and string pointer \`0x1A9BDA1\` into BSS payload at \`0x4371D98\`; the release stub receives \`X0=X27=0x4371D98\`. The write footprint is exactly the three 4/1/8-byte payload fields (zeroing then final store) plus the initializer's 16-byte stack save. With acquire returning 0, the exact conditional branch reaches \`0x117CCA0\` without calling the initializer or release stub and without memory writes.
+
+This narrows the caller-side payload dataflow and confirms the same guard pointer reaches the modeled release import for this bounded execution. It still does not identify the BSS object's C++ type or establish real \`__cxa_guard_*\`/libc binding, full function extent, engine ownership, callback, lock semantics, async completion, rollback/unbind/destructor, archive precedence, or Switch gameplay.
