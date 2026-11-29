@@ -41,3 +41,10 @@ Host/static exact-main analysis only. It does not prove function identity/extent
 Run 46281762819, job 141405322320, authenticated both parent push runs, downloaded both immutable artifacts, verified the 383,609-byte second-hop report, 202,327,838-byte pointer-table report, source manifest, and original-main SHA-256. The analysis then failed in the new parent-group validator because it incorrectly required the parent branch path to lie in the destination group's 0x100-byte child window. Raw job log inspected.
 
 Correction: parent branch sites are validated against each source edge's own second-hop source window, while the group's destination window remains independently SHA-checked. The validator now cross-checks each source edge's target, branch path, register provenance and first-hop lineage against the grouped seed. A synthetic regression explicitly proves that a branch path outside the destination window but inside its source window is accepted, and rejects the same path when its source window is shifted.
+
+
+## Second exact-main attempt and correction
+
+Run 46281972153, job 141405974213, authenticated and byte-verified both parent artifacts and the pinned original main. The next failure was a schema mismatch: the previous implementation attempted to reuse the first-hop lineage validator for a third-hop edge. The parent report's first-hop lineage rows terminate at the second-hop source window, not at the third-hop seed. Raw job log inspected.
+
+Correction: the third-hop analyzer now uses its own target/register-provenance/ordered-path grouping and stores explicit parent-group references plus parent-edge records. It no longer coerces second-hop lineage into the first-hop schema. Each parent group remains independently verified, and each third-hop edge is decoded against original instruction bytes before grouping.

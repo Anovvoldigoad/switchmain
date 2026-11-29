@@ -23,15 +23,15 @@ from .native_fileload_resume_next_hop_followup import (
     _pointer_cells_from_table_report,
 )
 from .native_fileload_table_cfg import (
+    TABLE_START,
+    TABLE_END,
+    _bounded_branch_state_slice,
     _read_image,
     _restore_known_state,
     _state_signature,
     _decode_one,
 )
-from .native_fileload_target_page_edge_resume import (
-    build_edge_groups,
-    trace_groups,
-)
+from .native_fileload_target_page_edge_resume import _validate_trace
 
 SECOND_HOP_REPORT_BYTES = 383609
 SECOND_HOP_REPORT_SHA256 = (
@@ -145,6 +145,129 @@ def _edge_byte_witness(text, edge, decoder=None):
     }
 
 
+def build_third_hop_groups(edges, text):
+    if not isinstance(text, (bytes, bytearray, memoryview)):
+        raise ValueError("AArch64 text must be bytes-like")
+    text = bytes(text)
+    _expect(isinstance(edges, list) and edges, "Third-hop edges are empty")
+    groups = {}
+    edge_kinds, parent_targets, target_counts = Counter(), Counter(), Counter()
+    for edge in edges:
+        parent_ref = edge.get("parent_group_ref")
+        _expect(isinstance(parent_ref, dict), "Parent-group reference is missing")
+        group_index = parent_ref.get("group_index")
+        _expect(isinstance(group_index, int) and not isinstance(group_index, bool)
+                and group_index >= 0, "Parent-group index is invalid")
+        parent_start = _address(parent_ref.get("target"), "Parent-group target",
+                                len(text), size=CHILD_WINDOW_BYTES)
+        for name in ("seed_signature_sha256", "source_edges_sha256", "window_sha256"):
+            value = parent_ref.get(name)
+            _expect(isinstance(value, str) and len(value) == 64
+                    and all(ch in "0123456789abcdef" for ch in value),
+                    "Parent-group digest is malformed: " + name)
+        count = parent_ref.get("source_edge_count")
+        _expect(isinstance(count, int) and not isinstance(count, bool) and count > 0,
+                "Parent-group source-edge count is invalid")
+
+        source = _address(edge.get("from"), "Third-hop source", len(text))
+        target = _address(edge.get("target"), "Third-hop target", len(text),
+                          size=CHILD_WINDOW_BYTES)
+        _expect(parent_start <= source < parent_start + CHILD_WINDOW_BYTES,
+                "Third-hop source is outside its parent window")
+        kind = edge.get("kind")
+        _expect(kind in EDGE_KINDS, "Third-hop edge kind is unsupported")
+        path = edge.get("branch_sites")
+        _expect(isinstance(path, list) and all(isinstance(x, str) for x in path)
+                and len(path) == len(set(path)), "Third-hop branch path is malformed")
+        for site_value in path:
+            site = _address(site_value, "Third-hop branch site", len(text))
+            _expect(parent_start <= site < parent_start + CHILD_WINDOW_BYTES,
+                    "Third-hop branch site is outside its parent window")
+        known = _restore_known_state(edge.get("register_state"))
+        witness = _edge_byte_witness(text, edge)
+        signature = _state_signature(known, bool(path))
+        key = (target, signature, tuple(path))
+        group = groups.get(key)
+        if group is None:
+            group = {
+                "target": hex(target), "known": known,
+                "register_state": edge["register_state"],
+                "branch_sites": list(path), "parent_group_refs": {},
+                "parent_edges": [], "edge_byte_witnesses": [],
+            }
+            groups[key] = group
+        group["parent_group_refs"][group_index] = dict(parent_ref)
+        group["parent_edges"].append({
+            "parent_group_index": group_index,
+            "parent_group_target": hex(parent_start),
+            "parent_group_seed_signature_sha256": parent_ref["seed_signature_sha256"],
+            "parent_group_source_edges_sha256": parent_ref["source_edges_sha256"],
+            "parent_group_window_sha256": parent_ref["window_sha256"],
+            "from": hex(source), "kind": kind, "target": hex(target),
+            "branch_sites": list(path), "register_state": edge["register_state"],
+        })
+        group["edge_byte_witnesses"].append(witness)
+        edge_kinds[kind] += 1
+        parent_targets[hex(parent_start)] += 1
+        target_counts[hex(target)] += 1
+
+    ordered = []
+    for group in groups.values():
+        signature = (int(group["target"], 16),
+                     _state_signature(group["known"], bool(group["branch_sites"])),
+                     tuple(group["branch_sites"]))
+        group["seed_signature_sha256"] = hashlib.sha256(
+            repr(signature).encode("utf-8")).hexdigest()
+        group["parent_group_refs"] = sorted(group["parent_group_refs"].values(),
+                                             key=lambda row: row["group_index"])
+        group["parent_edges_sha256"] = hashlib.sha256(
+            _canonical_json_bytes(group["parent_edges"])).hexdigest()
+        group["edge_byte_witness_count"] = len(group["edge_byte_witnesses"])
+        group["parent_group_ref_count"] = len(group["parent_group_refs"])
+        ordered.append(group)
+    ordered.sort(key=lambda row: (int(row["target"], 16), tuple(row["branch_sites"]),
+                                  row["seed_signature_sha256"]))
+    return ordered, {
+        "source_edge_count": len(edges),
+        "unique_signature_count": len(ordered),
+        "unique_target_count": len(target_counts),
+        "edge_kind_counts": dict(sorted(edge_kinds.items())),
+        "parent_group_target_counts": dict(sorted(parent_targets.items())),
+        "edge_target_counts": dict(sorted(target_counts.items())),
+        "parent_group_reference_count": sum(row["parent_group_ref_count"] for row in ordered),
+        "edge_instruction_witness_count": sum(row["edge_byte_witness_count"] for row in ordered),
+    }
+
+
+def trace_third_hop_groups(text, groups, pointer_cells):
+    text = bytes(text)
+    results = []
+    for group in groups:
+        target = _parse_hex(group["target"], "Third-hop child target")
+        traced = _bounded_branch_state_slice(
+            text, target, group["known"],
+            target_start=TABLE_START, target_end=TABLE_END,
+            pointer_cells=pointer_cells,
+            pointer_value_pages={STATIC_POINTER_VALUE_PAGE},
+            window_bytes=CHILD_WINDOW_BYTES, max_states=MAX_STATES,
+            merge_branch_histories=True, capture_budget_frontier=True,
+        )
+        frontier = _validate_trace(group, traced, text)
+        results.append({
+            "target": group["target"], "branch_sites": group["branch_sites"],
+            "register_state": group["register_state"],
+            "seed_signature_sha256": group["seed_signature_sha256"],
+            "parent_group_refs": group["parent_group_refs"],
+            "parent_group_ref_count": group["parent_group_ref_count"],
+            "parent_edges": group["parent_edges"],
+            "parent_edges_sha256": group["parent_edges_sha256"],
+            "edge_byte_witnesses": group["edge_byte_witnesses"],
+            "edge_byte_witness_count": group["edge_byte_witness_count"],
+            "frontier_summary": frontier, "slice": traced,
+        })
+    return results
+
+
 def _validate_parent_group(group, text):
     _expect(isinstance(group, dict), "Second-hop parent group is malformed")
     target = _address(
@@ -250,11 +373,9 @@ def _validate_parent_group(group, text):
 
 def _collect_outgoing_edges(parent, text):
     edges = []
-    metadata = {}
     parent_edge_count = 0
     parent_call_count = 0
     parent_outgoing_count = 0
-
     for group_index, group in enumerate(parent["edge_groups"]):
         parent_ref = _validate_parent_group(group, text)
         parent_ref["group_index"] = group_index
@@ -262,44 +383,22 @@ def _collect_outgoing_edges(parent, text):
         traced = group["slice"]
         parent_call_count += len(traced.get("call_barriers", []))
         outgoing = traced.get("out_of_window_edges")
-        _expect(isinstance(outgoing, list),
-                "Second-hop out-of-window edge list is malformed")
+        _expect(isinstance(outgoing, list), "Parent out-of-window edge list is malformed")
         parent_outgoing_count += len(outgoing)
-
-        lineage = []
-        for parent_edge in group["source_edges"]:
-            rows = parent_edge.get("first_hop_lineage")
-            _expect(isinstance(rows, list) and rows,
-                    "Second-hop edge lacks first-hop source lineage")
-            lineage.extend(rows)
-
         for edge in outgoing:
-            _expect(isinstance(edge, dict), "Third-hop source edge is malformed")
-            normalized = {
-                "second_hop_target": parent_ref["target"],
-                "from": edge.get("from"),
-                "kind": edge.get("kind"),
-                "target": edge.get("target"),
-                "branch_sites": edge.get("branch_sites"),
+            edges.append({
+                "parent_group_ref": parent_ref,
+                "from": edge.get("from"), "kind": edge.get("kind"),
+                "target": edge.get("target"), "branch_sites": edge.get("branch_sites"),
                 "register_state": edge.get("register_state"),
-                "source_edges": lineage,
-            }
-            witness = _edge_byte_witness(text, normalized)
-            key = _edge_group_key(normalized)
-            bucket = metadata.setdefault(key, {
-                "parent_group_refs": {},
-                "edge_byte_witnesses": [],
             })
-            bucket["parent_group_refs"][group_index] = dict(parent_ref)
-            bucket["edge_byte_witnesses"].append(witness)
-            edges.append(normalized)
-
-    return edges, metadata, {
+    return edges, {
         "parent_source_edge_count": parent_edge_count,
         "parent_group_count": len(parent["edge_groups"]),
         "parent_call_barrier_count": parent_call_count,
         "parent_out_of_window_edge_count": parent_outgoing_count,
     }
+
 
 
 def inspect(main_bytes, parent_report_bytes, table_report_bytes):
@@ -376,29 +475,13 @@ def inspect(main_bytes, parent_report_bytes, table_report_bytes):
         "Second-hop parent promoted a runtime or release flag",
     )
 
-    edges, metadata, parent_counts = _collect_outgoing_edges(parent, text)
+    edges, parent_counts = _collect_outgoing_edges(parent, text)
     _expect(
         len(edges) == parent_counts["parent_out_of_window_edge_count"] == 75,
         "Not every second-hop out-of-window edge was preserved",
     )
-    groups, census = build_edge_groups(edges, len(text))
-    results = trace_groups(text, groups, pointer_cells)
-
-    for result in results:
-        key = _edge_group_key({
-            "target": result["target"],
-            "branch_sites": result["branch_sites"],
-            "register_state": result["register_state"],
-        })
-        bucket = metadata.get(key)
-        _expect(bucket is not None,
-                "Third-hop group lost its parent-group or byte witnesses")
-        result["parent_group_refs"] = sorted(
-            bucket["parent_group_refs"].values(),
-            key=lambda row: row["group_index"],
-        )
-        result["edge_byte_witnesses"] = bucket["edge_byte_witnesses"]
-        result["edge_byte_witness_count"] = len(bucket["edge_byte_witnesses"])
+    groups, census = build_third_hop_groups(edges, text)
+    results = trace_third_hop_groups(text, groups, pointer_cells)
 
     slices = [row["slice"] for row in results]
     outgoing = [edge for row in slices for edge in row["out_of_window_edges"]]
