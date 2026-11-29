@@ -272,6 +272,19 @@ def inspect(nso, parent_report_bytes):
             child.get("selected_seed_paths_exhaustive"),
         "expected_incomplete_parent_sites": incomplete_parent_sites,
     }
+    child_parent_sites = sorted({
+        edge["parent_reference_site"]
+        for item in child["stateful_slices"] for edge in item["source_edges"]
+        if edge["parent_slice_complete"] is not True
+    })
+    unrepresented_parent_sites = sorted(
+        set(incomplete_parent_sites) - set(child_parent_sites)
+    )
+    child_checks["selected_parent_incomplete_slice_count"] = (
+        child.get("selected_parent_incomplete_slice_count")
+    )
+    child_checks["represented_incomplete_parent_sites"] = child_parent_sites
+    child_checks["unrepresented_incomplete_parent_sites"] = unrepresented_parent_sites
     if (child_checks["observed_parent_edge_count"] != 399
             or child_checks["unique_seed_count"] != 43
             or child_checks["selected_seed_count"] != 43
@@ -280,7 +293,9 @@ def inspect(nso, parent_report_bytes):
             or child_checks["invalid_target_count"] != 0
             or child_checks["stateful_slice_count"] != 43
             or child_checks["selected_parent_incomplete_slice_count"] !=
-            len(incomplete_parent_sites)
+            len(child_parent_sites)
+            or child_parent_sites != ["0xc14000", "0xcd6574"]
+            or unrepresented_parent_sites != ["0xab42e8"]
             or child_checks["selected_seed_paths_exhaustive"] is not False
             or len(incomplete_parent_sites) != 3):
         raise ValueError(
@@ -301,6 +316,11 @@ def inspect(nso, parent_report_bytes):
         max_states=DEFAULT_MAX_STATES,
         max_seeds=64,
     )
+    following_parent_sites = sorted({
+        edge["parent_reference_site"]
+        for item in following["stateful_slices"] for edge in item["source_edges"]
+        if edge["parent_slice_complete"] is not True
+    })
     if (following.get("observed_parent_edge_count") != child["next_hop_edge_count"]
             or following.get("unique_seed_count") != following_signature_count
             or following.get("selected_seed_count") != following_signature_count
@@ -308,7 +328,9 @@ def inspect(nso, parent_report_bytes):
             or following.get("missing_target_edge_count") != 0
             or following.get("invalid_target_count") != 0
             or following.get("stateful_slice_count") != following_signature_count
-            or following.get("selected_parent_incomplete_slice_count") != 3
+            or following.get("selected_parent_incomplete_slice_count") !=
+            len(following_parent_sites)
+            or following_parent_sites != child_parent_sites
             or following.get("selected_seed_paths_exhaustive") is not False):
         raise ValueError("Following-hop seed inventory or ancestor lineage is incomplete")
 
@@ -328,6 +350,9 @@ def inspect(nso, parent_report_bytes):
         "parent_target_counts": target_counts,
         "parent_stateful_slice_count": len(parent_slices),
         "original_incomplete_parent_reference_sites": incomplete_parent_sites,
+        "next_hop_represented_incomplete_parent_reference_sites": child_parent_sites,
+        "unrepresented_original_incomplete_parent_reference_sites": unrepresented_parent_sites,
+        "following_hop_represented_incomplete_parent_reference_sites": following_parent_sites,
         "static_pointer_cell_count": len(pointer_cells),
         "next_hop_unique_seed_count": child["unique_seed_count"],
         "next_hop_selected_seed_count": child["selected_seed_count"],
@@ -379,7 +404,8 @@ def inspect(nso, parent_report_bytes):
             "parent_edge_targets_decoded_from_pinned_report": True,
             "one_bounded_window_per_unique_target_state_path": True,
             "static_pointer_cells_reused_only_when_unique": True,
-            "three_original_incomplete_parent_loops_preserved": True,
+            "original_incomplete_parent_loops_accounted_for": True,
+            "unrepresented_parent_loop_is_explicit": True,
             "two_additional_bounded_hops_traced": True,
             "call_targets_followed": False,
             "function_extents_verified": False,

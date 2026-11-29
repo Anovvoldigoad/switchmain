@@ -197,8 +197,14 @@ def run(main, parent_report, output):
     assert child["observed_parent_edge_count"] == 399
     assert child["unique_seed_count"] == len(child["stateful_slices"])
     assert child["selected_seed_count"] == len(child["stateful_slices"])
-    assert child["selected_parent_incomplete_slice_count"] == 3
+    assert child["selected_parent_incomplete_slice_count"] == 2
     assert child["selected_seed_paths_exhaustive"] is False
+    assert report["summary"]["next_hop_represented_incomplete_parent_reference_sites"] == [
+        "0xc14000", "0xcd6574"
+    ]
+    assert report["summary"]["unrepresented_original_incomplete_parent_reference_sites"] == [
+        "0xab42e8"
+    ]
     assert child["direct_table_write_candidate_count"] == len(child["direct_table_write_candidates"])
     assert child["direct_table_read_candidate_count"] == len(child["direct_table_read_candidates"])
     assert child["indexed_table_access_candidate_count"] == len(child["indexed_table_access_candidates"])
@@ -213,8 +219,11 @@ def run(main, parent_report, output):
     assert following["observed_parent_edge_count"] == child["next_hop_edge_count"]
     assert following["unique_seed_count"] == report["summary"]["following_hop_unique_seed_count"]
     assert following["selected_seed_count"] == len(following["stateful_slices"])
-    assert following["selected_parent_incomplete_slice_count"] == 3
+    assert following["selected_parent_incomplete_slice_count"] == 2
     assert following["selected_seed_paths_exhaustive"] is False
+    assert report["summary"]["following_hop_represented_incomplete_parent_reference_sites"] == [
+        "0xc14000", "0xcd6574"
+    ]
     assert following["direct_table_write_candidate_count"] == len(following["direct_table_write_candidates"])
     assert following["direct_table_read_candidate_count"] == len(following["direct_table_read_candidates"])
     assert following["indexed_table_access_candidate_count"] == len(following["indexed_table_access_candidates"])
