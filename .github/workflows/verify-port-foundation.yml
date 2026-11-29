@@ -36,6 +36,8 @@ on:
       - '!tests/test_native_fileload_callers.py'
       - '!tools/portlib/native_fileload_nested_call.py'
       - '!tests/test_native_fileload_nested_call.py'
+      - '!tools/portlib/native_fileload_imports.py'
+      - '!tests/test_native_fileload_imports.py'
 jobs:
   verify:
     runs-on: ubuntu-latest

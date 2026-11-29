@@ -21,6 +21,7 @@ def synthetic_plt():
         "thread_token_provider": 0x2142C20,
         "fileload_nested_import_0x116b7e0": 0x2141EF8,
         "fileload_nested_import_0x116b818": 0x2141F00,
+        "fileload_table_helper_import": 0x2141F98,
     }
     for role, spec in PLT_SPECS.items():
         text = bytearray(spec["plt"] + 16)
@@ -68,6 +69,17 @@ def synthetic_relocations():
     glob_dat = bytearray(memory)
     struct.pack_into("<QQq", glob_dat, 400, slot, (1 << 32) | 1025, 0)
     assert _resolve_slot(glob_dat, tags, slot)["resolution"] == "DYNAMIC_SYMBOL_NAME_RESOLVED"
+
+    helper_slot = 0x2141F98
+    helper_memory = bytearray(memory)
+    struct.pack_into("<QQq", helper_memory, 424, helper_slot, (1 << 32) | 1026, 0)
+    helper_tags = dict(tags)
+    helper_tags[2] = 48
+    helper_resolution = _resolve_slot(helper_memory, helper_tags, helper_slot)
+    assert helper_resolution["resolution"] == "DYNAMIC_SYMBOL_NAME_RESOLVED"
+    assert helper_resolution["symbol"]["name"] == "pthread_mutex_lock"
+    assert helper_resolution["relocation"]["offset"] == helper_slot
+
     unknown_type = bytearray(memory)
     struct.pack_into("<QQq", unknown_type, 400, slot, (1 << 32) | 9999, 0)
     assert _resolve_slot(unknown_type, tags, slot)["resolution"] == "RELOCATION_PRESENT_SYMBOL_UNRESOLVED"
@@ -108,12 +120,22 @@ def run(main, output):
     raw = main.read_bytes()
     report = inspect(raw)
     assert report["original_main_sha256"] == MAIN_SHA256
-    assert len(report["imports"]) == 6
+    assert len(report["imports"]) == 7
     assert report["service_wrapper_callsites_verified"]
     assert report["imports"]["thread_context_provider"]["got_slot"] == "0x2142a28"
     assert report["imports"]["lock_primitive_import"]["got_slot"] == "0x2142a78"
     assert report["imports"]["unlock_primitive_import"]["got_slot"] == "0x2142a80"
     assert report["imports"]["thread_token_provider"]["got_slot"] == "0x2142c20"
+    helper = report["imports"]["fileload_table_helper_import"]
+    assert helper["callsite"] == "0xc1415c"
+    assert helper["callsite_kind"] == "BL"
+    assert helper["plt"] == "0x12f37d0"
+    assert helper["got_slot"] == "0x2141f98"
+    assert helper["resolution"] == "DYNAMIC_SYMBOL_NAME_RESOLVED"
+    assert helper["relocation"] is not None
+    assert helper["symbol"] is not None and helper["symbol"]["name"]
+    assert any(edge["caller"] == "0xc1415c" and edge["kind"] == "BL"
+               for edge in report["incoming_direct_edges"]["0x12f37d0"])
     for role, callsite, plt, slot in (
         ("fileload_nested_import_0x116b7e0", "0x116b7e0", "0x12f3690", "0x2141ef8"),
         ("fileload_nested_import_0x116b818", "0x116b818", "0x12f36a0", "0x2141f00"),

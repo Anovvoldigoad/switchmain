@@ -41,6 +41,12 @@ PLT_SPECS = {
         "plt": 0x12F36A0,
         "expected_words": (0xD0007270, 0xF9478211, 0x913C0210, 0xD61F0220),
     },
+    "fileload_table_helper_import": {
+        "callsite": 0xC1415C,
+        "plt": 0x12F37D0,
+        "expected_words": (0xD0007270, 0xF947CE11, 0x913E6210, 0xD61F0220),
+        "require_dynamic_symbol": True,
+    },
 }
 
 SERVICE_WRAPPERS = {
@@ -127,12 +133,19 @@ def inspect(nso):
     for role, spec in PLT_SPECS.items():
         slot, _ = _decode_plt(text, spec["plt"], spec["expected_words"])
         resolution = _resolve_slot(memory, tags, slot)
+        if (spec.get("require_dynamic_symbol")
+                and resolution["resolution"] != "DYNAMIC_SYMBOL_NAME_RESOLVED"):
+            raise ValueError(
+                "Required FileLoad PLT GOT slot did not resolve to one supported "
+                "dynamic symbol: " + hex(slot)
+            )
         imports[role] = {
             "callsite": hex(spec["callsite"]),
             "callsite_kind": "BL" if role in
                 ("thread_context_provider", "thread_token_provider",
                  "fileload_nested_import_0x116b7e0",
-                 "fileload_nested_import_0x116b818") else "B",
+                 "fileload_nested_import_0x116b818",
+                 "fileload_table_helper_import") else "B",
             "plt": hex(spec["plt"]),
             "plt_words_le": [text[spec["plt"] + i*4:spec["plt"] + i*4 + 4].hex()
                              for i in range(4)],
@@ -157,6 +170,7 @@ def inspect(nso):
         0x12F50E0: (0x1158CA4, "BL"),
         0x12A35B4: (0x1158CBC, "BL"),
         0x12A35BC: (0x1158D2C, "B"),
+        0x12F37D0: (0xC1415C, "BL"),
     }
     for target, (caller, kind) in required_incoming.items():
         if not any(edge["caller"] == hex(caller) and edge["kind"] == kind
