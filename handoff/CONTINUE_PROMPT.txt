@@ -79,3 +79,8 @@ Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 
 - State: PENDING_CI. Mark verified only after exact-main workflow success and raw log inspection.
 - Next: inspect child direct accesses/completeness/new edges; then continue the separate 399 pointer-page edges and 96 out-of-window edges. Do not repeat the 19-loop 4096-state scan or three-loop resume absent a new falsifiable strategy.
 - Safety: no hook; ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence and Uzuy remain unverified. All release flags remain false.
+
+
+## Corrected next-hop page-domain validation — PENDING_CI
+
+The first targeted run `46249049375` / job `141302800117` failed at the static pointer inventory check. Raw log confirms the parent reports and original main passed all SHA/size checks. The bug was in the new validator: it treated the resumed-loop reference page `0x2143000` as the static pointer-cell value page. The authenticated table report records the latter as `0x4371000`. The source now has separate constants and the test asserts both the valid 214-cell page and rejection of the wrong page. Release guard `46249049294` / job `141302800106` succeeded. Await corrected exact-main CI; do not claim this slice complete yet.

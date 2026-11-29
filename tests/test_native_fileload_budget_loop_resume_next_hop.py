@@ -6,7 +6,7 @@ from pathlib import Path
 
 from portlib.native_fileload_budget_loop_next_hop import trace_parent_slices
 from portlib.native_fileload_budget_loop_resume_next_hop import (
-    EXPECTED_REFERENCE_SITES, _parent_slice_from_loop, inspect,
+    EXPECTED_REFERENCE_SITES, _parent_slice_from_loop, _pointer_cells_from_table_report, inspect,
 )
 from portlib.native_fileload_table_cfg import TABLE_END, TABLE_START
 
@@ -87,6 +87,27 @@ def synthetic_positive_negative_boundaries():
     assert edge["parent_slice_complete"] is False
 
 
+def synthetic_pointer_cell_page_regression():
+    rows = [
+        {"cell": hex(0x100000 + i * 8),
+         "candidate_values": [hex(0x4371800)],
+         "sources": ["SYNTHETIC"], "unique_value": True}
+        for i in range(214)
+    ]
+    report = {"static_pointer_cells": {
+        "target_page": "0x4371000", "candidate_cell_count": 214, "cells": rows
+    }}
+    assert len(_pointer_cells_from_table_report(report)) == 214
+    changed = json.loads(json.dumps(report))
+    changed["static_pointer_cells"]["target_page"] = "0x2143000"
+    expect_reject(lambda: _pointer_cells_from_table_report(changed),
+                  "confused loop-reference page and static-cell value page")
+    changed = json.loads(json.dumps(report))
+    changed["static_pointer_cells"]["candidate_cell_count"] = 213
+    expect_reject(lambda: _pointer_cells_from_table_report(changed),
+                  "static pointer-cell count mismatch")
+
+
 def synthetic_lineage_rejections():
     size = len(synthetic_text())
     loop = synthetic_loop()
@@ -111,6 +132,7 @@ def synthetic_lineage_rejections():
 
 def run(main, resume_report, parent_table_report, output):
     synthetic_positive_negative_boundaries()
+    synthetic_pointer_cell_page_regression()
     synthetic_lineage_rejections()
     raw_main = main.read_bytes()
     resume_bytes = resume_report.read_bytes()

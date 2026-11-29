@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
+  "next_action": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -6760,6 +6760,20 @@
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
       "emulator_tested": false
+    },
+    "failed_attempt": {
+      "run_id": 46249049375,
+      "job_id": 141302800117,
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
+    },
+    "failed_release_flags_ci": {
+      "run_id": 46249049294,
+      "job_id": 141302800106,
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS"
     }
   },
   "latest_slice": {
@@ -10553,7 +10567,7 @@
     "code_commit": null,
     "parent": "015319f1fde5916303239da2ce0903fdc575ca33",
     "code_ci": null,
-    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
+    "next": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
     "limits": {
       "native_consumer_abi_verified": false,
       "function_identity_or_extent_verified": false,
@@ -10572,6 +10586,13 @@
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
       "emulator_tested": false
+    },
+    "failed_attempt": {
+      "run_id": 46249049375,
+      "job_id": 141302800117,
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
     }
   },
   "native_fileload_derived_register_widening_20261128": {
@@ -11289,7 +11310,8 @@
     "Resume run 46242979043/job 141283731909 succeeded; raw log inspected; three original loops remain capped at 4096 with 281 outgoing edges.",
     "Budget-loop continuation run 46242979038/job 141283731851 succeeded; raw log inspected; 13/19 resumed windows complete, six same-seed paths merge into one capped group.",
     "Foundation run 46242979047/job 141283732127 succeeded; raw log inspected; release flags remain false.",
-    "Do not repeat the exact-main 4096-state resume of the same three loops or the 19-window liveness continuation absent a new regression."
+    "Do not repeat the exact-main 4096-state resume of the same three loops or the 19-window liveness continuation absent a new regression.",
+    "Failed next-hop run 46249049375/job 141302800117: raw log inspected; only failure was static-cell page 0x4371000 incorrectly compared to loop-reference page 0x2143000. Fix separates page domains; do not rerun this failed code unchanged."
   ],
   "primary_unresolved": [
     "The exact-main caller-context slice is VERIFIED_STATIC_CI_ONLY: 26/26 direct BL candidates have unique FDE coverage, 26/26 CFI decode, and 26/26 X0/X1/X8 bounded traces. Still unresolved: caller reachability/function identity, semantic arguments, native ABI, object ownership, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence.",
@@ -12755,6 +12777,13 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges."
+    "next": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
+    "failed_attempt": {
+      "run_id": 46249049375,
+      "job_id": 141302800117,
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
+    }
   }
 }

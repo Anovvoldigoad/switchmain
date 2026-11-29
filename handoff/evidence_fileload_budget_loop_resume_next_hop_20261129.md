@@ -38,7 +38,7 @@ The original 256-state parent windows were incomplete. The exact-main continuati
 | `0xc14000` | 153 | `0xc14128`: 152; `0xc142a0`: 1 |
 | `0xcd6574` | 125 | `0xcd6684`: 62; `0xcd66a0`: 63 |
 
-The new analyzer validates every root, window/seed hash, edge address, branch path and register-state mapping, then traces all 281 signatures through distinct `0x100` child windows capped at 256 states, using the existing 214-cell pointer inventory. Calls remain barriers. Parent branch-path witnesses are non-exhaustive. The falsifiable question is whether any child exposes direct table accesses or further out-of-window edges; zero results still do not prove a complete writer census.
+The new analyzer validates every root, window/seed hash, edge address, branch path and register-state mapping, then traces all 281 signatures through distinct `0x100` child windows capped at 256 states. It deliberately keeps two distinct pages separate: the loop-reference page is `0x2143000`, while the 214 static pointer-cell values point into BSS page `0x4371000`. Calls remain barriers. Parent branch-path witnesses are non-exhaustive. The falsifiable question is whether any child exposes direct table accesses or further out-of-window edges; zero results still do not prove a complete writer census.
 
 ## Regressions and safety boundary
 
@@ -46,4 +46,4 @@ Positive/boundary tests cover writes at TABLE_START, TABLE_END-8 and TABLE_END-4
 
 This is read-only host/static analysis. It does not prove function identity/extents, runtime values, native consumer ABI, object type, callbacks, ownership/lifetime, lock/unlock, async completion, rollback, unbind/destructor, archive precedence, emulated ARM64 execution, Uzuy or gameplay. No runtime hook is added. Keep all release flags false and preserve Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and unmarked Event236.
 
-CI state: PENDING_CI. Do not mark verified until the exact-main workflow completes successfully and its raw job log is inspected.
+Initial CI run [46249049375](https://github.com/Anovvoldigoad/switchmain/actions/runs/46249049375), job `141302800117`, failed after both parent artifacts and source manifests passed SHA/size checks. The raw log showed a page-domain mix-up: the analyzer compared the static pointer-cell value page `0x4371000` to the loop-reference page `0x2143000`. These are different address domains. The fix now validates `static_pointer_cells.target_page == 0x4371000` while retaining each loop's `target_page == 0x2143000`, with a synthetic regression for this exact confusion. The release-flags run [46249049294](https://github.com/Anovvoldigoad/switchmain/actions/runs/46249049294), job `141302800106`, passed and its raw log was inspected. CI state remains PENDING_CI until the corrected exact-main workflow completes successfully and its raw job log is inspected.

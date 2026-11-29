@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added a bounded next-hop analyzer for all 281 outgoing edges from the three exact-main 4096-state FileLoad loop resumes. It authenticates the resume artifact and 214-cell table-pointer parent, preserves root/edge lineage, and traces each unique target/register/path signature in a fixed 0x100-byte/256-state child window. This slice is PENDING_CI; no runtime or consumer ABI claim.",
+  "implemented_this_change": "Added a bounded next-hop analyzer for all 281 outgoing edges from the three exact-main 4096-state FileLoad loop resumes. The first exact-main attempt caught a real page-domain mix-up (loop-reference page 0x2143000 vs static pointer-cell value page 0x4371000); the fix separates them and adds a regression. Corrected exact-main CI is pending; no runtime or consumer ABI claim.",
   "blocking_gaps": [
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -3651,7 +3651,7 @@
     "repaired_run": 46100950488
   },
   "latest_pending_head_ci": null,
-  "next_action": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
+  "next_action": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
   "next_execution": {
     "date": "2026-11-29",
     "branch_head_before": "015319f1fde5916303239da2ce0903fdc575ca33",
@@ -3660,7 +3660,7 @@
     "parent_head": "015319f1fde5916303239da2ce0903fdc575ca33",
     "code_commit": null,
     "code_ci": null,
-    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
+    "next": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
     "limits": {
       "native_consumer_abi_verified": false,
       "function_identity_or_extent_verified": false,
@@ -3679,6 +3679,13 @@
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
       "emulator_tested": false
+    },
+    "failed_attempt": {
+      "run_id": 46249049375,
+      "job_id": 141302800117,
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
     }
   },
   "latest_release_flags_ci": {
@@ -6224,6 +6231,13 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges."
+    "next": "Rerun the exact-main next-hop workflow after correcting the two distinct page domains; if it passes, inspect child direct accesses, call barriers and outgoing edges.",
+    "failed_attempt": {
+      "run_id": 46249049375,
+      "job_id": 141302800117,
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
+    }
   }
 }

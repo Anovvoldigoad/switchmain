@@ -15,6 +15,7 @@ ORIGINAL_MAIN_BYTES = 27701509
 RESUME_REPORT_BYTES = 2667003
 RESUME_REPORT_SHA256 = "d31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218"
 EXPECTED_POINTER_PAGE = 0x2143000
+EXPECTED_STATIC_CELL_PAGE = 0x4371000
 EXPECTED_REFERENCE_SITES = ("0xab42e8", "0xc14000", "0xcd6574")
 EXPECTED_LOOP_EDGE_COUNTS = {"0xab42e8": 3, "0xc14000": 153, "0xcd6574": 125}
 EXPECTED_LOOP_TARGET_COUNTS = {
@@ -193,6 +194,19 @@ def _parent_slices_from_resume_report(report, text_size):
     return parents, edge_counts, target_counts
 
 
+def _pointer_cells_from_table_report(table_report):
+    static_cells = table_report.get("static_pointer_cells")
+    if (not isinstance(static_cells, dict)
+            or static_cells.get("candidate_cell_count") != 214
+            or len(static_cells.get("cells", [])) != 214
+            or static_cells.get("target_page") != hex(EXPECTED_STATIC_CELL_PAGE)):
+        raise ValueError("Pinned 214-cell static pointer inventory changed")
+    pointer_cells = build_pointer_cells(static_cells)
+    if len(pointer_cells) != 214:
+        raise ValueError("Unique static pointer-cell reconstruction changed")
+    return pointer_cells
+
+
 def inspect(nso, resume_report_bytes, parent_table_report_bytes):
     if not isinstance(nso, (bytes, bytearray, memoryview)):
         raise ValueError("Original main must be bytes-like")
@@ -224,15 +238,7 @@ def inspect(nso, resume_report_bytes, parent_table_report_bytes):
     if resume_report.get("text_sha256") != text_digest:
         raise ValueError("Resume artifact text segment hash differs from original main")
 
-    static_cells = table_report.get("static_pointer_cells")
-    if (not isinstance(static_cells, dict)
-            or static_cells.get("candidate_cell_count") != 214
-            or len(static_cells.get("cells", [])) != 214
-            or static_cells.get("target_page") != hex(EXPECTED_POINTER_PAGE)):
-        raise ValueError("Pinned 214-cell static pointer inventory changed")
-    pointer_cells = build_pointer_cells(static_cells)
-    if len(pointer_cells) != 214:
-        raise ValueError("Unique static pointer-cell reconstruction changed")
+    pointer_cells = _pointer_cells_from_table_report(table_report)
 
     parents, edge_counts, target_counts = _parent_slices_from_resume_report(resume_report, len(text))
     traced = trace_parent_slices(
