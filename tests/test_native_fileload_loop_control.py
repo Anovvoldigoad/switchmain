@@ -326,7 +326,7 @@ def emulate_exact_control_fragments(main_bytes):
     add_case(
         "x22_post_call_continuation_reloads_bound_before_unconditional_backedge",
         _run_aarch64_fragment(
-            text, 0xCD6698, {0xCD6678}, {"X19": data_base},
+            text, 0xCD6698, {0xCD6678}, {"X19": data_base, "W8": 0},
             data_word=(data_base, 0x58, 0x12345678),
         ),
         0xCD6678, {"W8": 0x12345678},
