@@ -30,7 +30,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46228223215 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "fbf3c81c874997cec5cb456b86aa10f3666a6374 completed success push"
-          gh run download 46228223215 --repo Anovvoldigoad/switchmain --name FILELOAD_BUDGET_LOOP_RESUME_STATIC_EVIDENCE --dir budget-parent
+          gh api repos/Anovvoldigoad/switchmain/actions/artifacts/15296641642/zip > budget-parent.zip
+          test "$(sha256sum budget-parent.zip | cut -d ' ' -f1)" = "98c69a60d0a99445e56751532d3c5a742b1e2287d5f3812c5b35c8e97f514504"
+          mkdir budget-parent
+          unzip -q budget-parent.zip -d budget-parent
       - name: Verify the budget report and every producing source checksum
         run: |
           sha256sum -c budget-parent/SOURCE_SHA256SUMS.txt
@@ -41,7 +44,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0 completed success push"
-          gh run download 46212118154 --repo Anovvoldigoad/switchmain --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir table-parent
+          gh api repos/Anovvoldigoad/switchmain/actions/artifacts/15290381538/zip > table-parent.zip
+          test "$(sha256sum table-parent.zip | cut -d ' ' -f1)" = "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6"
+          mkdir table-parent
+          unzip -q table-parent.zip -d table-parent
       - name: Verify the historical table-CFG producer bytes and parent report
         env:
           GH_TOKEN: ${{ github.token }}
