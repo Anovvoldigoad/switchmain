@@ -50,12 +50,11 @@ def synthetic_indirect_provenance():
     before_call = _trace_register_source_chain(
         code, 0, 0x10, 0x20, 0x18, "x8", max_depth=3
     )
-    assert before_load["trace"]["reaching_definition_sites"] if False else True
     assert any(row["site"] == "0x10" and row["kind"] == "REGISTER_COPY"
                for row in before_load["trace"]["reaching_definitions"])
     assert any(row["site"] == "0x14" and row["kind"] == "MEMORY_LOAD_DEFINITION"
                for row in before_call["trace"]["reaching_definitions"])
-    assert before_call["trace"]["runtime_value_resolved"] is False
+    assert before_call["trace"]["register_value_resolved"] is False
     assert before_call["trace"]["function_identity_verified"] is False
     nested = before_call["source_chains"]
     assert any(
