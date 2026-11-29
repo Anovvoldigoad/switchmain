@@ -26,7 +26,7 @@
   "repository": "https://github.com/Anovvoldigoad/switchmain",
   "branch": "port/full-api-v170",
   "verified_runtime_commit": "a51dd1494d0c0d793a76fd5f43ce7ae991744cf5",
-  "documentation_commit": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+  "documentation_commit": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "prior_storm_checkpoint_id": "80be5308-6dfa-44d8-91e9-71c92a4f00e2",
   "port_status": {
     "stage": "IMPLEMENTATION_INCOMPLETE",
@@ -7976,6 +7976,17 @@
       "raw_log_inspected": true,
       "artifact_id": 15294540227,
       "artifact_zip_sha256": "e46e9a3e77fa58eec8525e0f9bfe41e69d338d8610c6f2465605ac6eda44526a"
+    },
+    {
+      "name": "release_flags_20261129_final_status_head",
+      "run_id": 46221587588,
+      "job_id": 141217271484,
+      "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15293643973,
+      "artifact_zip_sha256": "594cbe336ec22fe2518db3b9336e8dc0bbdede452e00b1c64b62693ad4ff6042",
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
     }
   ],
   "native_fileload_x19_stack_restore_20261128": {
@@ -10114,15 +10125,15 @@
   },
   "latest_release_flags_ci": {
     "workflow": "Verify release flags (status authoritative; not a gameplay release)",
-    "run_id": 46221391197,
-    "job_id": 141216663696,
-    "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+    "run_id": 46221587588,
+    "job_id": 141217271484,
+    "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
     "conclusion": "success",
     "raw_job_log_inspected": true,
     "steps_completed": 8,
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15294540227,
-    "artifact_zip_sha256": "e46e9a3e77fa58eec8525e0f9bfe41e69d338d8610c6f2465605ac6eda44526a",
+    "artifact_id": 15293643973,
+    "artifact_zip_sha256": "594cbe336ec22fe2518db3b9336e8dc0bbdede452e00b1c64b62693ad4ff6042",
     "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
     "negative_invalid_statuses_rejected": 26,
     "flags": {
@@ -10547,9 +10558,9 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+    "branch_head_before": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
     "slice": "FileLoad PLT relocation resolution and indirect dispatch register provenance",
-    "state": "VERIFIED_STATIC_CI_ONLY",
+    "state": "VERIFIED_STATIC_CI_ONLY_NEXT_EDGE_CONTINUATION_PENDING",
     "next": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence.",
     "do_not_repeat": [
       "FileLoad PLT import exact-main run 46220506011/job 141213867024; successful, raw log inspected.",
@@ -11255,15 +11266,15 @@
   "pending_ci_note": null,
   "release_flags_ci": {
     "workflow": "Verify release flags (status authoritative; not a gameplay release)",
-    "run_id": 46221391197,
-    "job_id": 141216663696,
-    "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+    "run_id": 46221587588,
+    "job_id": 141217271484,
+    "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
     "conclusion": "success",
     "raw_job_log_inspected": true,
     "steps_completed": 8,
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15294540227,
-    "artifact_zip_sha256": "e46e9a3e77fa58eec8525e0f9bfe41e69d338d8610c6f2465605ac6eda44526a",
+    "artifact_id": 15293643973,
+    "artifact_zip_sha256": "594cbe336ec22fe2518db3b9336e8dc0bbdede452e00b1c64b62693ad4ff6042",
     "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
     "negative_invalid_statuses_rejected": 26,
     "flags": {
@@ -11288,7 +11299,8 @@
     "Do not repeat the verified second-hop exact-main trace run 46206193997/job 141169331077 unless source/test/pinned bytes change.",
     "FileLoad PLT import: runs 46220506011/job 141213867024 and 46221391195/job 141216663652 SUCCESS; raw logs inspected.",
     "FileLoad indirect register provenance: runs 46220938056/job 141215251146 and 46221391205/job 141216663894 SUCCESS; raw logs inspected.",
-    "Release flags guard: run 46221391197/job 141216663696 SUCCESS; raw log inspected."
+    "Release flags guard: run 46221391197/job 141216663696 SUCCESS; raw log inspected.",
+    "Final status-head release guard: run 46221587588/job 141217271484 SUCCESS; raw log inspected; 26 invalid states rejected. Final checkpoint-only closeout does not change status/code/workflows."
   ],
   "primary_unresolved": [
     "The exact-main caller-context slice is VERIFIED_STATIC_CI_ONLY: 26/26 direct BL candidates have unique FDE coverage, 26/26 CFI decode, and 26/26 X0/X1/X8 bounded traces. Still unresolved: caller reachability/function identity, semantic arguments, native ABI, object ownership, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence.",
@@ -11585,18 +11597,18 @@
     }
   },
   "current_head_ci": {
-    "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+    "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
     "release_flags": {
       "workflow": "Verify release flags (status authoritative; not a gameplay release)",
-      "run_id": 46221391197,
-      "job_id": 141216663696,
-      "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+      "run_id": 46221587588,
+      "job_id": 141217271484,
+      "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
       "conclusion": "success",
       "raw_job_log_inspected": true,
       "steps_completed": 8,
       "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-      "artifact_id": 15294540227,
-      "artifact_zip_sha256": "e46e9a3e77fa58eec8525e0f9bfe41e69d338d8610c6f2465605ac6eda44526a",
+      "artifact_id": 15293643973,
+      "artifact_zip_sha256": "594cbe336ec22fe2518db3b9336e8dc0bbdede452e00b1c64b62693ad4ff6042",
       "report_status": "RELEASE_FLAGS_FAIL_CLOSED_STATIC_CI_ONLY",
       "negative_invalid_statuses_rejected": 26,
       "flags": {
@@ -11605,38 +11617,21 @@
         "emulator_tested": false
       }
     },
-    "imports": {
-      "workflow": "Verify pinned FileLoad PLT import resolution",
-      "run_id": 46221391195,
-      "job_id": 141216663652,
-      "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "marker": "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS fileload_table_helper_import=memset NO_IMPLEMENTATION_BINDING_OR_ABI",
-      "artifact_id": 15293517584,
-      "artifact_zip_sha256": "fbaab44351a7398639872ba104bf46b49d78ba662fe1c5dca2d9e37ddfb91ba5"
-    },
-    "indirect_targets": {
-      "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
-      "run_id": 46221391205,
-      "job_id": 141216663894,
-      "head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "marker": "PINNED_FILELOAD_INDIRECT_REGISTER_PROVENANCE_PASS callee_indirect_calls 4 x8_load 0xcd66b4 x8_blr 0xcd66b8 load_reaches_call True NO_ABI_NO_TARGET_VALUE_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-      "artifact_id": 15293853088,
-      "artifact_zip_sha256": "fb2fd78fb69e92906347a5e2d927c39a7cce3b7258e794aa0bde64d1ae9623b8"
-    },
     "code_head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
-    "foundation": {
-      "run_id": 46216566620,
-      "job_id": 141201927301,
-      "head": "c9042ac17769bccd3339e6126ceadaa06b43f8af",
+    "code_ci": {
+      "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
+      "run_id": 46220938056,
+      "job_id": 141215251146,
+      "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "not_repeated": true
-    }
+      "artifact_id": 15293562935,
+      "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
+      "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a"
+    },
+    "imports_doc_sync_run": 46221391195,
+    "indirect_doc_sync_run": 46221391205,
+    "status_sync_parent": "1b4dda3aff5817b95ce28349041773c6f84469ba"
   },
   "foundation_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -11656,8 +11651,8 @@
     ],
     "scope": "97-step foundation regression; not Uzuy/gameplay proof."
   },
-  "latest_documentation_sync_head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
-  "last_checkpoint_parent_sha": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+  "latest_documentation_sync_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
+  "last_checkpoint_parent_sha": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
     "run_id": 46216566620,
@@ -11682,7 +11677,7 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+  "latest_documentation_sync_parent": "1b4dda3aff5817b95ce28349041773c6f84469ba",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
@@ -11793,8 +11788,8 @@
       }
     }
   },
-  "current_head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
-  "latest_evidence_head": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+  "current_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
+  "latest_evidence_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
