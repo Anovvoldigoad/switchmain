@@ -29,12 +29,12 @@ jobs:
           GH_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
-          run_json="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46268571901")"
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46268571901")"
           test "$(jq -r .head_sha <<<"$run_json")" = "9440851f9e1132486cbb51a19b2e4e3a73cd6245"
           test "$(jq -r .event <<<"$run_json")" = "push"
           test "$(jq -r .status <<<"$run_json")" = "completed"
           test "$(jq -r .conclusion <<<"$run_json")" = "success"
-          jobs_json="$(gh api "repos/\${GITHUB_REPOSITORY}/actions/runs/46268571901/jobs")"
+          jobs_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46268571901/jobs")"
           test "$(jq -r '.jobs[] | select(.id == 141364056882) | .conclusion' <<<"$jobs_json")" = "success"
       - name: Download authenticated pointer-table parent artifact
         env:
