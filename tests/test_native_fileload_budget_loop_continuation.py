@@ -28,6 +28,22 @@ def encode_str64(rt, rn, displacement):
     return 0xF9000000 | ((displacement // 8) << 10) | (rn << 5) | rt
 
 
+def encode_add_imm(rd, rn, immediate):
+    if not 0 <= immediate < (1 << 12):
+        raise ValueError("ADD immediate is outside the 12-bit range")
+    return 0x91000000 | (immediate << 10) | (rn << 5) | rd
+
+
+def encode_b(pc, target):
+    delta = target - pc
+    if delta & 3:
+        raise ValueError("B target must be instruction aligned")
+    immediate = delta >> 2
+    if not -(1 << 25) <= immediate < (1 << 25):
+        raise ValueError("B target is out of range")
+    return 0x14000000 | (immediate & 0x3FFFFFF)
+
+
 def encode_b_cond(pc, target, condition=0):
     delta = target - pc
     if delta & 3:
@@ -253,6 +269,78 @@ def next_budget_row(code, branch_sites, known=None):
     }
 
 
+
+def synthetic_dead_register_liveness():
+    code = bytearray(0x1000)
+    put_word(code, 0x40, encode_b_cond(0x40, 0x50))
+    put_word(code, 0x44, encode_add_imm(9, 9, 4))
+    put_word(code, 0x48, encode_b(0x48, 0x58))
+    put_word(code, 0x50, encode_add_imm(9, 9, 8))
+    put_word(code, 0x54, 0xD503201F)
+    put_word(code, 0x58, encode_str64(1, 8, 0))
+    put_word(code, 0x5C, 0xD65F03C0)
+    known = state(TABLE_START)
+    known["x9"] = {
+        "address": 0x1000,
+        "dynamic_terms": [],
+        "chain": [{"site": "0x10", "kind": "SYNTHETIC_DEAD_REGISTER_SEED"}],
+    }
+    dead_slice = _bounded_branch_state_slice(
+        code, 0x40, known,
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=4096,
+        merge_branch_histories=True,
+    )
+    assert dead_slice["bounded_slice_complete"] is True
+    assert dead_slice["liveness_aware_state_merge_enabled"] is True
+    assert dead_slice["liveness_state_merges"] >= 1
+    assert dead_slice["liveness_pruned_register_count"] >= 1
+    assert len(dead_slice["direct_table_write_candidates"]) == 1
+    assert dead_slice["branch_path_witnesses_are_exhaustive"] is False
+
+    live_code = bytearray(code)
+    put_word(live_code, 0x58, encode_str64(1, 9, 0))
+    live_known = {
+        "x9": {
+            "address": TABLE_START,
+            "dynamic_terms": [],
+            "chain": [{"site": "0x10", "kind": "SYNTHETIC_LIVE_REGISTER_SEED"}],
+        }
+    }
+    live_slice = _bounded_branch_state_slice(
+        live_code, 0x40, live_known,
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=4096,
+        merge_branch_histories=True,
+    )
+    assert live_slice["bounded_slice_complete"] is True
+    assert live_slice["liveness_state_merges"] == 0
+    assert len(live_slice["direct_table_write_candidates"]) == 2
+
+    call_code = bytearray(code)
+    put_word(call_code, 0x58, 0xD63F0100)  # BLR X8
+    put_word(call_code, 0x5C, 0xD65F03C0)
+    call_slice = _bounded_branch_state_slice(
+        call_code, 0x40, known,
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=4096,
+        merge_branch_histories=True,
+    )
+    assert call_slice["liveness_state_merges"] == 0
+    assert call_slice["call_barriers"]
+
 def synthetic_next_generation_budget_resume():
     code = synthetic_branch_diamond(stages=10)
     first = next_budget_row(code, ["0x4"])
@@ -413,6 +501,7 @@ def run(main, edgegen_report, table_report, output):
     synthetic_budget_resume()
     synthetic_branch_path_signature()
     synthetic_next_generation()
+    synthetic_dead_register_liveness()
     synthetic_next_generation_budget_resume()
     synthetic_rejections()
 
@@ -464,6 +553,8 @@ def run(main, edgegen_report, table_report, output):
         "next_budget_groups", report["summary"]["next_budget_equivalence_groups"],
         "next_budget_complete", report["summary"]["next_budget_complete_windows"],
         "next_budget_exhausted", report["summary"]["next_budget_still_exhausted_windows"],
+        "next_budget_liveness_merges", report["summary"]["next_budget_liveness_state_merges"],
+        "next_budget_liveness_pruned", report["summary"]["next_budget_liveness_pruned_registers"],
         "STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
     )
 

@@ -295,7 +295,7 @@ def trace_next_generation(text, next_edges, pointer_cells, source_signatures=Non
 
 def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
                                          max_states=MAX_RESUME_STATES):
-    """Resume 256-state next-generation windows, merging identical seed states.
+    """Resume 256-state windows, grouping exact seeds and merging dead-register states.
 
     Distinct branch-path signatures remain attached as separate lineage rows. The
     merged traversal deliberately does not claim exhaustive branch-path witnesses.
@@ -487,13 +487,23 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
         "out_of_window_edge_count": sum(
             len(item["out_of_window_edges"]) for item in slices
         ),
+        "liveness_pruned_register_count": sum(
+            item["liveness_pruned_register_count"] for item in slices
+        ),
+        "liveness_state_merges": sum(
+            item["liveness_state_merges"] for item in slices
+        ),
+        "equivalent_branch_histories_merged": sum(
+            item["equivalent_branch_histories_merged"] for item in slices
+        ),
     }
     return {
         "status": "PINNED_FILELOAD_NEXT_GENERATION_BUDGET_RESUME_STATIC_ONLY",
         "window_bytes": WINDOW_BYTES,
         "parent_state_budget": PARENT_STATE_BUDGET,
         "resume_state_budget": max_states,
-        "merge_only_identical_target_register_provenance": True,
+        "merge_only_identical_live_target_register_provenance": True,
+        "liveness_aware_state_merge_enabled": True,
         "branch_history_merge_enabled": True,
         "branch_path_witnesses_are_exhaustive": False,
         "summary": summary,
@@ -672,6 +682,12 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
                 next_budget_summary["direct_table_write_candidate_count"],
             "next_budget_table_reads":
                 next_budget_summary["direct_table_read_candidate_count"],
+            "next_budget_liveness_pruned_registers":
+                next_budget_summary["liveness_pruned_register_count"],
+            "next_budget_liveness_state_merges":
+                next_budget_summary["liveness_state_merges"],
+            "next_budget_equivalent_branch_merges":
+                next_budget_summary["equivalent_branch_histories_merged"],
         },
         "budget_resume": resumed,
         "next_generation": next_generation,
@@ -690,6 +706,8 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "recorded_39_next_edges_traced": True,
             "six_budget_exhausted_next_generation_paths_resumed": True,
             "identical_target_register_provenance_groups_merged": True,
+            "bounded_cfg_liveness_used_for_state_merging": True,
+            "call_and_out_of_window_barriers_preserve_all_registers": True,
             "all_six_next_generation_source_signatures_preserved": True,
             "next_generation_branch_path_witnesses_exhaustive": False,
             "call_targets_followed": False,

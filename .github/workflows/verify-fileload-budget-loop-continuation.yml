@@ -73,7 +73,7 @@ jobs:
           check_manifest_source table-parent/SOURCE_SHA256SUMS.txt 93cb4efe8185d1d526d8c07d8f3f8d5540be24b0 .github/workflows/verify-fileload-table-direct-writes.yml
           sha256sum original/atmosphere/contents/0100FA10190A0000/exefs/main
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
-      - name: Resume 19 exhausted windows, trace 39 next edges, and merge six identical-seed path variants
+      - name: Resume FileLoad budget windows with bounded liveness, preserve 39 next edges, and merge six identical-seed paths
         run: |
           PYTHONPATH=tools python tests/test_native_fileload_budget_loop_continuation.py \
             --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
@@ -82,7 +82,7 @@ jobs:
             --output continuation-proof-work
       - name: Hash analyzer, tests, workflow, evidence, and authenticated inputs
         run: |
-          sha256sum tools/portlib/native_fileload_budget_loop_continuation.py tests/test_native_fileload_budget_loop_continuation.py .github/workflows/verify-fileload-budget-loop-continuation.yml handoff/evidence_fileload_budget_loop_continuation_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main edgegen-parent/native_fileload_budget_loop_edge_generation.json table-parent/native_fileload_table_cfg.json > continuation-proof-work/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_budget_loop_continuation.py tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_budget_loop_continuation.py .github/workflows/verify-fileload-budget-loop-continuation.yml handoff/evidence_fileload_budget_loop_continuation_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main edgegen-parent/native_fileload_budget_loop_edge_generation.json table-parent/native_fileload_table_cfg.json > continuation-proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FILELOAD_BUDGET_LOOP_CONTINUATION_STATIC_EVIDENCE

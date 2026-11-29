@@ -132,7 +132,10 @@ def _state_signature(known, branch_reachable, live_registers=None):
     return tuple(registers), bool(branch_reachable)
 
 
-def _window_live_in_registers(decoder, text, start, window_end):
+def _window_live_in_registers(decoder, text, start, window_end,
+                               preserve_all_at_barriers=False):
+    if not isinstance(preserve_all_at_barriers, bool):
+        raise ValueError("Barrier-preservation mode must be boolean")
     """Conservative backward liveness for one bounded CFG window.
 
     Conditional successors are unioned. Calls kill cross-call liveness because
@@ -160,6 +163,13 @@ def _window_live_in_registers(decoder, text, start, window_end):
             continue
         edges = _edges(pc, instruction.mnemonic, instruction.op_str)
         is_call = any(kind in CALL_KINDS for kind, _ in edges)
+        has_unfollowed_edge = any(
+            kind not in CALL_KINDS and kind not in TERMINATOR_KINDS
+            and (target is None or target < start or target >= window_end or (target & 3))
+            for kind, target in edges
+        )
+        if preserve_all_at_barriers and (is_call or has_unfollowed_edge):
+            read_names = _ALL_TRACKED_REGISTERS
         successors = []
         if not is_call:
             for kind, target in edges:
@@ -1897,8 +1907,17 @@ def _bounded_branch_state_slice(
     window_end = min(len(text), site + window_bytes)
     decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     decoder.detail = True
+    live_in_registers = (
+        _window_live_in_registers(
+            decoder, text, site, window_end, preserve_all_at_barriers=True
+        )
+        if merge_branch_histories else {}
+    )
+    liveness_pruned_register_count = 0
+    liveness_state_merges = 0
+    equivalent_branch_histories_merged = 0
     queue = deque([(site, known_seed, ())])
-    visited = set()
+    visited = {}
     direct = {}
     indexed = {}
     aliases = {}
@@ -1922,17 +1941,39 @@ def _bounded_branch_state_slice(
         current_pc, current_known, branch_sites = queue.popleft()
         if current_pc < site or current_pc >= window_end or (current_pc & 3):
             continue
+        full_signature = _state_signature(current_known, bool(branch_sites))
+        live_registers = (
+            live_in_registers.get(current_pc, _ALL_TRACKED_REGISTERS)
+            if merge_branch_histories else None
+        )
+        signature = (
+            _state_signature(current_known, bool(branch_sites), live_registers)
+            if merge_branch_histories else full_signature
+        )
         state_key = (
-            current_pc, _state_signature(current_known, bool(branch_sites)),
+            current_pc, signature,
             () if merge_branch_histories else tuple(branch_sites),
         )
         branch_key = state_key if merge_branch_histories else tuple(branch_sites)
         if state_key in visited:
+            previous = visited[state_key]
+            if merge_branch_histories:
+                if previous["full_signature"] != full_signature:
+                    liveness_state_merges += 1
+                if previous["branch_sites"] != tuple(branch_sites):
+                    equivalent_branch_histories_merged += 1
             continue
         if len(visited) >= max_states:
             budget_exceeded = True
             break
-        visited.add(state_key)
+        visited[state_key] = {
+            "full_signature": full_signature,
+            "branch_sites": tuple(branch_sites),
+        }
+        if merge_branch_histories:
+            liveness_pruned_register_count += len(
+                (set(current_known) - {"xzr"}) - set(live_registers)
+            )
         if current_pc + 4 > window_end:
             undecodable.add(current_pc)
             continue
@@ -2145,6 +2186,10 @@ def _bounded_branch_state_slice(
             {
                 "branch_history_merge_enabled": True,
                 "branch_path_witnesses_are_exhaustive": False,
+                "liveness_aware_state_merge_enabled": True,
+                "liveness_pruned_register_count": liveness_pruned_register_count,
+                "liveness_state_merges": liveness_state_merges,
+                "equivalent_branch_histories_merged": equivalent_branch_histories_merged,
             }
             if merge_branch_histories else {}
         ),
