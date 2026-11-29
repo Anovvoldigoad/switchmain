@@ -1,0 +1,292 @@
+"""Synthetic regressions and exact-main FileLoad budget-loop continuation."""
+import argparse
+import hashlib
+import json
+import struct
+from pathlib import Path
+
+from portlib.native_fileload_table_cfg import (
+    TABLE_START,
+    _bounded_branch_state_slice,
+)
+from portlib.native_fileload_budget_loop_continuation import (
+    inspect,
+    resume_budget_exhausted_slices,
+    trace_next_generation,
+)
+
+
+def put_word(code, offset, word):
+    struct.pack_into("<I", code, offset, word)
+
+
+def encode_str64(rt, rn, displacement):
+    if displacement < 0 or (displacement & 7) or displacement // 8 >= 1 << 12:
+        raise ValueError("STR displacement is outside the unsigned scaled range")
+    return 0xF9000000 | ((displacement // 8) << 10) | (rn << 5) | rt
+
+
+def encode_b_cond(pc, target, condition=0):
+    delta = target - pc
+    if delta & 3:
+        raise ValueError("B.cond target must be instruction aligned")
+    immediate = delta >> 2
+    if not -(1 << 18) <= immediate < (1 << 18):
+        raise ValueError("B.cond target is out of range")
+    return 0x54000000 | ((immediate & 0x7FFFF) << 5) | condition
+
+
+def state(address):
+    return {
+        "x8": {
+            "address": address,
+            "dynamic_terms": [],
+            "chain": [{"site": "0x10", "kind": "SYNTHETIC_POINTER_SEED"}],
+        }
+    }
+
+
+def ancestor(text_from="0x20", target="0x40", root="0xc14000"):
+    return {
+        "parent_reference_site": root,
+        "parent_target_page": "0x2143000",
+        "parent_reachable_state_count": 4096,
+        "parent_state_budget_exceeded": True,
+        "parent_slice_complete": False,
+        "from": text_from,
+        "kind": "conditional",
+        "target": target,
+    }
+
+
+def edge(target="0x40", address=TABLE_START, source="0x3c",
+         branch_sites=None, parent_from="0x20"):
+    path = ["0x3c"] if branch_sites is None else list(branch_sites)
+    return {
+        "followup_target": "0x40",
+        "from": source,
+        "kind": "unconditional",
+        "target": target,
+        "branch_sites": path,
+        "register_state": state(address),
+        "source_edges": [ancestor(parent_from, "0x40")],
+    }
+
+
+def synthetic_text():
+    code = bytearray(0x1000)
+    put_word(code, 0x40, encode_str64(1, 8, 0))
+    put_word(code, 0x44, 0xD65F03C0)  # RET
+    return bytes(code)
+
+
+def synthetic_branch_diamond(stages=10):
+    code = bytearray(0x100)
+    for index in range(stages):
+        pc = index * 8
+        put_word(code, pc, encode_b_cond(pc, pc + 8))
+        put_word(code, pc + 4, 0xD503201F)  # NOP
+    put_word(code, stages * 8, 0xD65F03C0)  # RET
+    return bytes(code)
+
+
+def expect_reject(fn, label):
+    try:
+        fn()
+    except (TypeError, ValueError, KeyError):
+        return
+    raise AssertionError(label + " was accepted")
+
+
+def budget_row(code):
+    parent_slice = _bounded_branch_state_slice(
+        code,
+        0,
+        {},
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=256,
+    )
+    assert parent_slice["instruction_budget_exceeded"] is True
+    assert parent_slice["bounded_slice_complete"] is False
+    return {
+        "target": "0x0",
+        "branch_sites": [],
+        "source_signature_sha256": hashlib.sha256(b"synthetic-parent").hexdigest(),
+        "register_state": {},
+        "root_reference_sites": ["0xc14000"],
+        "ancestor_edges": [ancestor()],
+        "slice": parent_slice,
+    }
+
+
+def synthetic_budget_resume():
+    code = synthetic_branch_diamond()
+    row = budget_row(code)
+    report = resume_budget_exhausted_slices(code, [row], {}, max_states=4096)
+    assert report["summary"]["resumed_window_count"] == 1
+    assert report["summary"]["complete_window_count"] == 1
+    assert report["summary"]["still_budget_exhausted_window_count"] == 0
+    resumed = report["windows"][0]["resumed_slice"]
+    assert resumed["window_sha256"] == row["slice"]["window_sha256"]
+    assert resumed["seed_state_sha256"] == row["slice"]["seed_state_sha256"]
+    assert resumed["branch_history_merge_enabled"] is True
+    assert resumed["branch_path_witnesses_are_exhaustive"] is False
+    assert resumed["reachable_state_count"] < 256
+
+
+def synthetic_next_generation():
+    code = synthetic_text()
+    first = {
+        "followup_target": "0x40",
+        "source_signature_sha256": hashlib.sha256(b"parent").hexdigest(),
+        "root_reference_sites": ["0xc14000"],
+        "ancestor_edges": [ancestor()],
+        "from": "0x3c",
+        "kind": "unconditional",
+        "target": "0x40",
+        "branch_sites": ["0x3c"],
+        "register_state": state(TABLE_START),
+    }
+    second = dict(first)
+    second["from"] = "0x38"
+    report = trace_next_generation(code, [first, second], {})
+    assert report["summary"]["parent_edge_count"] == 2
+    assert report["summary"]["unique_target_state_path_signature_count"] == 1
+    assert report["summary"]["retained_incoming_edge_witness_count"] == 2
+    assert report["summary"]["direct_table_write_candidate_count"] == 1
+    assert report["stateful_slices"][0]["incoming_edge_count"] == 2
+    assert len(report["stateful_slices"][0]["ancestor_edges"]) == 1
+
+
+def synthetic_rejections():
+    code = synthetic_branch_diamond()
+    row = budget_row(code)
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [row], {}, max_states=256),
+        "resume did not raise the 256-state parent cap",
+    )
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [row], {}, max_states=4097),
+        "resume budget above hard cap",
+    )
+    malformed = dict(row)
+    malformed["slice"] = dict(row["slice"])
+    malformed["slice"]["window_sha256"] = "0" * 64
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "mutated parent window hash",
+    )
+    malformed = dict(row)
+    malformed["slice"] = dict(row["slice"])
+    malformed["slice"]["bounded_slice_complete"] = True
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "budget-exhausted parent marked complete",
+    )
+    malformed = dict(row)
+    malformed["target"] = "0x1"
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "unaligned resume target",
+    )
+    malformed = dict(row)
+    malformed["ancestor_edges"] = [ancestor(root="0xab42e8")]
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "unrepresented root lineage",
+    )
+    malformed_edges = [{
+        "followup_target": "0x40",
+        "source_signature_sha256": hashlib.sha256(b"parent").hexdigest(),
+        "root_reference_sites": ["0xc14000"],
+        "ancestor_edges": [],
+        "from": "0x3c",
+        "kind": "unconditional",
+        "target": "0x40",
+        "branch_sites": ["0x3c"],
+        "register_state": state(TABLE_START),
+    }]
+    expect_reject(
+        lambda: trace_next_generation(synthetic_text(), malformed_edges, {}),
+        "next edge without ancestor lineage",
+    )
+    malformed_edges[0]["ancestor_edges"] = [ancestor()]
+    expect_reject(
+        lambda: trace_next_generation(
+            synthetic_text(), malformed_edges, {}, source_signatures={"f" * 64}
+        ),
+        "next edge without a known parent-slice signature",
+    )
+    expect_reject(
+        lambda: trace_next_generation(
+            synthetic_text(), [edge() for _ in range(129)], {}
+        ),
+        "next-generation seed batch above 128",
+    )
+
+
+def run(main, edgegen_report, table_report, output):
+    synthetic_budget_resume()
+    synthetic_next_generation()
+    synthetic_rejections()
+
+    raw_main = main.read_bytes()
+    edgegen_bytes = edgegen_report.read_bytes()
+    table_bytes = table_report.read_bytes()
+    report = inspect(raw_main, edgegen_bytes, table_bytes)
+    assert report["original_main_bytes"] == 27701509
+    assert report["edgegen_report_bytes"] == 4949370
+    assert report["table_report_bytes"] == 202329303
+    assert report["summary"]["parent_budget_exhausted_windows"] == 19
+    assert report["summary"]["next_generation_edges"] == 39
+    assert all(value is False for value in report["limits"].values())
+
+    mutated_main = bytearray(raw_main)
+    mutated_main[0] ^= 1
+    expect_reject(
+        lambda: inspect(bytes(mutated_main), edgegen_bytes, table_bytes),
+        "mutated original main",
+    )
+    expect_reject(
+        lambda: inspect(raw_main, edgegen_bytes + b"x", table_bytes),
+        "mutated edge-generation report",
+    )
+    expect_reject(
+        lambda: inspect(raw_main, edgegen_bytes, table_bytes + b"x"),
+        "mutated static-pointer report",
+    )
+
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "native_fileload_budget_loop_continuation.json").write_text(
+        json.dumps(report, indent=2) + "\n"
+    )
+    print(
+        "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS",
+        "resumed", report["summary"]["parent_budget_exhausted_windows"],
+        "resume_complete", report["summary"]["resumed_complete_windows"],
+        "resume_budget_exhausted",
+        report["summary"]["resumed_still_budget_exhausted_windows"],
+        "resume_writes", report["summary"]["resumed_table_writes"],
+        "resume_edges", report["summary"]["resumed_next_edges"],
+        "next_edges", report["summary"]["next_generation_edges"],
+        "next_complete", report["summary"]["next_generation_complete_windows"],
+        "next_budget_exhausted",
+        report["summary"]["next_generation_budget_exhausted_windows"],
+        "next_writes", report["summary"]["next_generation_table_writes"],
+        "next_out_edges", report["summary"]["next_generation_out_of_window_edges"],
+        "STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--main", required=True, type=Path)
+    parser.add_argument("--edgegen-report", required=True, type=Path)
+    parser.add_argument("--table-report", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    run(args.main, args.edgegen_report, args.table_report, args.output)
