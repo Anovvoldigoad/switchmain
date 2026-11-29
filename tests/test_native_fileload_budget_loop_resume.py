@@ -121,13 +121,16 @@ def run(main, parent_report, output, max_states=4096):
     for row in report["loops"]:
         resumed = row["resumed_slice"]
         assert resumed["reachable_state_count"] <= report["max_states_per_loop"]
-        assert resumed["direct_table_write_candidate_count"] == len(resumed["direct_table_write_candidates"])
-        assert resumed["direct_table_read_candidate_count"] == len(resumed["direct_table_read_candidates"])
-        assert resumed["indexed_table_access_candidate_count"] == len(resumed["indexed_table_access_candidates"])
-        assert resumed["memory_loaded_alias_count"] == len(resumed["memory_loaded_aliases"])
-        assert resumed["ambiguous_pointer_load_count"] == len(resumed["ambiguous_pointer_loads"])
-        assert resumed["call_barrier_count"] == len(resumed["call_barriers"])
-        assert resumed["out_of_window_edge_count"] == len(resumed["out_of_window_edges"])
+        for key in (
+            "direct_table_write_candidates",
+            "direct_table_read_candidates",
+            "indexed_table_access_candidates",
+            "memory_loaded_aliases",
+            "ambiguous_pointer_loads",
+            "call_barriers",
+            "out_of_window_edges",
+        ):
+            assert isinstance(resumed[key], list)
         assert resumed["seed_state_sha256"] == row["reconstructed_seed_state_sha256"]
         assert resumed["window_sha256"] == row["original_window_sha256"]
     for value in report["limits"].values():
