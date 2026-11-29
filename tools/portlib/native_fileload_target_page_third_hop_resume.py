@@ -19,6 +19,7 @@ from .native_fileload_pointer_edge_resume import (
 from .native_fileload_resume_next_hop_followup import (
     MAIN_BYTES,
     MAIN_SHA256,
+    STATIC_POINTER_VALUE_PAGE,
     CHILD_WINDOW_BYTES,
     _pointer_cells_from_table_report,
 )

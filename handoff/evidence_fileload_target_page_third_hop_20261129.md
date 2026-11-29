@@ -48,3 +48,10 @@ Correction: parent branch sites are validated against each source edge's own sec
 Run 46281972153, job 141405974213, authenticated and byte-verified both parent artifacts and the pinned original main. The next failure was a schema mismatch: the previous implementation attempted to reuse the first-hop lineage validator for a third-hop edge. The parent report's first-hop lineage rows terminate at the second-hop source window, not at the third-hop seed. Raw job log inspected.
 
 Correction: the third-hop analyzer now uses its own target/register-provenance/ordered-path grouping and stores explicit parent-group references plus parent-edge records. It no longer coerces second-hop lineage into the first-hop schema. Each parent group remains independently verified, and each third-hop edge is decoded against original instruction bytes before grouping.
+
+
+## Third exact-main attempt and correction
+
+Run 46282475523, job 141407552829, authenticated and byte-verified both parent artifacts and the pinned original main. All synthetic grouping, negative/boundary, byte-witness and parent-window tests completed before the trace test raised NameError because the static pointer-value page constant had been dropped while separating the third-hop grouping schema. Raw job log inspected.
+
+Correction: restore the explicit pinned pointer-value page import used by the existing bounded tracer. No trace policy or budget is changed.
