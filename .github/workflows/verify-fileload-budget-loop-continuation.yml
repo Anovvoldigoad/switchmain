@@ -8,7 +8,6 @@ on:
       - 'tools/portlib/native_fileload_budget_loop_continuation.py'
       - 'tests/test_native_fileload_budget_loop_continuation.py'
       - 'handoff/evidence_fileload_budget_loop_no_resume_20261130.md'
-      - 'tests/test_native_fileload_budget_loop_continuation.py'
       - '.github/workflows/verify-fileload-budget-loop-continuation.yml'
 
 permissions:

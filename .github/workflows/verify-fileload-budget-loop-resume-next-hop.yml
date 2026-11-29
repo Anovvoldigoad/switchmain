@@ -43,39 +43,10 @@ jobs:
         run: gh run download 46212118154 --repo Anovvoldigoad/switchmain --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir table-parent
       - name: Verify exact parent report bytes and source provenance
         run: |
-          grep -vE 'tools/portlib/native_fileload_table_cfg.py          printf '%s  %s\n' 'd31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218' 'resume-parent/native_fileload_budget_loop_resume.json' | sha256sum -c -
-          test "$(wc -c < resume-parent/native_fileload_budget_loop_resume.json)" -eq 2667003
-          printf '%s  %s\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'table-parent/native_fileload_table_cfg.json' | sha256sum -c -
-          test "$(wc -c < table-parent/native_fileload_table_cfg.json)" -eq 202329303
-          git fetch --no-tags --depth=1 origin 93cb4efe8185d1d526d8c07d8f3f8d5540be24b0
-          check_parent_source() {
-            path="$1"
-            expected="$2"
-            actual="$(git show "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0:$path" | sha256sum | awk '{ print $1 }')"
-            test "$actual" = "$expected"
-          }
-          check_parent_source tools/portlib/native_fileload_table_cfg.py d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9
-          check_parent_source tests/test_native_fileload_table_cfg.py 30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a
-          check_parent_source .github/workflows/verify-fileload-table-direct-writes.yml 925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2
-          printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
-      - name: Trace all child windows from the three incomplete loops
-        run: |
-          PYTHONPATH=tools python tests/test_native_fileload_budget_loop_resume_next_hop.py \
-            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
-            --resume-report resume-parent/native_fileload_budget_loop_resume.json \
-            --parent-table-report table-parent/native_fileload_table_cfg.json \
-            --output resume-next-hop-proof
-      - name: Hash source, tests, workflow, evidence, and authenticated inputs
-        run: |
-          sha256sum tools/portlib/native_fileload_budget_loop_resume_next_hop.py tests/test_native_fileload_budget_loop_resume_next_hop.py .github/workflows/verify-fileload-budget-loop-resume-next-hop.yml handoff/evidence_fileload_budget_loop_resume_next_hop_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main resume-parent/native_fileload_budget_loop_resume.json table-parent/native_fileload_table_cfg.json > resume-next-hop-proof/SOURCE_SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FILELOAD_RESUME_NEXT_HOP_STATIC_EVIDENCE
-          path: resume-next-hop-proof/
-          if-no-files-found: error
- resume-parent/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          grep -v 'native_fileload_table_cfg.py' resume-parent/SOURCE_SHA256SUMS.txt | sha256sum -c -
           git fetch --no-tags --depth=1 origin 015319f1fde5916303239da2ce0903fdc575ca33
-          test "$(git rev-parse 015319f1fde5916303239da2ce0903fdc575ca33:tools/portlib/native_fileload_table_cfg.py)" = "8aa0a87c5c3eac67ab4bca0370f03956de8175cc"
+          git rev-parse 015319f1fde5916303239da2ce0903fdc575ca33:tools/portlib/native_fileload_table_cfg.py | grep -Fx '8aa0a87c5c3eac67ab4bca0370f03956de8175cc'
+          git show 015319f1fde5916303239da2ce0903fdc575ca33:tools/portlib/native_fileload_table_cfg.py | sha256sum | grep -Fx 'cc6284fd018e10425838ea5d7a66ed2420a7ab0e969105c3999b6f3ad69830a9  -'
           printf '%s  %s\n' 'd31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218' 'resume-parent/native_fileload_budget_loop_resume.json' | sha256sum -c -
           test "$(wc -c < resume-parent/native_fileload_budget_loop_resume.json)" -eq 2667003
           printf '%s  %s\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'table-parent/native_fileload_table_cfg.json' | sha256sum -c -
