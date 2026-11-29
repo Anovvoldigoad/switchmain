@@ -1,0 +1,62 @@
+name: Verify pinned FileLoad registration lifecycle evidence
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_registration_lifecycle.py'
+      - 'tests/test_native_fileload_registration_lifecycle.py'
+      - 'tools/portlib/native_fileload_table_access.py'
+      - 'tests/test_native_fileload_table_access.py'
+      - 'tools/portlib/native_fileload_x22_source_cell.py'
+      - 'tests/test_native_fileload_x22_source_cell.py'
+      - 'handoff/evidence_fileload_x22_source_cell_20261128.md'
+      - 'handoff/evidence_fileload_x22_bss_field_anchor_20261128.md'
+      - 'handoff/evidence_fileload_pointer_retry_20261128.md'
+      - 'handoff/evidence_fileload_pointer_loop_widening_20261128.md'
+      - 'handoff/evidence_fileload_pointer_page_sampling_20261128.md'
+      - 'handoff/evidence_fileload_live_register_pruning_20261128.md'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned AArch64 decoder
+        run: python -m pip install capstone==5.0.6
+      - name: Reproduce registration helper, relocation and bounded target proofs
+        if: github.event_name == 'workflow_dispatch' || contains(join(github.event.head_commit.modified, ','), 'native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.added, ','), 'native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.modified, ','), 'test_native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.added, ','), 'test_native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main')
+        run: PYTHONPATH=tools python tests/test_native_fileload_registration_lifecycle.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output proof-work
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || contains(join(github.event.head_commit.modified, ','), 'native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.added, ','), 'native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.modified, ','), 'test_native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.added, ','), 'test_native_fileload_registration_lifecycle.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main')
+        with:
+          name: FILELOAD_REGISTRATION_LIFECYCLE_STATIC_EVIDENCE
+          path: proof-work/native_fileload_registration_lifecycle.json
+          if-no-files-found: error
+      - name: Reproduce direct 64-slot table references and RELA inventory
+        if: github.event_name == 'workflow_dispatch' || contains(join(github.event.head_commit.modified, ','), 'native_fileload_table_access.py') || contains(join(github.event.head_commit.added, ','), 'native_fileload_table_access.py') || contains(join(github.event.head_commit.modified, ','), 'test_native_fileload_table_access.py') || contains(join(github.event.head_commit.added, ','), 'test_native_fileload_table_access.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main')
+        run: PYTHONPATH=tools python tests/test_native_fileload_table_access.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output table-proof-work
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || contains(join(github.event.head_commit.modified, ','), 'native_fileload_table_access.py') || contains(join(github.event.head_commit.added, ','), 'native_fileload_table_access.py') || contains(join(github.event.head_commit.modified, ','), 'test_native_fileload_table_access.py') || contains(join(github.event.head_commit.added, ','), 'test_native_fileload_table_access.py') || contains(join(github.event.head_commit.modified, ','), 'original/atmosphere/contents/0100FA10190A0000/exefs/main')
+        with:
+          name: FILELOAD_TABLE_ACCESS_STATIC_EVIDENCE
+          path: table-proof-work/native_fileload_table_access.json
+          if-no-files-found: error
+      - name: Reproduce the exact X22 source cell and its dynamic relocation evidence
+        if: always()
+        run: PYTHONPATH=tools python tests/test_native_fileload_x22_source_cell.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output x22-cell-proof-work
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FILELOAD_X22_SOURCE_CELL_STATIC_EVIDENCE
+          path: x22-cell-proof-work/native_fileload_x22_source_cell.json
+          if-no-files-found: error
+      - name: Hash exact analyzer, regression, workflow and evidence inputs
+        if: always()
+        run: |
+          mkdir -p table-cfg-proof-work
+          sha256sum tools/portlib/native_fileload_x22_source_cell.py tests/test_native_fileload_x22_source_cell.py .github/workflows/verify-fileload-registration-lifecycle.yml handoff/evidence_fileload_x22_source_cell_20261128.md handoff/evidence_fileload_x22_bss_field_anchor_20261128.md > x22-cell-proof-work/SOURCE_SHA256SUMS.txt

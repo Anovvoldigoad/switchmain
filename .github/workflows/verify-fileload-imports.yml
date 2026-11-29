@@ -1,0 +1,35 @@
+name: Verify pinned FileLoad PLT import resolution
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_imports.py'
+      - 'tests/test_native_fileload_imports.py'
+      - 'tools/portlib/native_fileopen_import.py'
+      - 'tools/portlib/native_cpk_graph.py'
+      - 'tools/portlib/native_cpk_indirect.py'
+      - 'handoff/evidence_fileload_import_resolution_20261129.md'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - '.github/workflows/verify-fileload-imports.yml'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Reproduce exact FileLoad PLT/GOT dynamic-symbol resolution from original main
+        run: PYTHONPATH=tools python tests/test_native_fileload_imports.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --output proof-work
+      - name: Hash analyzer, test, parser dependencies, workflow and research evidence
+        run: |
+          sha256sum tools/portlib/native_fileload_imports.py tests/test_native_fileload_imports.py tools/portlib/native_fileopen_import.py tools/portlib/native_cpk_graph.py tools/portlib/native_cpk_indirect.py .github/workflows/verify-fileload-imports.yml handoff/evidence_fileload_import_resolution_20261129.md > proof-work/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_PLT_IMPORT_RESOLUTION_STATIC_EVIDENCE
+          path: proof-work/
+          if-no-files-found: error

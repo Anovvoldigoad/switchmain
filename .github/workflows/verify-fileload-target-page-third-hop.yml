@@ -1,0 +1,88 @@
+name: Verify pinned FileLoad target-page third-hop edge resume
+
+on:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - "tools/portlib/native_fileload_target_page_third_hop_resume.py"
+      - "tests/test_native_fileload_target_page_third_hop_resume.py"
+      - ".github/workflows/verify-fileload-target-page-third-hop.yml"
+      - "handoff/evidence_fileload_target_page_third_hop_20261129.md"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  exact-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install AArch64 decoder
+        run: python -m pip install --disable-pip-version-check capstone==5.0.6
+      - name: Authenticate immutable parent push runs and jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          second_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46279276791")"
+          test "$(jq -r .head_sha <<<"$second_run")" = "d9c95975f57c972c26bd592d3ee36dd9d1a8446b"
+          test "$(jq -r .event <<<"$second_run")" = "push"
+          test "$(jq -r .status <<<"$second_run")" = "completed"
+          test "$(jq -r .conclusion <<<"$second_run")" = "success"
+          second_jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46279276791/jobs")"
+          test "$(jq -r '.jobs[] | select(.id == 141397518983) | .conclusion' <<<"$second_jobs")" = "success"
+
+          table_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46268571901")"
+          test "$(jq -r .head_sha <<<"$table_run")" = "9440851f9e1132486cbb51a19b2e4e3a73cd6245"
+          test "$(jq -r .event <<<"$table_run")" = "push"
+          test "$(jq -r .status <<<"$table_run")" = "completed"
+          test "$(jq -r .conclusion <<<"$table_run")" = "success"
+          table_jobs="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46268571901/jobs")"
+          test "$(jq -r '.jobs[] | select(.id == 141364056882) | .conclusion' <<<"$table_jobs")" = "success"
+      - name: Download and authenticate exact-main parent artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 46279276791 --repo "$GITHUB_REPOSITORY" --name FILELOAD_TARGET_PAGE_SECOND_HOP_STATIC_EVIDENCE --dir parent-second-hop
+          gh run download 46268571901 --repo "$GITHUB_REPOSITORY" --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir parent-table
+
+          printf '%s  %s\n' '0d157c67195b4fe421ef2e2584c2c288b00f052ac9e707c47dbcfa275569e898' 'parent-second-hop/native_fileload_target_page_second_hop_resume.json' | sha256sum -c -
+          test "$(wc -c < parent-second-hop/native_fileload_target_page_second_hop_resume.json)" -eq 383609
+          printf '%s  %s\n' '43697b144b28e2232049af4a55b50815dd5147fa8eb29835518d53ecaa13d703' 'parent-second-hop/SOURCE_SHA256SUMS.txt' | sha256sum -c -
+          test "$(wc -c < parent-second-hop/SOURCE_SHA256SUMS.txt)" -eq 730
+
+          printf '%s  %s\n' 'b41e8ee54baaa817f2612d1ac91d5ecb63d3063636f97e36a6142e49ae5d6367' 'parent-table/native_fileload_table_cfg.json' | sha256sum -c -
+          test "$(wc -c < parent-table/native_fileload_table_cfg.json)" -eq 202327838
+          sha256sum -c parent-second-hop/SOURCE_SHA256SUMS.txt
+          printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
+      - name: Run synthetic regressions and exact-main third-hop continuation
+        env:
+          PYTHONPATH: tools
+        run: |
+          python tests/test_native_fileload_target_page_third_hop_resume.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --parent-report parent-second-hop/native_fileload_target_page_second_hop_resume.json \
+            --table-report parent-table/native_fileload_table_cfg.json \
+            --output target-page-third-hop-proof
+      - name: Record source and input digests
+        run: |
+          sha256sum \
+            tools/portlib/native_fileload_target_page_third_hop_resume.py \
+            tests/test_native_fileload_target_page_third_hop_resume.py \
+            .github/workflows/verify-fileload-target-page-third-hop.yml \
+            handoff/evidence_fileload_target_page_third_hop_20261129.md \
+            original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            parent-second-hop/native_fileload_target_page_second_hop_resume.json \
+            parent-table/native_fileload_table_cfg.json \
+            > target-page-third-hop-proof/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_TARGET_PAGE_THIRD_HOP_STATIC_EVIDENCE
+          path: target-page-third-hop-proof/
+          if-no-files-found: error
