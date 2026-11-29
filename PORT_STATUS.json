@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added two exact-main read-only FileLoad proofs. The 0xc1415c BL -> 0x12f37d0 PLT now resolves GOT 0x2141f98 through one DT_JMPREL R_AARCH64_JUMP_SLOT relocation to dynamic symbol memset. A second analyzer traces the four indirect calls inside 0xc16e88 (BLR X9, BLR X9, BLR X8, BLR X8) through bounded memory-load base chains, and traces X8 before LDR X8,[X8] at 0xcd66b4 plus the BLR at 0xcd66b8. Both dedicated exact-main workflows passed with raw logs inspected. This is static provenance only; runtime binding, loaded pointer values, ABI, ownership/lifecycle and archive precedence remain unresolved.",
+  "implemented_this_change": "Fixed canonical FileLoad resume seed validation: branch_sites and register_state are now validated before canonical JSON hashing, with positive and fail-closed regressions for valid, missing, malformed, out-of-window and tampered branch paths. Exact-main CI authenticated the 27,701,509-byte original main and pinned parent reports, resumed 19 256-state windows at 4096 states (all remain capped, zero table accesses), and traced 39 next-generation edges (33 complete, six capped, zero table accesses). This is host/static evidence only; no consumer ABI or runtime claim.",
   "blocking_gaps": [
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -51,7 +51,8 @@
     "Five X20 memory-load address-base registers now have bounded static source-chain tracing pending CI; loaded memory values, object identity, producer ownership, native consumer ABI, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "Five X20 source-load address operands are now traced through bounded GPR definitions: three X0 bases remain entry-unknown; X22 at 0x45b690 reaches ADRP 0x2143000 plus LDR #0x488 (address expression 0x2143488); X19 at 0x1194114 merges MOV X19,X0 with an opaque call. Loaded values, producer/writer identity, BR X2 target, native consumer ABI, ownership/lifecycle and archive precedence remain unresolved.",
     "Third-hop FileLoad pointer-state trace is committed at code head 2aff8893a7004e76c78c2909ce4081a278a26c18; exact-main CI run 46207328855/job 141172912168 is in progress after two test-only failures were fixed and raw logs inspected. Second-hop is verified static-only but found no direct table accesses in five windows; it left 64 outgoing edges and 23 call barriers, including nine X27 table-page edges. Global writer census remains incomplete.",
-    "FileLoad pointer-page call barriers have 33 exact-main observations across four sites. The 0xc1415c -> 0x12f37d0 PLT resolves GOT 0x2141f98 through one DT_JMPREL R_AARCH64_JUMP_SLOT to memset; this proves relocation metadata only, not runtime binding. Four bounded indirect calls inside 0xc16e88 now have target-register/base-load chains (BLR X9 at 0xc16f48/0xc16f6c, BLR X8 at 0xc16f90/0xc16fc4); the last has two merged reaching definitions. At 0xcd66b8, X8 comes from LDR X8,[X8] at 0xcd66b4, whose base is loaded from [X19] at 0xcd66ac; X19 merges MOV X19,X0 with six opaque call barriers and X0 remains unknown. All loaded memory values and indirect branch targets remain unresolved. FDE coverage is not function identity; 399 next-hop edges, 96 out-of-window edges, three incomplete parent loops, complete writer census, producer identity, native ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor and archive precedence remain unresolved."
+    "FileLoad pointer-page call barriers have 33 exact-main observations across four sites. The 0xc1415c -> 0x12f37d0 PLT resolves GOT 0x2141f98 through one DT_JMPREL R_AARCH64_JUMP_SLOT to memset; this proves relocation metadata only, not runtime binding. Four bounded indirect calls inside 0xc16e88 now have target-register/base-load chains (BLR X9 at 0xc16f48/0xc16f6c, BLR X8 at 0xc16f90/0xc16fc4); the last has two merged reaching definitions. At 0xcd66b8, X8 comes from LDR X8,[X8] at 0xcd66b4, whose base is loaded from [X19] at 0xcd66ac; X19 merges MOV X19,X0 with six opaque call barriers and X0 remains unknown. All loaded memory values and indirect branch targets remain unresolved. FDE coverage is not function identity; 399 next-hop edges, 96 out-of-window edges, three incomplete parent loops, complete writer census, producer identity, native ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor and archive precedence remain unresolved.",
+    "The new continuation confirms 19 prior windows still exhaust the 4096-state cap and six of 39 next-generation windows remain at the 256-state cap; no direct table read/write or indexed access was found. Remaining 399 pointer-page next-hop edges, 96 out-of-window edges and three incomplete parent loops remain unresolved."
   ],
   "proofs": [
     "reports/port_foundation/bootstrap.json",
@@ -6035,5 +6036,101 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     }
+  },
+  "native_fileload_budget_loop_continuation_20261129": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+    "parent_head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+    "source": "tools/portlib/native_fileload_budget_loop_continuation.py",
+    "source_git_blob": "787ff0a247626f2a49426134080588b7c58a89fd",
+    "source_sha256": "9cb6c240fddba1a3450c39eb2b006fe0a2d88304bd040f3cb507e0d3f69b998a",
+    "test": "tests/test_native_fileload_budget_loop_continuation.py",
+    "test_git_blob": "be21ca538f01d99e84bd5b7b2cab3dd595c2f1a5",
+    "test_sha256": "3138b3d17b0f8947a10f3bbd016eaf84b6db9dd95d4defb55dc5085b95f5ca98",
+    "workflow": ".github/workflows/verify-fileload-budget-loop-continuation.yml",
+    "workflow_git_blob": "9cf7c5ab6bc909d1f4158336a9c0c343be45e7f1",
+    "workflow_sha256": "1986d70575168efc7dd2d5bf1f606287ccb23c56d8d521ef2dcad64938b630c2",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "original_main_bytes": 27701509,
+    "parent_inputs": {
+      "edge_generation_report_sha256": "df69102f2c7a57fb162e28c91db4f673bf4e8b900deb6368710d8736c90043f2",
+      "edge_generation_report_bytes": 4949370,
+      "table_pointer_report_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+      "table_pointer_report_bytes": 202329303
+    },
+    "metrics": {
+      "parent_windows": 54,
+      "parent_complete_windows": 35,
+      "parent_budget_exhausted_windows": 19,
+      "resumed_windows": 19,
+      "resumed_complete_windows": 0,
+      "resumed_still_budget_exhausted_windows": 19,
+      "resumed_direct_table_writes": 0,
+      "resumed_direct_table_reads": 0,
+      "resumed_indexed_accesses": 0,
+      "resumed_call_barriers": 26,
+      "resumed_out_of_window_edges": 0,
+      "next_generation_edges": 39,
+      "next_generation_complete_windows": 33,
+      "next_generation_budget_exhausted_windows": 6,
+      "next_generation_direct_table_writes": 0,
+      "next_generation_direct_table_reads": 0,
+      "next_generation_indexed_accesses": 0,
+      "next_generation_call_barriers": 0,
+      "next_generation_out_of_window_edges": 0
+    },
+    "failed_attempt": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46235315178,
+      "job_id": 141259926231,
+      "head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "error": "UnboundLocalError: branch_sites referenced in canonical seed JSON before row['branch_sites'] was assigned; fixed by validating branch_sites and register_state before digest construction."
+    },
+    "ci": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46236219624,
+      "job_id": 141262728863,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15299667451,
+      "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+      "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+      "report_json_bytes": 1840067
+    },
+    "foundation_ci": {
+      "workflow": "Verify Switch port foundation (not a gameplay release)",
+      "run_id": 46236219572,
+      "job_id": 141262727726,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
+    },
+    "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+    "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_verified": false,
+      "lock_unlock_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy."
   }
 }

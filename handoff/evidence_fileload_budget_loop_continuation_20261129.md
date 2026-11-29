@@ -40,3 +40,12 @@ A "complete" bounded slice means its queue drained without a decode/malformed/bu
 ## Safety boundary
 
 The analyzer does not follow calls, widen windows, merge unequal register states, infer runtime pointer values, or infer function identity. Merged branch histories are explicitly non-exhaustive. Native consumer ABI, object type, callback, ownership/lifecycle, lock/unlock, async completion, rollback, unbind/destructor, archive precedence, emulated ARM64 analyzer execution, Uzuy, and gameplay remain unresolved. No game binary is modified. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, and `emulator_tested=false`; preserve Sakura aura107 and both Event236 forms.
+
+
+## 2026-11-29 continuation repair and exact-main result
+
+The code/test correction is in `682ca6d8f4f080d633305e13891f28957fb12ffb` (parent `fa03759a15ef602946b652b87f2c1b9895745b0a`). The former code at `fa03759a15ef602946b652b87f2c1b9895745b0a` used `branch_sites` in canonical seed JSON before assigning it from the parent row, causing the raw CI failure `UnboundLocalError` in run 46235315178/job 141259926231. The fix validates the list, its text addresses and the register-state mapping before canonical serialization. Positive and negative tests cover the serialized branch-path contract.
+
+Exact-main dedicated CI: run 46236219624/job 141262728863, SUCCESS, raw log inspected. Original main SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`; 19 windows resumed at 4096 states but all remained budget-exhausted (zero table reads/writes/indexed accesses, 26 call barriers). The 39 next-generation edges yielded 33 complete windows and six budget-exhausted windows; zero table accesses or further edges. Artifact 15299667451; ZIP SHA-256 `e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1`; report JSON SHA-256 `112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b`. Foundation run 46236219572/job 141262727726 also passed and its raw log was inspected; release guard marker `RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF`.
+
+Next: resume only the six capped windows at `0xc1422c`, preserving branch signatures; then continue the 399 remaining pointer-page edges, 96 out-of-window edges and three incomplete loops. This is static evidence only and does not establish native ABI, ownership, callback, lock/async teardown, rollback/unbind/destructor, archive precedence or runtime behavior.

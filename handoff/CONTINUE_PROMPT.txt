@@ -3,7 +3,7 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the live branch ref before every edit. Last verified code head: `9f29e44eee268650ece5a7324dc43f18fe39509f` (parent `d3c34b013b22bec8d85abf87a1b57fe78bd7a745`). Latest status/evidence sync commit: `b5d02d5742928aebcb836380c7d54eb3ff0a5939`; its release guard passed on run 46221587588/job 141217271484. Its parent `1b4dda3aff5817b95ce28349041773c6f84469ba` passed both targeted exact-main rechecks and the earlier release guard. A final checkpoint-only closeout may be a metadata-only child; resolve the actual branch HEAD before editing. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the live branch ref before every edit. Last verified code head: `682ca6d8f4f080d633305e13891f28957fb12ffb` (parent `fa03759a15ef602946b652b87f2c1b9895745b0a`). Dedicated exact-main continuation CI passed on run 46236219624/job 141262728863; the broad foundation run passed on 46236219572/job 141262727726. The previous head `fa03759a15ef602946b652b87f2c1b9895745b0a` failed run 46235315178/job 141259926231 due to branch_sites being referenced before assignment; fixed in `682ca6d8f4f080d633305e13891f28957fb12ffb`. Resolve the live branch HEAD before every edit, because documentation sync may add a child commit. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Latest completed engineering slices — VERIFIED_STATIC_CI_ONLY
 
@@ -40,7 +40,8 @@ Resolve the live branch ref before every edit. Last verified code head: `9f29e44
 
 ## Mandatory next engineering
 
-1. Continue the remaining 399 pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges. Preserve the three incomplete parent loops; do not rerun the global 1,024-state scan.
+1. Resume the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve their distinct branch-path signatures. The 19 earlier windows all remained capped at 4096 and produced no direct table access.
+2. Then continue the remaining 399 pointer-page next-hop edges (43 target/state/path signatures across seven PCs), 96 out-of-window edges and three incomplete parent loops. Do not rerun the global 1,024-state scan.
 2. Use the new BLR target-register chains as constraints for bounded memory provenance; do not infer object type, callback, ABI or function identity.
 3. Investigate runtime import binding, object allocation/destruction, ownership, lock/unlock, async completion, rollback/unbind/destructor, and CPK archive precedence only from reproducible original Switch evidence.
 4. Do not add a runtime hook until ABI, ownership/lifecycle, callback, lock/unlock, async, rollback, unbind, destructor, and archive precedence are all proven. If proof is not available, keep the path read-only.
@@ -58,3 +59,11 @@ Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 
 - Indirect provenance exact-main recheck: [run 46221391205](https://github.com/Anovvoldigoad/switchmain/actions/runs/46221391205), job `141216663894`, SUCCESS; raw log inspected.
 
 - Final status-head release guard: [run 46221587588](https://github.com/Anovvoldigoad/switchmain/actions/runs/46221587588), job `141217271484`, SUCCESS; raw log inspected; artifact `15293643973`, ZIP SHA-256 `594cbe336ec22fe2518db3b9336e8dc0bbdede452e00b1c64b62693ad4ff6042`. The final checkpoint-only closeout is a metadata-only child and does not change source, tests, workflows or release flags.
+
+
+## Latest bounded continuation — VERIFIED_STATIC_CI_ONLY
+
+- Code head `682ca6d8f4f080d633305e13891f28957fb12ffb`, parent `fa03759a15ef602946b652b87f2c1b9895745b0a`; source blob `787ff0a247626f2a49426134080588b7c58a89fd`, test blob `be21ca538f01d99e84bd5b7b2cab3dd595c2f1a5`.
+- The canonical branch-path digest now reads validated `branch_sites` and `register_state` before hashing. Regression covers a valid non-empty path and missing, malformed, out-of-window and tampered paths.
+- Exact-main run 46236219624/job 141262728863 passed; raw log inspected. Metrics: 19 resumed windows still capped at 4096; 39 next-generation edges, 33 complete and six capped; zero table writes/reads/indexed accesses. Artifact 15299667451, ZIP SHA-256 `e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1`.
+- Foundation run 46236219572/job 141262727726 passed; raw log inspected; release flags remain false. No consumer ABI, ownership/lifecycle, archive precedence, Uzuy or gameplay proof.

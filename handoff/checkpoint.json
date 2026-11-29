@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence.",
+  "next_action": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -7609,7 +7609,7 @@
     },
     "next": "Prove exact stack slot save/restore for 0x120a6c8 and other X19-writing direct callees; require all-return path proof and explicit SP delta; retain barriers otherwise. Do not infer AAPCS64, pointer type, ownership or ABI."
   },
-  "latest_verified_code_commit": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+  "latest_verified_code_commit": "682ca6d8f4f080d633305e13891f28957fb12ffb",
   "latest_verified_ci_runs": [
     {
       "name": "fileload_registration_lifecycle",
@@ -8164,17 +8164,19 @@
     "uzuy_verified": false,
     "next": "Continue from 0x116b698 and nested 0x116b6c0 -> 0x116b7b0. Prove exact pointer/stack alias provenance for X1/X19 and each unknown store; investigate 0x12f3690/0x12f36a0 bounded control-flow exits without assuming function extent. Keep 0x116f280 -> 0x120a6c8 as a call barrier until every nested stack/alias condition is proven."
   },
-  "latest_verified_code_parent": "d3c34b013b22bec8d85abf87a1b57fe78bd7a745",
+  "latest_verified_code_parent": "fa03759a15ef602946b652b87f2c1b9895745b0a",
   "latest_verified_code_ci": {
-    "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
-    "run_id": 46220938056,
-    "job_id": 141215251146,
-    "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+    "workflow": "Verify pinned FileLoad budget-loop continuation",
+    "run_id": 46236219624,
+    "job_id": 141262728863,
+    "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "artifact_id": 15293562935,
-    "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
-    "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a"
+    "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+    "artifact_id": 15299667451,
+    "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+    "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+    "report_json_bytes": 1840067
   },
   "native_fileload_x19_recursive_proofs_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY_RECURSIVE_PROOF_TREE",
@@ -8698,16 +8700,15 @@
       "native_consumer_abi_verified": false
     }
   },
-  "latest_failed_code_commit": "ebed8155b553033b39e2b38f558d03617554f27f",
+  "latest_failed_code_commit": "fa03759a15ef602946b652b87f2c1b9895745b0a",
   "latest_failed_ci": {
-    "workflow": "Verify pinned FileLoad direct table write footprints",
-    "run_id": 46197173028,
-    "job_id": 141140895065,
-    "head": "ebed8155b553033b39e2b38f558d03617554f27f",
+    "workflow": "Verify pinned FileLoad budget-loop continuation",
+    "run_id": 46235315178,
+    "job_id": 141259926231,
+    "head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
     "conclusion": "failure",
     "raw_job_log_inspected": true,
-    "root_cause": "NameError: target_page_out_of_window_edges was referenced instead of target_out_of_window_edges in summarize_table_write_footprints.",
-    "fixed_in_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2"
+    "error": "UnboundLocalError: branch_sites referenced in canonical seed JSON before row['branch_sites'] was assigned; fixed by validating branch_sites and register_state before digest construction."
   },
   "native_fileload_registration_callee_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY",
@@ -10558,32 +10559,64 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
-    "slice": "FileLoad PLT relocation resolution and indirect dispatch register provenance",
-    "state": "VERIFIED_STATIC_CI_ONLY_NEXT_EDGE_CONTINUATION_PENDING",
-    "next": "Continue the 399 remaining pointer-page next-hop edges (43 target/state/path signatures across seven PCs) and 96 out-of-window edges; do not rerun the global 1,024-state scan. Preserve the three incomplete parent loops and use the new indirect-register chains as provenance constraints, not ABI evidence.",
+    "branch_head_before": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+    "slice": "FileLoad canonical resume seed validation and bounded continuation",
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_commit": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+    "parent": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+    "code_ci": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46236219624,
+      "job_id": 141262728863,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15299667451,
+      "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+      "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+      "report_json_bytes": 1840067
+    },
+    "foundation_ci": {
+      "workflow": "Verify Switch port foundation (not a gameplay release)",
+      "run_id": 46236219572,
+      "job_id": 141262727726,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
+    },
+    "failed_attempt": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46235315178,
+      "job_id": 141259926231,
+      "head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "error": "UnboundLocalError: branch_sites referenced in canonical seed JSON before row['branch_sites'] was assigned; fixed by validating branch_sites and register_state before digest construction."
+    },
     "do_not_repeat": [
-      "FileLoad PLT import exact-main run 46220506011/job 141213867024; successful, raw log inspected.",
-      "FileLoad indirect register provenance run 46220938056/job 141215251146; successful, raw log inspected.",
-      "Call-barrier run 46216566565/job 141201927092; do not repeat absent regression.",
-      "Foundation run 46216566620/job 141201927301; do not repeat absent source/test regression.",
-      "Pointer-page 37-window follow-ups and direct-write sweeps; 399 next edges and 96 out-of-window edges remain."
+      "Current continuation run 46236219624/job 141262728863 succeeded; raw log inspected.",
+      "Foundation run 46236219572/job 141262727726 succeeded; raw log inspected.",
+      "Do not rerun the failed fa03759 attempt except as historical evidence.",
+      "Do not repeat the earlier PLT import, indirect-register, call-barrier, direct-write sweep, or 37-window pointer-page follow-up proofs absent regression."
     ],
+    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy.",
     "limits": {
-      "function_identity": false,
-      "native_consumer_abi": false,
-      "argument_semantics": false,
-      "object_type": false,
-      "callback": false,
-      "ownership_lifecycle": false,
-      "lock_unlock": false,
-      "async_completion": false,
-      "rollback_unbind_destructor": false,
-      "archive_precedence": false,
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_verified": false,
+      "lock_unlock_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
       "emulated_arm64_analyzer": false,
       "uzuy": false,
       "gameplay": false,
-      "native_hook": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
       "emulator_tested": false
@@ -11597,7 +11630,7 @@
     }
   },
   "current_head_ci": {
-    "head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
+    "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
     "release_flags": {
       "workflow": "Verify release flags (status authoritative; not a gameplay release)",
       "run_id": 46221587588,
@@ -11617,21 +11650,33 @@
         "emulator_tested": false
       }
     },
-    "code_head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+    "code_head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
     "code_ci": {
-      "workflow": "Verify pinned FileLoad indirect dispatch-register provenance",
-      "run_id": 46220938056,
-      "job_id": 141215251146,
-      "head": "9f29e44eee268650ece5a7324dc43f18fe39509f",
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46236219624,
+      "job_id": 141262728863,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "artifact_id": 15293562935,
-      "artifact_zip_sha256": "b2a5e4c6a2d1096b60c81c59e4452d551d4ea9f43b11499f2412239622f7ece0",
-      "report_json_sha256": "0cc08efe9cbcef7e3af22036a4006ae03aeca0c1aa76e8f4db41a882041f3b1a"
+      "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15299667451,
+      "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+      "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+      "report_json_bytes": 1840067
     },
     "imports_doc_sync_run": 46221391195,
     "indirect_doc_sync_run": 46221391205,
-    "status_sync_parent": "1b4dda3aff5817b95ce28349041773c6f84469ba"
+    "status_sync_parent": "1b4dda3aff5817b95ce28349041773c6f84469ba",
+    "foundation_ci": {
+      "workflow": "Verify Switch port foundation (not a gameplay release)",
+      "run_id": 46236219572,
+      "job_id": 141262727726,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
+    }
   },
   "foundation_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -11788,7 +11833,7 @@
       }
     }
   },
-  "current_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
+  "current_head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
   "latest_evidence_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
@@ -12519,5 +12564,101 @@
       "emulator_tested": false
     }
   },
-  "release_flags_unchanged": true
+  "release_flags_unchanged": true,
+  "native_fileload_budget_loop_continuation_20261129": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+    "parent_head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+    "source": "tools/portlib/native_fileload_budget_loop_continuation.py",
+    "source_git_blob": "787ff0a247626f2a49426134080588b7c58a89fd",
+    "source_sha256": "9cb6c240fddba1a3450c39eb2b006fe0a2d88304bd040f3cb507e0d3f69b998a",
+    "test": "tests/test_native_fileload_budget_loop_continuation.py",
+    "test_git_blob": "be21ca538f01d99e84bd5b7b2cab3dd595c2f1a5",
+    "test_sha256": "3138b3d17b0f8947a10f3bbd016eaf84b6db9dd95d4defb55dc5085b95f5ca98",
+    "workflow": ".github/workflows/verify-fileload-budget-loop-continuation.yml",
+    "workflow_git_blob": "9cf7c5ab6bc909d1f4158336a9c0c343be45e7f1",
+    "workflow_sha256": "1986d70575168efc7dd2d5bf1f606287ccb23c56d8d521ef2dcad64938b630c2",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "original_main_bytes": 27701509,
+    "parent_inputs": {
+      "edge_generation_report_sha256": "df69102f2c7a57fb162e28c91db4f673bf4e8b900deb6368710d8736c90043f2",
+      "edge_generation_report_bytes": 4949370,
+      "table_pointer_report_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+      "table_pointer_report_bytes": 202329303
+    },
+    "metrics": {
+      "parent_windows": 54,
+      "parent_complete_windows": 35,
+      "parent_budget_exhausted_windows": 19,
+      "resumed_windows": 19,
+      "resumed_complete_windows": 0,
+      "resumed_still_budget_exhausted_windows": 19,
+      "resumed_direct_table_writes": 0,
+      "resumed_direct_table_reads": 0,
+      "resumed_indexed_accesses": 0,
+      "resumed_call_barriers": 26,
+      "resumed_out_of_window_edges": 0,
+      "next_generation_edges": 39,
+      "next_generation_complete_windows": 33,
+      "next_generation_budget_exhausted_windows": 6,
+      "next_generation_direct_table_writes": 0,
+      "next_generation_direct_table_reads": 0,
+      "next_generation_indexed_accesses": 0,
+      "next_generation_call_barriers": 0,
+      "next_generation_out_of_window_edges": 0
+    },
+    "failed_attempt": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46235315178,
+      "job_id": 141259926231,
+      "head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "error": "UnboundLocalError: branch_sites referenced in canonical seed JSON before row['branch_sites'] was assigned; fixed by validating branch_sites and register_state before digest construction."
+    },
+    "ci": {
+      "workflow": "Verify pinned FileLoad budget-loop continuation",
+      "run_id": 46236219624,
+      "job_id": 141262728863,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
+      "artifact_id": 15299667451,
+      "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+      "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+      "report_json_bytes": 1840067
+    },
+    "foundation_ci": {
+      "workflow": "Verify Switch port foundation (not a gameplay release)",
+      "run_id": 46236219572,
+      "job_id": 141262727726,
+      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+      "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
+    },
+    "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
+    "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_verified": false,
+      "lock_unlock_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy."
+  }
 }
