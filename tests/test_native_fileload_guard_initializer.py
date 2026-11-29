@@ -556,6 +556,21 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert crc["computed_value"] == "0x4eb9c732"
     assert crc["known_crc32_bzip2_vector"] == "0xfc891918"
     assert crc["value_is_runtime_captured"] is False
+    length_flow = crc["length_flow"]
+    assert length_flow["status"] == "STRLEN_RETURN_TO_CRC_LOOP_COUNTER_STATIC_ONLY"
+    assert length_flow["strlen_callsite"] == "0x12154dc"
+    assert length_flow["counter_seed"] == {
+        "site": "0x12154e8", "source_register": "x0",
+        "destination_register": "x9", "mask": "0xffffffff",
+    }
+    assert length_flow["zero_length_branch"]["target"] == "0x121551c"
+    assert length_flow["input_pointer"]["register"] == "x19"
+    assert length_flow["input_pointer"]["preservation_across_import_verified"] is False
+    assert length_flow["loop"]["back_edge_target"] == "0x12154f8"
+    assert length_flow["runtime_strlen_return_captured"] is False
+    assert length_flow["dynamic_import_binding_verified"] is False
+    assert length_flow["crc_output_runtime_captured"] is False
+    assert len(length_flow["instruction_witness"]) == 13
     payload = report["guard_payload_sequence"]
     assert payload["status"] == "PINNED_GUARD_PAYLOAD_STORE_SEQUENCE_STATIC_ONLY"
     assert [row["offset"] for row in payload["pre_call_writes"]] == ["0x8", "0xc", "0x10"]

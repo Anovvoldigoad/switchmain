@@ -467,6 +467,8 @@ def analyze_initializer_crc32(text, rows, input_string):
     if not isinstance(input_string, (bytes, bytearray, memoryview)):
         raise ValueError("Initializer CRC input must be bytes-like")
     expected_words = {
+        0x12154E0: "1f040071",
+        0x12154E4: "cb010054",
         0x12154E8: "097c4092",
         0x12154EC: "08008012",
         0x12154F0: "0a4c00d0",
@@ -495,6 +497,57 @@ def analyze_initializer_crc32(text, rows, input_string):
     ]
     if len(loop_edges) != 1 or loop_edges[0][1] != 0x12154F8:
         raise ValueError("Initializer CRC loop back-edge changed")
+    length_rows = _decode_window(text, 0x12154E0, 0x1215514)
+    length_by_pc = {row["pc"]: row for row in length_rows}
+    expected_operands = {
+        "0x12154e0": ("cmp", "w0, #1"),
+        "0x12154e4": ("b.lt", "#0x121551c"),
+        "0x12154e8": ("and", "x9, x0, #0xffffffff"),
+        "0x12154f8": ("ldrb", "w11, [x19], #1"),
+        "0x1215500": ("ldr", "w11, [x10, w11, uxtw #2]"),
+        "0x1215508": ("subs", "x9, x9, #1"),
+        "0x121550c": ("b.ne", "#0x12154f8"),
+        "0x1215510": ("mvn", "w0, w8"),
+    }
+    for site, (mnemonic, operands) in expected_operands.items():
+        row = length_by_pc.get(site)
+        if (not isinstance(row, dict) or row.get("mnemonic", "").lower() != mnemonic
+                or row.get("operands", "").lower() != operands):
+            raise ValueError("Initializer CRC length/dataflow instruction changed at " + site)
+    length_flow = {
+        "status": "STRLEN_RETURN_TO_CRC_LOOP_COUNTER_STATIC_ONLY",
+        "strlen_callsite": _hex(0x12154DC),
+        "strlen_return_register": "w0",
+        "zero_length_branch": {
+            "site": _hex(0x12154E4), "condition": "lt", "target": _hex(0x121551C),
+        },
+        "counter_seed": {
+            "site": _hex(0x12154E8), "source_register": "x0",
+            "destination_register": "x9", "mask": "0xffffffff",
+        },
+        "input_pointer": {
+            "register": "x19", "origin_site": _hex(0x12154D8),
+            "origin_instruction": "mov x19, x0", "byte_load_site": _hex(0x12154F8),
+            "post_index_increment": 1, "preservation_across_import_verified": False,
+        },
+        "loop": {
+            "counter_register": "x9", "decrement_site": _hex(0x1215508),
+            "back_edge_site": _hex(0x121550C), "back_edge_target": _hex(0x12154F8),
+            "condition": "ne",
+        },
+        "table_lookup": {
+            "base_register": "x10", "index_register": "w11",
+            "entry_scale_bytes": 4, "load_site": _hex(0x1215500),
+        },
+        "crc_accumulator_register": "w8",
+        "crc_output": {
+            "site": _hex(0x1215510), "register": "w0", "instruction": "mvn w0, w8",
+        },
+        "runtime_strlen_return_captured": False,
+        "dynamic_import_binding_verified": False,
+        "crc_output_runtime_captured": False,
+        "instruction_witness": length_rows,
+    }
     table_bytes, table_location = read_file_backed_range(
         rows, table_address, CRC_TABLE_BYTES
     )
@@ -518,6 +571,7 @@ def analyze_initializer_crc32(text, rows, input_string):
         "known_crc32_bzip2_vector": _hex(compute_table_driven_crc32(b"123456789", canonical)),
         "value_is_runtime_captured": False,
         "loop_count_depends_on_imported_strlen_return": True,
+        "length_flow": length_flow,
         "dynamic_strlen_binding_verified": False,
         "initializer_function_identity_or_extent_verified": False,
     }
