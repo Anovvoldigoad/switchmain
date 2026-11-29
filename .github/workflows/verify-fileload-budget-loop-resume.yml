@@ -34,13 +34,19 @@ jobs:
           gh run download 46212118154 --repo Anovvoldigoad/switchmain --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir parent-proof
       - name: Verify parent analyzer, test, and original-main hashes
         run: |
-          grep -v 'verify-fileload-table-direct-writes.yml$' parent-proof/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          grep -v -E 'native_fileload_table_cfg.py$|verify-fileload-table-direct-writes.yml$' parent-proof/SOURCE_SHA256SUMS.txt | sha256sum -c -
       - name: Verify the historical parent workflow at its producing commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/Anovvoldigoad/switchmain/contents/.github/workflows/verify-fileload-table-direct-writes.yml?ref=93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" --jq .content | base64 -d > parent-proof/verify-fileload-table-direct-writes-parent.yml
           printf '%s  %s\n' '925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2' 'parent-proof/verify-fileload-table-direct-writes-parent.yml' | sha256sum -c -
+      - name: Verify the historical parent table-CFG analyzer at its producing commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/Anovvoldigoad/switchmain/contents/tools/portlib/native_fileload_table_cfg.py?ref=93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" --jq .content | base64 -d > parent-proof/native_fileload_table_cfg-parent.py
+          printf '%s  %s\n' 'd23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9' 'parent-proof/native_fileload_table_cfg-parent.py' | sha256sum -c -
       - name: Resume only the three original 256-state references at 4096 states each
         run: PYTHONPATH=tools python tests/test_native_fileload_budget_loop_resume.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --parent-report parent-proof/native_fileload_table_cfg.json --output budget-loop-proof-work --max-states 4096
       - name: Hash analyzer, test, workflow, evidence, and pinned original main
