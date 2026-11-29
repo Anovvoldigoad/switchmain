@@ -1825,3 +1825,6 @@ Code commit `682ca6d8f4f080d633305e13891f28957fb12ffb` (parent `fa03759a15ef6029
 **Boundary:** host/static exact-main proof only. No native consumer ABI, function identity, object type, ownership/lifetime, callback, lock/unlock semantics, async completion, rollback/unbind/destructor, archive precedence, analyzer ARM64 execution, Uzuy, gameplay, runtime hook or original-main modification. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, and `emulator_tested=false`.
 
 **Next:** resume the six budget-exhausted next-generation windows (all target `0xc1422c`) with the same 0x100-byte window and a bounded 4096-state cap; preserve their distinct branch-path signatures. Then continue the 399 pointer-page next-hop edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or the global 1024-state scan without a new falsifiable strategy.
+
+
+**REA source refresh:** latest `morluto/rea` head is `4dafa3a58e0b7d023798bc669142be0b3f259b43`; inspected README blob `d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b` at the pinned REA commit `21cfc809bc9465b4c39d0f14874bdbbd58159f44`. It identifies REA as a general reverse-engineering agent, not a CRI CPK parser/specification; CPK byte-layout claims remain grounded in PyCriCodecs and cpk-runtime source pins.
