@@ -254,16 +254,39 @@ def inspect(nso, parent_report_bytes):
         max_states=DEFAULT_MAX_STATES,
         max_seeds=64,
     )
-    if (child.get("observed_parent_edge_count") != 399
-            or child.get("unique_seed_count") != 43
-            or child.get("selected_seed_count") != 43
-            or child.get("seed_budget_exceeded") is not False
-            or child.get("missing_target_edge_count") != 0
-            or child.get("invalid_target_count") != 0
-            or child.get("stateful_slice_count") != 43
-            or child.get("selected_parent_incomplete_slice_count") != 3
-            or child.get("selected_seed_paths_exhaustive") is not False):
-        raise ValueError("Next-hop seed inventory or parent lineage is incomplete")
+    incomplete_parent_sites = sorted({
+        row["source_reference_site"] for row in parent_slices
+        if row["slice"]["bounded_slice_complete"] is False
+    })
+    child_checks = {
+        "observed_parent_edge_count": child.get("observed_parent_edge_count"),
+        "unique_seed_count": child.get("unique_seed_count"),
+        "selected_seed_count": child.get("selected_seed_count"),
+        "seed_budget_exceeded": child.get("seed_budget_exceeded"),
+        "missing_target_edge_count": child.get("missing_target_edge_count"),
+        "invalid_target_count": child.get("invalid_target_count"),
+        "stateful_slice_count": child.get("stateful_slice_count"),
+        "selected_parent_incomplete_slice_count":
+            child.get("selected_parent_incomplete_slice_count"),
+        "selected_seed_paths_exhaustive":
+            child.get("selected_seed_paths_exhaustive"),
+        "expected_incomplete_parent_sites": incomplete_parent_sites,
+    }
+    if (child_checks["observed_parent_edge_count"] != 399
+            or child_checks["unique_seed_count"] != 43
+            or child_checks["selected_seed_count"] != 43
+            or child_checks["seed_budget_exceeded"] is not False
+            or child_checks["missing_target_edge_count"] != 0
+            or child_checks["invalid_target_count"] != 0
+            or child_checks["stateful_slice_count"] != 43
+            or child_checks["selected_parent_incomplete_slice_count"] !=
+            len(incomplete_parent_sites)
+            or child_checks["selected_seed_paths_exhaustive"] is not False
+            or len(incomplete_parent_sites) != 3):
+        raise ValueError(
+            "Next-hop seed inventory or parent lineage is incomplete: "
+            + json.dumps(child_checks, sort_keys=True)
+        )
 
     following_parents = build_parent_slices(child)
     following_signature_count = _parent_signature_count(child["next_hop_edges"])
