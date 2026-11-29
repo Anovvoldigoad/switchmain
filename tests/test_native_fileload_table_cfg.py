@@ -1574,6 +1574,22 @@ def run(main, output):
     synthetic_bounded_branch_slices()
     synthetic_bounded_branch_state_slices()
     synthetic_pointer_state_second_hop()
+    third = _summarize_target_page_pointer_state_second_hop(
+        bytes(code), {"stateful_target_slices": parents},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, hop_number=3,
+    )
+    assert third["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
+    assert third["hop_number"] == 3
+    assert third["direct_table_write_candidate_count"] == 1
+    assert third["direct_table_write_candidates"][0]["source_edges"][0]["parent_hop_number"] == 2
+    expect_reject(
+        lambda: _summarize_target_page_pointer_state_second_hop(
+            bytes(code), {"stateful_target_slices": parents}, hop_number=1,
+        ),
+        "invalid pointer-state hop number",
+    )
+
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1748,6 +1764,7 @@ def run(main, output):
                for row in pointer_budget_disassembly)
     edge_context = report["target_page_out_of_window_edge_context"]
     second_hop = report["target_page_pointer_state_second_hop"]
+    third_hop = report["target_page_pointer_state_third_hop"]
     assert second_hop["status"] == "BOUNDED_POINTER_STATE_SECOND_HOP_STATIC_ONLY"
     assert second_hop["pointer_value_pages"] == [hex(TABLE_PAGE)]
     assert second_hop["pointer_page_state_edge_count"] == 24
@@ -1774,6 +1791,23 @@ def run(main, output):
     assert all(row["slice"]["seed_register_count"] > 0
                for row in second_hop["stateful_slices"])
     assert second_hop["global_writer_census_complete"] is False
+    assert third_hop["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
+    assert third_hop["pointer_value_pages"] == [hex(TABLE_PAGE)]
+    assert third_hop["observed_parent_edge_count"] == 64
+    assert third_hop["pointer_page_state_edge_count"] == 9
+    assert third_hop["unique_seed_count"] == 6
+    assert third_hop["selected_seed_count"] == 6
+    assert third_hop["stateful_slice_count"] == 6
+    assert third_hop["selected_parent_incomplete_slice_count"] == 1
+    assert third_hop["invalid_target_count"] == 0
+    assert third_hop["direct_table_write_candidate_count"] == len(third_hop["direct_table_write_candidates"])
+    assert third_hop["direct_table_read_candidate_count"] == len(third_hop["direct_table_read_candidates"])
+    assert third_hop["indexed_table_access_candidate_count"] == len(third_hop["indexed_table_access_candidates"])
+    assert third_hop["call_barrier_count"] == len(third_hop["call_barriers"])
+    assert third_hop["next_hop_edge_count"] == len(third_hop["next_hop_edges"])
+    assert all(row["pointer_page_registers"] for row in third_hop["stateful_slices"])
+    assert third_hop["selected_seed_paths_exhaustive"] is False
+    assert third_hop["global_writer_census_complete"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
     assert report["limits"]["archive_precedence_verified"] is False
@@ -1894,7 +1928,7 @@ def run(main, output):
     expect_reject(lambda: inspect(bytes(mutated)), "mutated original main")
 
     print(
-        "PINNED_FILELOAD_TABLE_POINTER_STATE_SECOND_HOP_PASS",
+        "PINNED_FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_PASS",
         "candidate_adrp_refs", cfg["candidate_reference_count"],
         "traced_adrp_refs", cfg["page_reference_count"],
         "sampled_pages", len(cfg["pages_sampled"]),
@@ -1915,6 +1949,12 @@ def run(main, output):
         "second_hop_writes", second_hop["direct_table_write_candidate_count"],
         "second_hop_next_edges", second_hop["next_hop_edge_count"],
         "second_hop_paths_exhaustive", second_hop["selected_seed_paths_exhaustive"],
+        "third_hop_pointer_edges", third_hop["pointer_page_state_edge_count"],
+        "third_hop_unique_seeds", third_hop["unique_seed_count"],
+        "third_hop_parent_incomplete", third_hop["selected_parent_incomplete_slice_count"],
+        "third_hop_writes", third_hop["direct_table_write_candidate_count"],
+        "third_hop_next_edges", third_hop["next_hop_edge_count"],
+        "third_hop_paths_exhaustive", third_hop["selected_seed_paths_exhaustive"],
         "global_state_budget_refs", direct["global_state_budget_reference_count"],
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),

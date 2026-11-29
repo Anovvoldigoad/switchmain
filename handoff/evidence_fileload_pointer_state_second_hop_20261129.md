@@ -1,6 +1,6 @@
 # FileLoad table pointer-state second-hop trace — 2026-11-29
 
-**State:** IMPLEMENTED_PENDING_CI at code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`. Implementation commit `e40d3ed49f3dbf668bb93bfe3496f3523ae41f79`; parent `f4f8b1df65df0343ce091da277581ec51251f8fd`. The test-import repair is commit `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`. Current exact-main run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`, is in progress; no pass claim is made. This is a bounded read-only AArch64 analysis candidate. It does not establish native consumer ABI, object identity, runtime ownership, archive precedence or permission to install a hook.
+**State:** VERIFIED_STATIC_CI_ONLY on code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`. Implementation commit `e40d3ed49f3dbf668bb93bfe3496f3523ae41f79`; parent `f4f8b1df65df0343ce091da277581ec51251f8fd`; test-import repair commit `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`. This is bounded read-only AArch64 analysis and does not establish native consumer ABI, runtime ownership, archive precedence or permission to install a hook.
 
 ## Research-first primary sources consulted before implementation
 
@@ -42,4 +42,7 @@ Synthetic regressions cover a positive X27-equivalent pointer + ADD + STR path, 
 - Test blob after import repair: `5556c8e6900c3762c308d5784e5d18e109eb7726`.
 - Workflow blob: `1b8f9f1e6f2fad5572d211d63c76b2b209dd30dc`.
 - First attempt run 46206158065/job 141169213694 failed because the regression module omitted the new helper import; the raw log was inspected and the import was added in db7e14875ed0c25d695ba719c9b8cdcb1608ce07.
-- Follow-up run 46206193997/job 141169331077 is still IN_PROGRESS. Its raw job log and artifact have not yet been retrieved. The second-hop results remain pending.
+- Follow-up push run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`, completed **success**; raw job log inspected. Marker `PINNED_FILELOAD_TABLE_POINTER_STATE_SECOND_HOP_PASS`. Artifact `15287364905`, ZIP SHA-256 `a592c2f740511222694f75ce9fa4c8d924e28a266fc536b1df8bdaee091515f6`, report SHA-256 `2f3f8a56bd1b4704db46c3cbb2a740561be3a5bbe70ef4154682a7293e61bb22` (201,044,654 bytes). The five windows found zero direct table reads/writes/indexed accesses/aliases; four windows completed and one hit the 256-state cap. They emitted 23 call barriers and 64 next edges. Nine edges retain X27=`0x4371480`: five to `0x117d2b0` from the incomplete `0x117cc54` parent, four to `0x117d194` from complete `0x117d078` parents; six unique third-hop seeds. These are bounded static observations, not a global no-writer proof.
+
+
+Third-hop code is now being added to follow only those nine second-hop edge states (six deduplicated seeds). Five descend from the incomplete 0x117cc54 parent; four descend from complete 0x117d078 parents. The next exact-main workflow must verify the third-hop output before any status promotion.
