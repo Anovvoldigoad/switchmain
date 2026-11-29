@@ -7891,6 +7891,17 @@
       "artifact_id": 15290381538,
       "artifact_zip_sha256": "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6",
       "report_json_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836"
+    },
+    {
+      "name": "release_flags_docs_sync",
+      "run_id": 46212566395,
+      "job_id": 141189319663,
+      "head": "eacad9232af4c55098ec4a5d6bbd59660e008309",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15290581251,
+      "artifact_zip_sha256": "f855c534741a1fd80548a343127f560edb46ea06ae20b8939131e841cc727172",
+      "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773"
     }
   ],
   "native_fileload_x19_stack_restore_20261128": {
@@ -10004,12 +10015,17 @@
   },
   "latest_release_flags_ci": {
     "workflow": "Verify release flags (not a gameplay release)",
-    "run_id": 46207520246,
-    "job_id": 141173510894,
-    "head": "bd104cd0969d28a3b2bb5e9593dd5c96fec7f1a9",
+    "run_id": 46212566395,
+    "job_id": 141189319663,
+    "head": "eacad9232af4c55098ec4a5d6bbd59660e008309",
     "conclusion": "success",
     "raw_job_log_inspected": true,
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
+    "artifact_id": 15290581251,
+    "artifact_name": "RELEASE_FLAGS_NOT_A_GAMEPLAY_RELEASE",
+    "artifact_zip_sha256": "f855c534741a1fd80548a343127f560edb46ea06ae20b8939131e841cc727172",
+    "artifact_bytes": 388,
+    "report_json_sha256": "fc0e84147e3cd026dc61cfa795330b7fc847de2890cd99878e7b506324dd4773",
     "flags": {
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
@@ -10432,7 +10448,7 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+    "branch_head_before": "eacad9232af4c55098ec4a5d6bbd59660e008309",
     "slice": "Continue from pointer-page budget follow-up next edges and callsite snapshots",
     "state": "PENDING_IMPLEMENTATION",
     "next": "Analyze 399 next-hop edges (43 unique target/state/path signatures across seven target PCs) and 33 call barriers. Prioritize indirect call at 0xcd66b8 and bounded read-only windows for direct targets 0xc16e88, 0x12f37d0 and 0xd53ed8; do not propagate caller snapshots into callees or infer ABI. Then continue the 96 target-page out-of-window edges and three incomplete parent loops with targeted CFG only; do not retry the global 1,024-state scan.",
@@ -11505,8 +11521,8 @@
     ],
     "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
   },
-  "latest_documentation_sync_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
-  "last_checkpoint_parent_sha": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+  "latest_documentation_sync_head": "eacad9232af4c55098ec4a5d6bbd59660e008309",
+  "last_checkpoint_parent_sha": "eacad9232af4c55098ec4a5d6bbd59660e008309",
   "final_release_guard_ci": {
     "run_id": 46182328543,
     "job_id": 141094454743,
@@ -11637,8 +11653,8 @@
       }
     }
   },
-  "current_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
-  "latest_evidence_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+  "current_head": "eacad9232af4c55098ec4a5d6bbd59660e008309",
+  "latest_evidence_head": "eacad9232af4c55098ec4a5d6bbd59660e008309",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -11862,7 +11878,7 @@
     "workflow": ".github/workflows/verify-fileload-table-direct-writes.yml",
     "workflow_blob": "7f6b8baddb279b0c709f8d590d5012e1e1d1721c",
     "evidence_note": "handoff/evidence_fileload_pointer_page_budget_followups_20261129.md",
-    "evidence_blob": "3640fff0bb2fdd8a8fc3fcd5f10bf7cf67ce6aaf",
+    "evidence_blob": "7f0186acf8615b738b2067a480d08017e5497e88",
     "original_main": {
       "git_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
       "bytes": 27701509,
