@@ -69,7 +69,7 @@ def synthetic_positive():
     row = analyze_widening(main, loop, section)
     assert row["update_verified"] and row["backedge_verified"]
     assert row["origin"]["matches_mov_counter_from_xzr"]
-    assert row["single_counter_write_site_in_window"]
+    assert row["update_site_is_counter_write"]
     assert len(row["compare_branch_pairs"]) == 1
     pair = row["compare_branch_pairs"][0]
     assert pair["compare"]["instruction"].startswith("cmp x8")

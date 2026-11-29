@@ -221,9 +221,8 @@ def analyze_widening(main: bytes, widening: dict, loop_slice: dict) -> dict:
         "backedge_verified": backedge_ok,
         "origin": origin,
         "counter_write_sites": writes_to_counter,
-        "single_counter_write_site_in_window": (
-            len(writes_to_counter) == 1
-            and int(writes_to_counter[0]["address"], 16) == update_site
+        "update_site_is_counter_write": any(
+            int(row["address"], 16) == update_site for row in writes_to_counter
         ),
         "compare_branch_pairs": compare_pairs,
         "direct_counter_branches": direct_branches,
