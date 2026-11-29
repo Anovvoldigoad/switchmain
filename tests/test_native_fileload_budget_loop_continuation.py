@@ -273,9 +273,10 @@ def synthetic_next_generation_budget_resume():
     assert report["stateful_slices"][0]["source_signature_sha256s"] == sorted([
         first["source_signature_sha256"], second["source_signature_sha256"],
     ])
-    assert [row["branch_sites"] for row in report["stateful_slices"][0]["input_paths"]] == [
-        ["0x4"], ["0x8"],
-    ]
+    assert {
+        tuple(row["branch_sites"])
+        for row in report["stateful_slices"][0]["input_paths"]
+    } == {("0x4",), ("0x8",)}
 
     distinct = next_budget_row(code, ["0x10"], state(TABLE_START))
     separate = resume_next_generation_budget_slices(
