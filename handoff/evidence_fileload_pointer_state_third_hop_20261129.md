@@ -1,6 +1,6 @@
 # FileLoad table pointer-state third-hop trace — 2026-11-29
 
-**State:** IMPLEMENTED_PENDING_CI. Parent branch HEAD before this code change: `e6d29f2ac5dca554315b921baaadde26b6473ff9`. This is a read-only, bounded AArch64 static trace. No consumer ABI, runtime ownership, archive precedence or hook claim is made.
+**State:** IMPLEMENTED_PENDING_CI at code head `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`, parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`; test-fixture repair commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Exact-main run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`, is in progress; no pass claim is made.
 
 ## Research sources and immutable pins
 
@@ -33,3 +33,8 @@ The six third-hop windows may expose table-range accesses in `[0x4371800,0x4371A
 ## Safety
 
 No native hook, runtime write, function identity, callback identity, ownership/lifetime, lock/unlock, async teardown, rollback/unbind/destructor or archive precedence is inferred. Host/static CI is not emulated ARM64, Uzuy or gameplay proof. Release flags remain false.
+
+
+## Current CI checkpoint
+
+The first run [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed with `NameError: name 'code' is not defined`: the synthetic third-hop block had been inserted in `run()` instead of its own fixture. The raw job log was inspected; commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb` moved the block into `synthetic_pointer_state_third_hop()`. Follow-up run 46207020893/job 141171945540 is in progress and has not yet produced a raw log/artifact.

@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added a bounded second-hop AArch64 provenance trace for out-of-window edge states retaining a register value in the FileLoad table pointer page. It targets 24 observed edge-state variants / 5 deduplicated state-path seeds from the already verified first-hop artifact. Exact-main CI is pending after an import-only regression fix; no second-hop result is promoted to verified until the raw job log and artifact are inspected.",
+  "implemented_this_change": "Verified a bounded second-hop FileLoad table pointer-state trace on the pinned original main (run 46206193997/job 141169331077, raw log inspected): 24 edge-state variants / five seeds, zero table accesses in those windows, 23 call barriers and 64 outgoing edges. A third-hop follow-up for nine X27 table-page edges / six seeds is committed at code head b05c5f65121a3e33ab54fada6aa34cf460ec8afb; its first test attempt exposed a fixture-placement NameError, fixed in b05c. Exact-main CI run 46207020893/job 141171945540 is still in progress; no third-hop result is promoted.",
   "blocking_gaps": [
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -50,7 +50,7 @@
     "Upstream source comparison confirms the repository pins NSC-ModManager 2.1.2.1 and NSC-Toolbox 2.1.2.1 (each one commit ahead of its release tag); PC API 2.1.2.1 command 29 TakeOverEnemyProjectiles is present in Windows source but has no proven Switch consumer ABI and is not ported.",
     "Five X20 memory-load address-base registers now have bounded static source-chain tracing pending CI; loaded memory values, object identity, producer ownership, native consumer ABI, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "Five X20 source-load address operands are now traced through bounded GPR definitions: three X0 bases remain entry-unknown; X22 at 0x45b690 reaches ADRP 0x2143000 plus LDR #0x488 (address expression 0x2143488); X19 at 0x1194114 merges MOV X19,X0 with an opaque call. Loaded values, producer/writer identity, BR X2 target, native consumer ABI, ownership/lifecycle and archive precedence remain unresolved.",
-    "FileLoad pointer-state second-hop analyzer/test is committed at code head db7e14875ed0c25d695ba719c9b8cdcb1608ce07, but exact-main CI run 46206193997/job 141169331077 remains in progress. The 24 edge variants and five seed hypotheses come from the prior verified first-hop artifact only; no second-hop write/read result is verified yet."
+    "Third-hop FileLoad pointer-state trace is committed at code head b05c5f65121a3e33ab54fada6aa34cf460ec8afb; exact-main CI run 46207020893/job 141171945540 is in progress after a fixture-placement fix. Second-hop is verified static-only but found no direct table access in five windows; it left 64 edges and 23 call barriers, including nine X27 table-page edges. Global writer census remains incomplete."
   ],
   "proofs": [
     "reports/port_foundation/bootstrap.json",
@@ -134,7 +134,7 @@
     "handoff/evidence_fileload_direct_write_sweeps_20261129.md",
     {
       "id": "native_fileload_pointer_state_second_hop_20261129",
-      "state": "IMPLEMENTED_PENDING_CI",
+      "state": "VERIFIED_STATIC_CI_ONLY",
       "code_head": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
       "first_attempt_run": 46206158065,
       "first_attempt_failure": "missing test import; fixed in db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
@@ -143,6 +143,62 @@
       "source": "tools/portlib/native_fileload_table_cfg.py",
       "test": "tests/test_native_fileload_table_cfg.py",
       "evidence": "handoff/evidence_fileload_pointer_state_second_hop_20261129.md",
+      "limits": {
+        "host_static_only": true,
+        "emulated_arm64": false,
+        "uzuy": false,
+        "gameplay": false,
+        "native_consumer_abi_verified": false,
+        "ownership_lifecycle_verified": false,
+        "callback_lock_async_rollback_unbind_destructor_verified": false,
+        "archive_precedence_verified": false,
+        "global_writer_census_complete": false,
+        "native_hook_added": false,
+        "original_main_modified": false
+      },
+      "run_id": 46206193997,
+      "job_id": 141169331077,
+      "artifact_id": 15287364905,
+      "raw_job_log_inspected": true,
+      "metrics": {
+        "pointer_page_state_edges": 24,
+        "unique_seeds": 5,
+        "windows": 5,
+        "windows_complete": 4,
+        "direct_writes": 0,
+        "direct_reads": 0,
+        "indexed_accesses": 0,
+        "memory_loaded_aliases": 0,
+        "call_barriers": 23,
+        "next_hop_edges": 64,
+        "third_hop_pointer_edges": 9,
+        "third_hop_unique_seeds": 6,
+        "third_hop_targets": {
+          "0x117d2b0": 5,
+          "0x117d194": 4
+        },
+        "incomplete_parent": "0x117cc54"
+      }
+    },
+    {
+      "id": "native_fileload_pointer_state_third_hop_20261129",
+      "state": "IMPLEMENTED_PENDING_CI",
+      "code_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+      "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
+      "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+      "pending_run": 46207020893,
+      "pending_job": 141171945540,
+      "first_attempt_failure": "NameError: name 'code' is not defined; fixed by moving the third-hop synthetic test into its own fixture",
+      "input": {
+        "parent_edges": 64,
+        "pointer_page_edges": 9,
+        "unique_seeds": 6,
+        "target_counts": {
+          "0x117d2b0": 5,
+          "0x117d194": 4
+        },
+        "selected_parent_incomplete_slice_count": 1
+      },
       "limits": {
         "host_static_only": true,
         "emulated_arm64": false,
@@ -5318,43 +5374,72 @@
     "next_action": "Continue the incomplete BSS writer census by resolving the 96 target-page out-of-window edges and three state-budget-exhausted pointer-page references; do not repeat the direct-sweep analyzer."
   },
   "native_fileload_pointer_state_second_hop_20261129": {
-    "state": "IMPLEMENTED_PENDING_CI",
+    "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
-    "parent_head": "f4f8b1df65df0343ce091da277581ec51251f8fd",
     "implementation_commit": "e40d3ed49f3dbf668bb93bfe3496f3523ae41f79",
     "test_import_fix_commit": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
-    "source_blob": "348f9e48a4a65ddad325b0fafc7a52d87de4e5e1",
-    "test_blob": "5556c8e6900c3762c308d5784e5d18e109eb7726",
-    "workflow_blob": "1b8f9f1e6f2fad5572d211d63c76b2b209dd30dc",
-    "evidence_blob_before_sync": "f1b6cbdb13b4c71d64c7f072493dd766fccd8c73",
-    "baseline": {
-      "first_hop_edges": 321,
+    "run_id": 46206193997,
+    "job_id": 141169331077,
+    "conclusion": "success",
+    "raw_job_log_inspected": true,
+    "artifact_id": 15287364905,
+    "artifact_zip_sha256": "a592c2f740511222694f75ce9fa4c8d924e28a266fc536b1df8bdaee091515f6",
+    "report_sha256": "2f3f8a56bd1b4704db46c3cbb2a740561be3a5bbe70ef4154682a7293e61bb22",
+    "report_bytes": 201044654,
+    "metrics": {
       "pointer_page_state_edges": 24,
-      "first_hop_targets": {
-        "0x117d078": 20,
-        "0x117cc54": 4
+      "unique_seeds": 5,
+      "windows": 5,
+      "windows_complete": 4,
+      "direct_writes": 0,
+      "direct_reads": 0,
+      "indexed_accesses": 0,
+      "memory_loaded_aliases": 0,
+      "call_barriers": 23,
+      "next_hop_edges": 64,
+      "third_hop_pointer_edges": 9,
+      "third_hop_unique_seeds": 6,
+      "third_hop_targets": {
+        "0x117d2b0": 5,
+        "0x117d194": 4
       },
-      "unique_second_hop_seeds": 5,
-      "pointer_register": "x27",
-      "pointer_value": "0x4371480",
-      "table_page": "0x4371000",
-      "table_range": [
-        "0x4371800",
-        "0x4371a00"
-      ]
+      "incomplete_parent": "0x117cc54"
+    },
+    "source_sha256s_file": "c5af78709594fe40e4b4e6bf25a40777c4c4fa31d3c190441218cc3690c86ba0"
+  },
+  "native_fileload_pointer_state_third_hop_20261129": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "code_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "parent_head": "e6d29f2ac5dca554315b921baaadde26b6473ff9",
+    "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
+    "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "analyzer_blob": "32cfda8785f6e58bb0f0d914c452cc6a0721b5d8",
+    "test_blob_before_fix": "96b6dbcf1f9854c42a07a54bdc4ef6992e83279d",
+    "test_blob_after_fix": "14e951f8d2b37d3da2a55a11c2e614ba80da6caf",
+    "workflow_blob": "47d91b6f9edb7592f90d51bbf0d04b31c03a5eef",
+    "evidence_blob": "b243f62bdd196b6d019c4abdedd622ab472f85b9",
+    "input": {
+      "parent_edges": 64,
+      "pointer_page_edges": 9,
+      "unique_seeds": 6,
+      "target_counts": {
+        "0x117d2b0": 5,
+        "0x117d194": 4
+      },
+      "selected_parent_incomplete_slice_count": 1
     },
     "ci": {
       "first_attempt": {
-        "run_id": 46206158065,
-        "job_id": 141169213694,
+        "run_id": 46206976318,
+        "job_id": 141171799029,
         "conclusion": "failure",
         "raw_job_log_inspected": true,
-        "error": "NameError: _summarize_target_page_pointer_state_second_hop is not defined; regression import omitted the new helper",
-        "fixed_by_commit": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07"
+        "error": "NameError: name 'code' is not defined; synthetic third-hop block was inserted into run() instead of its own fixture",
+        "fixed_by_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
       },
       "current_attempt": {
-        "run_id": 46206193997,
-        "job_id": 141169331077,
+        "run_id": 46207020893,
+        "job_id": 141171945540,
         "state": "IN_PROGRESS",
         "conclusion": null,
         "raw_job_log_inspected": false,

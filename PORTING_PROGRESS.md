@@ -1755,3 +1755,12 @@ Code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07` (implementation commit `e40
 No native ABI, ownership/lifecycle, callback, lock/unlock, async teardown, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No runtime hook or original-main modification. Keep all three release flags false.
 
 Next: inspect run 46206193997/job 141169331077 and its raw log. If successful, download and inspect the artifact, record exact second-hop direct/indexed accesses and remaining edges, then continue from those actual rows. If failed, repair the logged root cause. Do not rerun the already-PASS first-hop scan or direct sweeps without a source/test/main regression.
+
+
+## 2026-11-29 — FileLoad second-hop verified; third-hop pending
+
+Second-hop exact-main code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07` passed run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`; raw log inspected. Artifact `15287364905`, ZIP SHA-256 `a592c2f740511222694f75ce9fa4c8d924e28a266fc536b1df8bdaee091515f6`, report SHA-256 `2f3f8a56bd1b4704db46c3cbb2a740561be3a5bbe70ef4154682a7293e61bb22` (201,044,654 bytes). Five second-hop windows produced zero direct table reads/writes/indexed accesses/aliases, four complete windows and one 256-state exhaustion; 23 call barriers and 64 outgoing edges. Nine outgoing edges retain X27=`0x4371480`: five to `0x117d2b0` from incomplete parent `0x117cc54`, four to `0x117d194` from complete parent `0x117d078`; six unique seeds.
+
+Third-hop implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`, parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`, follows only those nine edges with six bounded windows. Its first CI run [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed because the synthetic fixture block was placed inside `run()` and referenced local `code`; the raw log was inspected and the fixture was moved into `synthetic_pointer_state_third_hop()` in fix commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Follow-up run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`, is **IN_PROGRESS** at this checkpoint; no third-hop result is verified yet.
+
+No native ABI/ownership/lifecycle/archive precedence, emulated ARM64, Uzuy or gameplay proof. All release flags remain false.

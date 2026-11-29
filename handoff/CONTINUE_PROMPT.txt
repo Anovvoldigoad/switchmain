@@ -3,41 +3,41 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the branch ref directly before every edit. At this checkpoint, the latest code head is `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`; implementation commit `e40d3ed49f3dbf668bb93bfe3496f3523ae41f79` is its parent, and the implementation parent is `f4f8b1df65df0343ce091da277581ec51251f8fd`. A documentation-only sync commit is a child of the code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the branch ref directly before every edit. Latest code head at this checkpoint: `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Third-hop implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`; parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`. Test-fixture repair commit is `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. A documentation-only sync commit is a child of the code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+
+## Verified work already complete
+
+- Direct table write sweeps and first-hop edge slices are verified in earlier runs; do not repeat unless source/test/original-main bytes change.
+- Second-hop pointer-state trace: code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`, run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`, success, raw log inspected. Artifact `15287364905`; report SHA-256 `2f3f8a56bd1b4704db46c3cbb2a740561be3a5bbe70ef4154682a7293e61bb22`. It followed 24 first-hop pointer-state edges into five windows. No direct table read/write/indexed access/alias appeared; four windows completed, one hit 256 states; 23 call barriers and 64 next edges remained.
 
 ## Current engineering slice — PENDING_CI
 
-A bounded second-hop static AArch64 provenance trace is committed:
-- Analyzer: `tools/portlib/native_fileload_table_cfg.py`, blob `348f9e48a4a65ddad325b0fafc7a52d87de4e5e1`.
-- Test: `tests/test_native_fileload_table_cfg.py`, final blob `5556c8e6900c3762c308d5784e5d18e109eb7726`.
-- Workflow: `.github/workflows/verify-fileload-table-direct-writes.yml`, blob `1b8f9f1e6f2fad5572d211d63c76b2b209dd30dc`.
-- Evidence note: `handoff/evidence_fileload_pointer_state_second_hop_20261129.md`.
+Third-hop code is in:
+- `tools/portlib/native_fileload_table_cfg.py`, blob `32cfda8785f6e58bb0f0d914c452cc6a0721b5d8`.
+- `tests/test_native_fileload_table_cfg.py`, final blob `14e951f8d2b37d3da2a55a11c2e614ba80da6caf`.
+- `.github/workflows/verify-fileload-table-direct-writes.yml`, blob `47d91b6f9edb7592f90d51bbf0d04b31c03a5eef`.
+- Evidence: `handoff/evidence_fileload_pointer_state_third_hop_20261129.md`.
 
-The tracer follows only captured out-of-window states retaining a known register address on page `0x4371000`, with 0x100-byte windows, 256 states/window and 128 seeds. It preserves branch paths and source-edge lineage. It does not follow call targets or infer function extents.
-
-Input from the already verified first-hop artifact (run [46204810030](https://github.com/Anovvoldigoad/switchmain/actions/runs/46204810030), job `141164926488`): 321 first-hop next edges; 24 retain X27=`0x4371480`; 20 target `0x117d078`, four target `0x117cc54`; five unique target/state/path seeds. This is input evidence only, not second-hop output.
+It follows only nine second-hop edges retaining X27=`0x4371480`, deduplicated to six target/state/path seeds: five target `0x117d2b0` from incomplete parent `0x117cc54`, four target `0x117d194` from complete `0x117d078`. The incomplete parent must remain marked; no exhaustive-path claim is permitted. One 0x100-byte window/seed, 256 states/window, 128-seed cap, no call-target following.
 
 ### Mandatory next action
 
-Inspect direct push run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`.
-- The preceding run 46206158065/job 141169213694 failed with a test-only NameError (helper import missing); raw log inspected and fixed in commit `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`.
-- Run 46206193997 is still IN_PROGRESS here. Its raw log/artifact are not yet available. Do not mark PASS.
-- If it succeeds, inspect the raw log and download/inspect the artifact; record exact second-hop reads/writes/indexed accesses, seed completeness and remaining edges. Continue only from actual report rows.
-- If it fails, inspect the raw job log and repair the root cause, then rerun.
+Inspect direct push run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`.
+- First attempt [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed with `NameError: name 'code' is not defined` because a synthetic fixture was inserted in `run()`; raw log inspected and corrected in commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`.
+- Current run 46207020893 is IN_PROGRESS; raw log/artifact not available yet.
+- If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. Continue only from actual report rows.
+- If it fails, inspect the raw log and repair the root cause.
 
-Do not repeat the 89 target-page ADRP / 96 first-hop edge scan (run 46204810030) or direct 512-byte sweep proof (run 46197217086) unless analyzer/test/pinned bytes change. The global writer census remains incomplete; three pointer-page state-budget references and remaining edge chains are unresolved.
+Do not repeat first-hop run 46204810030/job 141164926488, second-hop run 46206193997/job 141169331077, or direct sweep run 46197217086/job 141141030843 unless a source/test/original-main regression requires it.
 
-## Verified source pins
+## Research pins
 
-- NSC-ModManager 2.1.2.1: tag `502c38d3ee832509f9ee3951b7d3339826538fec`, current main `276116ebf5ba398a867793cb02ee6c33c0927645`, XfbinParser blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`.
-- NSC-Toolbox 2.1.2.1: tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`, current main `6f780cb6814f07e03c16b3e78d97dde4e4368983`, parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525`. Toolbox exposes Bin2 count / first-chunk behavior not present in ModManager's parser.
-- UltimateStormAPI commit `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`, parent `1c3460573fa70b595e6bfa70e52f83f1c3f74f12`; command 29 Switch Projectiles Target is new, commands 27/28 Start/Stop Deflect existed in the parent. PC Windows x64 code is not Switch ABI.
-- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111`; cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe`; REA `8ff3570430ad682061b7932b9953d45b904cb487`. These are format/offline references only.
+- NSC-ModManager 2.1.2.1 tag `502c38d3ee832509f9ee3951b7d3339826538fec`; parser blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`.
+- NSC-Toolbox 2.1.2.1 tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`; parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525`.
+- UltimateStormAPI 2.1.2.1 commit `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`; command 29 is PC/Windows-specific and not Switch ABI.
+- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111`; cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe`; REA `8ff3570430ad682061b7932b9953d45b904cb487`.
 - Original main Git blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`, 27,701,509 bytes, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
 
 ## Safety invariants
 
-- Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and unmarked Event236.
-- No runtime hook until ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence.
-- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`.
-- Host/static CI is not emulated ARM64, Uzuy or gameplay proof.
+Preserve original main SHA above, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and unmarked Event236. Do not install runtime hooks before ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`. Host/static CI is not emulated ARM64, Uzuy or gameplay proof.
