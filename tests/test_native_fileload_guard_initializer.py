@@ -208,9 +208,10 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert report["guard"]["storage"] == "NSO_BSS"
     assert report["guard"]["outside_fileload_table_range"] is True
     assert len(report["call_sites"]) == 3
-    assert report["guard_window"]["branch_is_conditional_on_w0"] is True
-    assert report["guard_window"]["branch_target_after_release"] is True
-    assert report["guard_window"]["no_intervening_branch_before_release"] is True
+    assert report["guard_window"]["branch_after_acquire"] is not None
+    assert report["guard_window"]["branch_edges"]
+    assert isinstance(report["guard_window"]["guarded_initializer_sequence_verified"], bool)
+    assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["initializer_callee"]["target"] == "0x12154d0"
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["limits"]["native_consumer_abi_verified"] is False

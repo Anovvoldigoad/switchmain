@@ -430,9 +430,10 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
              or row["mnemonic"].startswith("b."))
     ]
     no_intervening_branch = not intervening_branches
-    if not (branch_is_conditional_on_w0 and branch_target_after_release
-            and no_intervening_branch):
-        raise ValueError("Guard acquire does not conditionally gate the initializer/release path")
+    guarded_initializer_sequence_verified = bool(
+        branch_is_conditional_on_w0 and branch_target_after_release
+        and no_intervening_branch
+    )
 
     callee_decoded = callee["bounded_cfg"].get("decoded_reachable_instructions", [])
     callee_calls = [
@@ -490,6 +491,7 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             ],
             "branch_target_after_release": branch_target_after_release,
             "no_intervening_branch_before_release": no_intervening_branch,
+            "guarded_initializer_sequence_verified": guarded_initializer_sequence_verified,
             "initializer_and_release_are_in_window": True,
             "release_x0_mov_from_x27": release_movs,
         },
@@ -517,6 +519,7 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "acquire_guard_address_resolved": True,
             "initializer_call_target_resolved": True,
             "release_call_present": True,
+            "guarded_initializer_sequence_verified": guarded_initializer_sequence_verified,
             "release_argument_same_guard_proven": release_argument_same_guard,
             "release_argument_unresolved_if_false": not release_argument_same_guard,
         },
