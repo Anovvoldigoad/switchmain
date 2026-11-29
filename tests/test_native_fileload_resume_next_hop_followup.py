@@ -10,6 +10,7 @@ from portlib.native_fileload_resume_next_hop_followup import (
     _expect_reject,
     build_followup_seeds,
     inspect,
+    TABLE_END as FOLLOWUP_TABLE_END,
 )
 from portlib.native_fileload_table_cfg import (
     TABLE_END,
@@ -131,6 +132,7 @@ def synthetic_lineage_and_register_rejections():
 
 
 def synthetic_memory_write_boundaries():
+    assert FOLLOWUP_TABLE_END == TABLE_END
     code = bytearray(0x1000)
     put_word(code, 0x40, encode_str64(8, 0, 0x20))
     put_word(code, 0x44, 0xD65F03C0)

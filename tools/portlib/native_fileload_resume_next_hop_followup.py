@@ -8,6 +8,7 @@ from pathlib import Path
 from .native_fileload_next_hop import build_pointer_cells
 from .native_fileload_table_cfg import (
     TABLE_START,
+    TABLE_END,
     _bounded_branch_state_slice,
     _read_image,
     _restore_known_state,

@@ -3,8 +3,8 @@
 Date: 2026-11-29
 Repository: Anovvoldigoad/switchmain
 Branch: port/full-api-v170
-Parent code head: e86b3f078199c46e4eed7806cc9b89c1c5a5a55d
-Initial state: PENDING_CI
+Parent code head: 10c3cd0679e90f8bf15620013f1127ae12ed1e40
+Initial state: PENDING_CI_AFTER_EXACT_MAIN_NAMEERROR
 
 ## Research-first primary sources
 
@@ -49,3 +49,23 @@ The falsifiable output is the exact set of direct table reads/writes, indexed ac
 Synthetic tests cover identical-state/path dedup with retained multi-edge lineage, distinct branch paths, distinct register provenance, aligned/end-exclusive text boundaries, invalid parent roots/pages/budgets, malformed registers, and exact table-write overlap boundaries (TABLE_START, TABLE_END-8, partial TABLE_END-4, below-table and end-exclusive).
 
 The exact-main test verifies the pinned main, both parent report sizes and SHA-256 values, parent summary distributions, all 6053 edge records and the 42 reconstructed signatures. All runtime/ABI flags remain false. No hook, game-byte mutation, Uzuy run or gameplay test is part of this slice.
+
+
+## 2026-11-29 upstream refresh and exact-main failure repair
+
+The research gate was rechecked against live primary repositories before this repair:
+
+- NSC-ModManager latest release remains [2.1.2.1](https://github.com/TheLeonX/NSC-ModManager/releases/tag/2.1.2.1), published 2026-08-30. Tag commit `502c38d3ee832509f9ee3951b7d3339826538fec`; current main `276116ebf5ba398a867793cb02ee6c33c0927645`; parser Git blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`. The release notes explicitly add **Switch Projectiles Target**. Its XFBIN parser keeps BIN2 size as `(BE32[0x24] - 1) * 0x10`.
+- NSC-Toolbox latest release is also [2.1.2.1](https://github.com/TheLeonX/NSC-Toolbox/releases/tag/2.1.2.1), tag commit `789fe96f99cdaa77f952b90b563c6e3f49b6d697`; current main `6f780cb6814f07e03c16b3e78d97dde4e4368983`; parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525`. It retains the PathCount accessor and separately adds `BE32[0x3C] * 4` for `GetFirstChunkIndex`. This is a real PC parser divergence, not a Switch runtime contract.
+- The pinned PC API source was directly re-read at [UltimateStormAPI commit a2d0f220](https://github.com/TheLeonX/UltimateStormAPI/blob/a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc/xinput9_1_0/MovesetPlus.cpp), blob `d7c5dbbebd60415f8d304321f083897658a86146`, against parent `1c3460573fa70b595e6bfa70e52f83f1c3f74f12`, blob `e96af51210e96926a7bdaa70c44b6645f1a2b2b6`. Commands 27/28 (Start/Stop Deflect via `SetProjectileDeflection(player, true/false)`) pre-exist in the parent; command 29 (`TakeOverEnemyProjectiles`) is new in 2.1.2.1. The new implementation uses Windows APIs, PC object offsets, `GetTickCount64`, mutex-protected containers and a 250 ms stale-object window. None is evidence for a Switch hook or portable ABI. Repository `pc_api_source_commit` is already the 2.1.2.1 commit; do not mislabel it as an older pin.
+- REA was checked at [morluto/rea main](https://github.com/morluto/rea), commit `4dafa3a58e0b7d023798bc669142be0b3f259b43`, README blob `d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b`. It is a general reverse-engineering agent, not a CRI CPK format authority.
+- An independent CRI reader was inspected at [PyCriCodecsEx cpk.py](https://github.com/YumYummity/PyCriCodecsEx/blob/e4e28137f3c9516272f2d0e34fdf83bb7e820a51/PyCriCodecsEx/cpk.py), commit `e4e28137f3c9516272f2d0e34fdf83bb7e820a51`, Git blob `b09c4ec36c47fd5c230b2336a4bfe28a9917470c`. It parses the 0x800-byte CPK header/UTF region, seeks TOC offsets from file start, applies a 0x800 base to TOC FileOffset values, and uses ContentOffset plus Align for ITOC streams. This reference does not prove this game's runtime archive precedence.
+- Game input remains the tracked Switch v1.70 `main`, 27,701,509 bytes, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`, Git blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`. The targeted workflow re-hashes this exact file before analysis.
+
+### Exact-main failure and minimal repair
+
+The latest branch head before repair was `10c3cd0679e90f8bf15620013f1127ae12ed1e40`. Push run [46254010192](https://github.com/Anovvoldigoad/switchmain/actions/runs/46254010192), job `141318425455`, completed FAILURE. The raw log confirms that all producer run/job checks, artifact downloads, source manifests, parent-report byte/SHA checks, pinned dependency blob checks and original-main SHA/size checks passed. The analysis then stopped at `inspect()` with `NameError: TABLE_END is not defined`: the analyzer used the upper table bound but imported only `TABLE_START`.
+
+Repair: import `TABLE_END` from the same pinned `native_fileload_table_cfg` module and add a direct regression that imports `TABLE_END` through the follow-up analyzer and compares it to the canonical table bound. Existing synthetic write-overlap boundary tests remain in place. The corrected exact-main run must still determine the 42 child-window metrics; no outcome is predeclared.
+
+Falsifiable next result: the exact-main test either completes all 42 deduplicated target/register/path windows while retaining all 6,053 source edges, or fails with a new concrete trace/test error. This remains bounded host/static analysis only; it does not prove ABI, ownership, callbacks, lifecycle, archive winner, Uzuy or gameplay.

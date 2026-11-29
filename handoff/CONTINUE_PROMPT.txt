@@ -84,3 +84,13 @@ Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 
 ## Corrected next-hop page-domain validation — PENDING_CI
 
 The first targeted run `46249049375` / job `141302800117` failed at the static pointer inventory check. Raw log confirms the parent reports and original main passed all SHA/size checks. The bug was in the new validator: it treated the resumed-loop reference page `0x2143000` as the static pointer-cell value page. The authenticated table report records the latter as `0x4371000`. The source now has separate constants and the test asserts both the valid 214-cell page and rejection of the wrong page. Release guard `46249049294` / job `141302800106` succeeded. Await corrected exact-main CI; do not claim this slice complete yet.
+
+
+## Latest execution — FileLoad next-hop follow-up repair (PENDING_CI)
+
+- Verified branch head before repair: `10c3cd0679e90f8bf15620013f1127ae12ed1e40`.
+- Latest exact-main push run `46254010192`, job `141318425455`, failed after all source/input integrity checks because `TABLE_END` was referenced in the child trace but omitted from the analyzer import list. Raw job log was inspected.
+- Fix: import canonical `TABLE_END` and add an import-binding regression in `tests/test_native_fileload_resume_next_hop_followup.py`. Keep the existing positive/negative/boundary regressions.
+- Research revalidated: NSC-ModManager 2.1.2.1 release adds Switch Projectiles Target; UltimateStormAPI is already pinned at 2.1.2.1, with Start/Stop Deflect commands 27/28 in its parent and new PC-only TakeOverEnemyProjectiles command 29. Do not transfer PC offsets, Win32 pointer probes, mutexes or 250 ms tracking to Switch. NSC-Toolbox's 0x3C BIN2 accessor remains distinct from ModManager's PathCount*0x10 accessor. REA is not a CPK specification; PyCriCodecsEx provides an independent CPK layout reference only.
+- Next: wait for corrected exact-main workflow, inspect raw job log and artifact SHA/size; if success, record exact 42-window metrics and inspect child direct reads/writes, call barriers and outgoing edges before selecting another slice. If failure, fix only the demonstrated root cause.
+- No consumer ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy or gameplay proof. No runtime hook. Preserve original main SHA-256 and all release flags false.

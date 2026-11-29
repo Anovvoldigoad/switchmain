@@ -6719,7 +6719,15 @@
     "original_main_rehashed": false,
     "next": "Inspect HEAD Foundation job log and resolve failures; trace original consumer lifecycle before hooks."
   },
-  "latest_pending_head_ci": null,
+  "latest_pending_head_ci": {
+    "parent_sha": "10c3cd0679e90f8bf15620013f1127ae12ed1e40",
+    "run_id": 46254010192,
+    "job_id": 141318425455,
+    "conclusion": "failure",
+    "raw_job_log_inspected": true,
+    "root_cause": "NameError: TABLE_END is not defined in native_fileload_resume_next_hop_followup.inspect after all pinned input integrity checks passed",
+    "repair": "Import TABLE_END and add a direct import-binding regression; corrected exact-main CI pending"
+  },
   "latest_execution": {
     "date": "2026-11-29",
     "branch_head_before": "015319f1fde5916303239da2ce0903fdc575ca33",
@@ -11811,7 +11819,7 @@
       }
     }
   },
-  "current_head": "015319f1fde5916303239da2ce0903fdc575ca33",
+  "current_head": "10c3cd0679e90f8bf15620013f1127ae12ed1e40",
   "latest_evidence_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
@@ -12785,5 +12793,61 @@
       "raw_job_log_inspected": true,
       "cause": "Static pointer-cell value page 0x4371000 was incorrectly compared with the distinct loop-reference page 0x2143000; corrected with separate constants and a synthetic regression."
     }
+  },
+  "native_fileload_resume_next_hop_followup_20261129": {
+    "state": "PENDING_CI_AFTER_IMPORT_FIX",
+    "parent_head": "10c3cd0679e90f8bf15620013f1127ae12ed1e40",
+    "source": "tools/portlib/native_fileload_resume_next_hop_followup.py",
+    "test": "tests/test_native_fileload_resume_next_hop_followup.py",
+    "workflow": ".github/workflows/verify-fileload-resume-next-hop-followup.yml",
+    "failed_run": 46254010192,
+    "failed_job": 141318425455,
+    "failed_head": "10c3cd0679e90f8bf15620013f1127ae12ed1e40",
+    "raw_job_log_inspected": true,
+    "failure": "NameError: TABLE_END is not defined",
+    "failure_boundary": "Parent run/job checks, authenticated artifact downloads, SHA/size checks, source manifests, dependency blob pins and original-main SHA/size all passed before analyzer execution.",
+    "fix": "Import TABLE_END from native_fileload_table_cfg; test direct import binding against canonical TABLE_END.",
+    "expected_parent_edges": 6053,
+    "expected_unique_target_register_path_signatures": 42,
+    "child_window_bytes": 256,
+    "child_state_cap": 256,
+    "inputs": {
+      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+      "parent_next_hop_report_sha256": "0595f446df98d2b322920c95f40d48b64cb37c457de12833676afa28a58e5ddf",
+      "parent_table_report_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836"
+    },
+    "upstream_research": {
+      "mod_manager_release": "2.1.2.1",
+      "mod_manager_tag": "502c38d3ee832509f9ee3951b7d3339826538fec",
+      "mod_manager_parser_blob": "faf79d588fd8beb3f5761faebedd2252853b2f2b",
+      "toolbox_release": "2.1.2.1",
+      "toolbox_tag": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
+      "toolbox_parser_blob": "86c63708edf2698b5bc1c2a54c0480cce014b525",
+      "pc_api_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
+      "pc_api_movesetplus_blob": "d7c5dbbebd60415f8d304321f083897658a86146",
+      "rea_head": "4dafa3a58e0b7d023798bc669142be0b3f259b43",
+      "rea_readme_blob": "d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b",
+      "cri_reader_commit": "e4e28137f3c9516272f2d0e34fdf83bb7e820a51",
+      "cri_cpk_blob": "b09c4ec36c47fd5c230b2336a4bfe28a9917470c"
+    },
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_verified": false,
+      "lock_unlock_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Run corrected exact-main CI; inspect raw log and authenticated artifact; only then record 42-window metrics and continue remaining pointer-page/out-of-window edges."
   }
 }
