@@ -25,6 +25,7 @@ from portlib.native_fileload_table_cfg import (
     _bounded_branch_slice,
     _summarize_target_page_out_of_window_edges,
     _summarize_target_page_pointer_state_second_hop,
+    _summarize_pointer_page_budget_edge_followups,
     _bounded_branch_state_slice,
     _trace_reference_cfg,
     MAX_BRANCH_SLICE_INSTRUCTIONS,
@@ -1448,6 +1449,113 @@ def synthetic_pointer_state_third_hop():
     )
 
 
+
+def synthetic_pointer_page_budget_edge_followups():
+    code = bytearray(0x100)
+    put_word(code, 0x40, encode_str64(0, 8, 0))
+    put_word(code, 0x44, 0xD65F03C0)  # RET
+    register_state = {
+        "x8": {
+            "address": 0x1000, "dynamic_terms": [],
+            "chain": [{"site": "0x0", "kind": "SYNTHETIC_POINTER_SEED"}],
+        }
+    }
+    edge = {
+        "from": "0x3c", "kind": "unconditional", "target": "0x40",
+        "branch_sites": ["0x3c"], "register_state": register_state,
+    }
+    parent = {
+        "source_reference_site": "0x10", "target_page": "0x1000",
+        "original_reachable_state_count": 256,
+        "original_state_budget_exceeded": True,
+        "slice": {"bounded_slice_complete": False, "out_of_window_edges": [edge]},
+    }
+    report = _summarize_pointer_page_budget_edge_followups(
+        bytes(code), [parent], target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, window_bytes=0x20, max_states=8,
+    )
+    assert report["status"] == "BOUNDED_POINTER_PAGE_BUDGET_EDGE_FOLLOWUPS_STATIC_ONLY"
+    assert report["observed_parent_edge_count"] == 1
+    assert report["unique_seed_count"] == 1
+    assert report["selected_seed_count"] == 1
+    assert report["selected_parent_incomplete_slice_count"] == 1
+    assert report["stateful_slice_complete_count"] == 1
+    assert report["direct_table_write_candidate_count"] == 1
+    assert report["direct_table_write_candidates"][0]["site"] == "0x40"
+    assert report["selected_seed_windows_complete"] is True
+    assert report["selected_seed_paths_exhaustive"] is False
+    assert report["call_targets_followed"] is False
+    assert report["function_extents_verified"] is False
+
+    duplicate_parent = dict(parent)
+    duplicate_parent["source_reference_site"] = "0x20"
+    duplicate = _summarize_pointer_page_budget_edge_followups(
+        bytes(code), [parent, duplicate_parent],
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, window_bytes=0x20, max_states=8,
+    )
+    assert duplicate["unique_seed_count"] == 1
+    assert duplicate["selected_parent_incomplete_slice_count"] == 2
+    assert len(duplicate["stateful_slices"][0]["source_edges"]) == 2
+
+    bad_parent = dict(parent)
+    bad_parent["slice"] = {
+        "bounded_slice_complete": False,
+        "out_of_window_edges": [
+            {**edge, "target": None}, {**edge, "target": "0x41"},
+        ],
+    }
+    bad = _summarize_pointer_page_budget_edge_followups(
+        bytes(code), [bad_parent], target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, window_bytes=0x20, max_states=8,
+    )
+    assert bad["missing_target_edge_count"] == 1
+    assert bad["invalid_target_count"] == 1
+    assert bad["stateful_slice_count"] == 0
+    assert bad["selected_seed_windows_complete"] is False
+
+    budget_code = bytearray(0x100)
+    put_word(budget_code, 0x40, 0xD65F03C0)
+    put_word(budget_code, 0x60, 0xD65F03C0)
+    budget_parent = dict(parent)
+    budget_parent["slice"] = {
+        "bounded_slice_complete": False,
+        "out_of_window_edges": [
+            {**edge, "target": "0x40"},
+            {**edge, "from": "0x50", "target": "0x60",
+             "branch_sites": ["0x50"]},
+        ],
+    }
+    limited = _summarize_pointer_page_budget_edge_followups(
+        bytes(budget_code), [budget_parent],
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000}, window_bytes=0x20,
+        max_states=8, max_seeds=1,
+    )
+    assert limited["unique_seed_count"] == 2
+    assert limited["selected_seed_count"] == 1
+    assert limited["seed_budget_exceeded"] is True
+    assert limited["selected_seed_paths_exhaustive"] is False
+
+    expect_reject(
+        lambda: _summarize_pointer_page_budget_edge_followups(
+            bytes(code), [parent], max_seeds=0,
+        ),
+        "zero pointer-page follow-up seed budget",
+    )
+    malformed_parent = dict(parent)
+    malformed_parent["slice"] = {
+        "bounded_slice_complete": False,
+        "out_of_window_edges": [{**edge, "register_state": []}],
+    }
+    expect_reject(
+        lambda: _summarize_pointer_page_budget_edge_followups(
+            bytes(code), [malformed_parent],
+        ),
+        "malformed pointer-page follow-up register state",
+    )
+
+
 def synthetic_table_write_footprints():
     def build():
         return {
@@ -1614,6 +1722,7 @@ def run(main, output):
     synthetic_bounded_branch_state_slices()
     synthetic_pointer_state_second_hop()
     synthetic_pointer_state_third_hop()
+    synthetic_pointer_page_budget_edge_followups()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1675,7 +1784,7 @@ def run(main, output):
     assert direct["complete_target_page_direct_writer_census"] is False
     assert direct["complete_global_writer_census"] is False
     assert direct["pointer_alias_trace_complete"] is False
-    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
+    assert "pointer_page_budget_followups_are_bounded_two_windows_only" in (
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in (
@@ -1721,6 +1830,9 @@ def run(main, output):
     assert cfg["reference_budget_exceeded"] is False
     assert report["pointer_page_sampling"] == []
     assert report["analysis_scope"]["pointer_page_sampling_is_exhaustive"] is True
+    assert report["analysis_scope"]["pointer_page_budget_edge_followups_sliced"] is True
+    assert report["analysis_scope"]["pointer_page_budget_edge_followups_bounded_one_additional_window"] is True
+    assert report["analysis_scope"]["pointer_page_budget_edge_followups_paths_exhaustive"] is False
     assert report["analysis_scope"]["all_candidate_references_selected"] is True
     assert report["analysis_scope"]["bounded_window_traces_complete"] is (
         cfg["bounded_in_window_cfg_complete"]
@@ -1789,6 +1901,7 @@ def run(main, output):
     edge_context = report["target_page_out_of_window_edge_context"]
     second_hop = report["target_page_pointer_state_second_hop"]
     third_hop = report["target_page_pointer_state_third_hop"]
+    budget_followups = report["pointer_page_budget_edge_followups"]
     assert second_hop["status"] == "BOUNDED_POINTER_STATE_SECOND_HOP_STATIC_ONLY"
     assert second_hop["pointer_value_pages"] == [hex(TABLE_PAGE)]
     assert second_hop["pointer_page_state_edge_count"] == 24
@@ -1831,6 +1944,35 @@ def run(main, output):
     assert third_hop["next_hop_edge_count"] == len(third_hop["next_hop_edges"])
     assert all(row["pointer_page_registers"] for row in third_hop["stateful_slices"])
     assert third_hop["selected_seed_paths_exhaustive"] is False
+    assert budget_followups["status"] == "BOUNDED_POINTER_PAGE_BUDGET_EDGE_FOLLOWUPS_STATIC_ONLY"
+    assert budget_followups["observed_parent_edge_count"] == 37
+    assert budget_followups["unique_seed_count"] == 37
+    assert budget_followups["selected_seed_count"] == 37
+    assert budget_followups["selected_parent_incomplete_slice_count"] == 3
+    assert budget_followups["missing_target_edge_count"] == 0
+    assert budget_followups["invalid_target_count"] == 0
+    assert budget_followups["stateful_slice_count"] == 37
+    assert budget_followups["direct_table_write_candidate_count"] == len(
+        budget_followups["direct_table_write_candidates"]
+    )
+    assert budget_followups["direct_table_read_candidate_count"] == len(
+        budget_followups["direct_table_read_candidates"]
+    )
+    assert budget_followups["indexed_table_access_candidate_count"] == len(
+        budget_followups["indexed_table_access_candidates"]
+    )
+    assert budget_followups["memory_loaded_alias_count"] == len(
+        budget_followups["memory_loaded_aliases"]
+    )
+    assert budget_followups["call_barrier_count"] == len(
+        budget_followups["call_barriers"]
+    )
+    assert budget_followups["next_hop_edge_count"] == len(
+        budget_followups["next_hop_edges"]
+    )
+    assert budget_followups["selected_seed_paths_exhaustive"] is False
+    assert all(row["slice"]["seed_register_count"] >= 1
+               for row in budget_followups["stateful_slices"])
     assert third_hop["global_writer_census_complete"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
     assert report["limits"]["ownership_lifecycle_verified"] is False
@@ -1909,11 +2051,12 @@ def run(main, output):
     } >= {("0xcd660c", "0x12f3720")}
     assert direct["complete_target_page_direct_writer_census"] is False
     assert direct["complete_global_writer_census"] is False
-    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
+    assert "pointer_page_budget_followups_are_bounded_two_windows_only" in (
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in direct["global_census_blockers"]
-    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
+    assert "pointer_page_state_budget_not_resolved_by_followups" in direct["global_census_blockers"]
+    assert "pointer_page_budget_followups_are_bounded_two_windows_only" in (
         direct["global_census_blockers"]
     )
     disassembly = report["target_page_counted_loop_disassembly"]
@@ -1979,6 +2122,12 @@ def run(main, output):
         "third_hop_writes", third_hop["direct_table_write_candidate_count"],
         "third_hop_next_edges", third_hop["next_hop_edge_count"],
         "third_hop_paths_exhaustive", third_hop["selected_seed_paths_exhaustive"],
+        "pointer_budget_followup_seeds", budget_followups["selected_seed_count"],
+        "pointer_budget_followup_complete", budget_followups["stateful_slice_complete_count"],
+        "pointer_budget_followup_writes", budget_followups["direct_table_write_candidate_count"],
+        "pointer_budget_followup_reads", budget_followups["direct_table_read_candidate_count"],
+        "pointer_budget_followup_next_edges", budget_followups["next_hop_edge_count"],
+        "pointer_budget_followup_paths_exhaustive", budget_followups["selected_seed_paths_exhaustive"],
         "global_state_budget_refs", direct["global_state_budget_reference_count"],
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),

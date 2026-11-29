@@ -2875,6 +2875,199 @@ def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=T
     }
 
 
+
+def _summarize_pointer_page_budget_edge_followups(
+        text, parent_slices, target_start=TABLE_START, target_end=TABLE_END,
+        pointer_cells=None, pointer_value_pages=None,
+        window_bytes=DEFAULT_WINDOW_BYTES, max_states=DEFAULT_MAX_STATES,
+        max_seeds=64):
+    """Follow one bounded stateful window from each recorded budget-slice edge."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if not isinstance(parent_slices, list):
+        raise ValueError("Pointer-page budget parent slices must be a list")
+    if (not isinstance(target_start, int) or isinstance(target_start, bool)
+            or not isinstance(target_end, int) or isinstance(target_end, bool)
+            or target_start < 0 or target_end <= target_start):
+        raise ValueError("Pointer-page budget follow-up target range is invalid")
+    if (not isinstance(window_bytes, int) or isinstance(window_bytes, bool)
+            or window_bytes < 4 or (window_bytes & 3)
+            or window_bytes > MAX_BRANCH_SLICE_WINDOW_BYTES):
+        raise ValueError("Pointer-page budget follow-up window is invalid")
+    if (not isinstance(max_states, int) or isinstance(max_states, bool)
+            or max_states <= 0 or max_states > MAX_BRANCH_SLICE_INSTRUCTIONS):
+        raise ValueError("Pointer-page budget follow-up state budget is invalid")
+    if (not isinstance(max_seeds, int) or isinstance(max_seeds, bool)
+            or max_seeds <= 0 or max_seeds > 128):
+        raise ValueError("Pointer-page budget follow-up seed budget is invalid")
+    pointer_cells = {} if pointer_cells is None else pointer_cells
+    if not isinstance(pointer_cells, dict):
+        raise ValueError("Static pointer cells must be a mapping")
+    pages = (
+        {_target_page(target_start)} if pointer_value_pages is None
+        else set(pointer_value_pages)
+    )
+    if any(not isinstance(page, int) or isinstance(page, bool) or page < 0
+           or (page & 0xFFF) for page in pages):
+        raise ValueError("Pointer-page budget alias pages must be page-aligned")
+
+    seeds = {}
+    observed_edge_count = 0
+    missing_target_edge_count = 0
+    invalid_targets = []
+    for parent in parent_slices:
+        if (not isinstance(parent, dict)
+                or not isinstance(parent.get("source_reference_site"), str)
+                or not isinstance(parent.get("target_page"), str)
+                or not isinstance(parent.get("slice"), dict)):
+            raise ValueError("Malformed pointer-page budget parent slice")
+        parent_slice = parent["slice"]
+        edge_rows = parent_slice.get("out_of_window_edges")
+        if not isinstance(edge_rows, list):
+            raise ValueError("Pointer-page budget parent edge list is missing")
+        parent_complete = parent_slice.get("bounded_slice_complete") is True
+        for edge in edge_rows:
+            observed_edge_count += 1
+            if (not isinstance(edge, dict) or not isinstance(edge.get("from"), str)
+                    or not isinstance(edge.get("kind"), str)
+                    or not isinstance(edge.get("branch_sites"), list)
+                    or any(not isinstance(site, str) for site in edge["branch_sites"])):
+                raise ValueError("Malformed pointer-page budget edge")
+            known = _restore_known_state(edge.get("register_state"))
+            target_value = edge.get("target")
+            if target_value is None:
+                missing_target_edge_count += 1
+                continue
+            if not isinstance(target_value, str):
+                raise ValueError("Pointer-page budget edge target must be hexadecimal text")
+            try:
+                target = int(target_value, 16)
+            except ValueError as error:
+                raise ValueError("Pointer-page budget edge target is not hexadecimal") from error
+            if target < 0 or (target & 3) or target + 4 > len(text):
+                invalid_targets.append({
+                    "source_reference_site": parent["source_reference_site"],
+                    "from": edge["from"], "target": target_value,
+                    "reason": "unaligned_or_outside_text",
+                })
+                continue
+            path = tuple(edge["branch_sites"])
+            key = (target, _state_signature(known, bool(path)), path)
+            source_edge = {
+                "parent_reference_site": parent["source_reference_site"],
+                "parent_target_page": parent["target_page"],
+                "parent_reachable_state_count": parent.get("original_reachable_state_count"),
+                "parent_state_budget_exceeded": parent.get("original_state_budget_exceeded"),
+                "parent_slice_complete": parent_complete,
+                "from": edge["from"], "kind": edge["kind"], "target": target_value,
+            }
+            if key not in seeds:
+                seeds[key] = {
+                    "target": target, "known": known,
+                    "branch_sites": list(path), "source_edges": [],
+                }
+            if source_edge not in seeds[key]["source_edges"]:
+                seeds[key]["source_edges"].append(source_edge)
+
+    ordered_seeds = sorted(seeds.values(), key=lambda row: (
+        row["target"], tuple(row["branch_sites"]),
+        tuple((edge["parent_reference_site"], edge["from"], edge["kind"])
+              for edge in row["source_edges"]),
+    ))
+    seed_budget_exceeded = len(ordered_seeds) > max_seeds
+    selected_seeds = ordered_seeds[:max_seeds]
+    stateful_slices = []
+    writes, reads, indexed, aliases, ambiguous, calls, next_edges = (
+        [], [], [], [], [], [], []
+    )
+    for seed in selected_seeds:
+        branch_slice = _bounded_branch_state_slice(
+            text, seed["target"], seed["known"],
+            target_start=target_start, target_end=target_end,
+            pointer_cells=pointer_cells, pointer_value_pages=pages,
+            window_bytes=window_bytes, max_states=max_states,
+        )
+        item = {
+            "target": _hex(seed["target"]),
+            "branch_sites": seed["branch_sites"],
+            "source_edges": seed["source_edges"],
+            "slice": branch_slice,
+        }
+        stateful_slices.append(item)
+        for row in branch_slice["direct_table_write_candidates"]:
+            writes.append({"followup_target": item["target"],
+                           "source_edges": item["source_edges"], **row})
+        for row in branch_slice["direct_table_read_candidates"]:
+            reads.append({"followup_target": item["target"],
+                          "source_edges": item["source_edges"], **row})
+        for row in branch_slice["indexed_table_access_candidates"]:
+            indexed.append({"followup_target": item["target"],
+                            "source_edges": item["source_edges"], **row})
+        for row in branch_slice["memory_loaded_aliases"]:
+            aliases.append({"followup_target": item["target"],
+                            "source_edges": item["source_edges"], **row})
+        for row in branch_slice["ambiguous_pointer_loads"]:
+            ambiguous.append({"followup_target": item["target"],
+                              "source_edges": item["source_edges"], **row})
+        calls.extend({"followup_target": item["target"], **row}
+                     for row in branch_slice["call_barriers"])
+        next_edges.extend({"followup_target": item["target"],
+                           "source_edges": item["source_edges"], **row}
+                          for row in branch_slice["out_of_window_edges"])
+
+    complete_count = sum(
+        item["slice"]["bounded_slice_complete"] for item in stateful_slices
+    )
+    selected_parent_incomplete = {
+        edge["parent_reference_site"]
+        for item in stateful_slices for edge in item["source_edges"]
+        if edge["parent_slice_complete"] is not True
+    }
+    windows_complete = (
+        bool(selected_seeds) and not seed_budget_exceeded
+        and not invalid_targets and missing_target_edge_count == 0
+        and complete_count == len(stateful_slices)
+    )
+    paths_exhaustive = (
+        windows_complete and not selected_parent_incomplete
+        and len(selected_seeds) == len(ordered_seeds)
+    )
+    return {
+        "status": "BOUNDED_POINTER_PAGE_BUDGET_EDGE_FOLLOWUPS_STATIC_ONLY",
+        "observed_parent_edge_count": observed_edge_count,
+        "unique_seed_count": len(ordered_seeds),
+        "selected_seed_count": len(selected_seeds),
+        "seed_budget": max_seeds,
+        "seed_budget_exceeded": seed_budget_exceeded,
+        "missing_target_edge_count": missing_target_edge_count,
+        "invalid_target_count": len(invalid_targets),
+        "invalid_targets": invalid_targets,
+        "selected_parent_incomplete_slice_count": len(selected_parent_incomplete),
+        "stateful_slice_count": len(stateful_slices),
+        "stateful_slice_complete_count": complete_count,
+        "selected_seed_windows_complete": windows_complete,
+        "selected_seed_paths_exhaustive": paths_exhaustive,
+        "direct_table_write_candidate_count": len(writes),
+        "direct_table_write_candidates": writes,
+        "direct_table_read_candidate_count": len(reads),
+        "direct_table_read_candidates": reads,
+        "indexed_table_access_candidate_count": len(indexed),
+        "indexed_table_access_candidates": indexed,
+        "memory_loaded_alias_count": len(aliases),
+        "memory_loaded_aliases": aliases,
+        "ambiguous_pointer_load_count": len(ambiguous),
+        "ambiguous_pointer_loads": ambiguous,
+        "call_barrier_count": len(calls),
+        "call_barriers": calls,
+        "next_hop_edge_count": len(next_edges),
+        "next_hop_edges": next_edges,
+        "stateful_slices": stateful_slices,
+        "call_targets_followed": False,
+        "function_extents_verified": False,
+        "runtime_values_verified": False,
+    }
+
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -2952,6 +3145,11 @@ def inspect(nso):
         }
         for row in pointer_page_budget_refs
     ]
+    pointer_page_budget_edge_followups = _summarize_pointer_page_budget_edge_followups(
+        text, pointer_page_budget_stateful_slices,
+        pointer_cells=pointer_cells,
+        pointer_value_pages={_target_page(TABLE_START)},
+    )
     pointer_page_budget_basic_block_slices = [
         {
             "source_reference_site": row["site"],
@@ -3044,6 +3242,21 @@ def inspect(nso):
             for row in pointer_page_budget_stateful_slices
         ),
     }
+    direct_table_write_footprints["pointer_page_budget_edge_followups"] = {
+        "observed_parent_edge_count": pointer_page_budget_edge_followups["observed_parent_edge_count"],
+        "unique_seed_count": pointer_page_budget_edge_followups["unique_seed_count"],
+        "selected_seed_count": pointer_page_budget_edge_followups["selected_seed_count"],
+        "selected_parent_incomplete_slice_count": pointer_page_budget_edge_followups["selected_parent_incomplete_slice_count"],
+        "stateful_slice_complete_count": pointer_page_budget_edge_followups["stateful_slice_complete_count"],
+        "direct_table_write_candidate_count": pointer_page_budget_edge_followups["direct_table_write_candidate_count"],
+        "direct_table_read_candidate_count": pointer_page_budget_edge_followups["direct_table_read_candidate_count"],
+        "indexed_table_access_candidate_count": pointer_page_budget_edge_followups["indexed_table_access_candidate_count"],
+        "memory_loaded_alias_count": pointer_page_budget_edge_followups["memory_loaded_alias_count"],
+        "call_barrier_count": pointer_page_budget_edge_followups["call_barrier_count"],
+        "next_hop_edge_count": pointer_page_budget_edge_followups["next_hop_edge_count"],
+        "selected_seed_windows_complete": pointer_page_budget_edge_followups["selected_seed_windows_complete"],
+        "selected_seed_paths_exhaustive": pointer_page_budget_edge_followups["selected_seed_paths_exhaustive"],
+    }
     if not target_page_out_of_window_edge_context["context_complete"]:
         direct_table_write_footprints["global_census_blockers"].append(
             "target_page_out_of_window_edge_context_incomplete"
@@ -3066,11 +3279,17 @@ def inspect(nso):
             "target_page_out_of_window_edge_register_state_missing"
         )
     direct_table_write_footprints["global_census_blockers"].append(
-        "pointer_page_budget_followups_are_bounded_one_hop_only"
+        "pointer_page_budget_followups_are_bounded_two_windows_only"
     )
-    direct_table_write_footprints["global_census_blockers"].append(
-        "pointer_page_state_budget_not_resolved_by_structure_slices"
-    )
+    if (pointer_page_budget_edge_followups["next_hop_edge_count"]
+            or not pointer_page_budget_edge_followups["selected_seed_windows_complete"]):
+        direct_table_write_footprints["global_census_blockers"].append(
+            "pointer_page_budget_followup_edges_remain"
+        )
+    if not pointer_page_budget_edge_followups["selected_seed_paths_exhaustive"]:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "pointer_page_state_budget_not_resolved_by_followups"
+        )
     if not target_page_pointer_state_second_hop["selected_seed_paths_exhaustive"]:
         direct_table_write_footprints["global_census_blockers"].append(
             "target_page_pointer_state_second_hop_not_exhaustive"
@@ -3141,6 +3360,7 @@ def inspect(nso):
         "pointer_page_budget_reference_disassembly": pointer_page_budget_disassembly,
         "pointer_page_budget_basic_block_slices": pointer_page_budget_basic_block_slices,
         "pointer_page_budget_stateful_slices": pointer_page_budget_stateful_slices,
+        "pointer_page_budget_edge_followups": pointer_page_budget_edge_followups,
         "target_page_out_of_window_edge_context": target_page_out_of_window_edge_context,
         "target_page_pointer_state_second_hop": target_page_pointer_state_second_hop,
         "target_page_pointer_state_third_hop": target_page_pointer_state_third_hop,
@@ -3177,6 +3397,11 @@ def inspect(nso):
             "pointer_page_budget_state_propagated": any(
                 row["slice"]["register_state_propagated"]
                 for row in pointer_page_budget_stateful_slices
+            ),
+            "pointer_page_budget_edge_followups_sliced": True,
+            "pointer_page_budget_edge_followups_bounded_one_additional_window": True,
+            "pointer_page_budget_edge_followups_paths_exhaustive": (
+                pointer_page_budget_edge_followups["selected_seed_paths_exhaustive"]
             ),
             "pointer_page_state_budget_resolved": False,
             "direct_and_authenticated_calls_are_clobber_barriers": True,
