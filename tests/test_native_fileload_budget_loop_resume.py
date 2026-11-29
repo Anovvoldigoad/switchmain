@@ -67,10 +67,10 @@ def synthetic_positive_negative_boundaries():
     assert last_full["direct_table_write_candidates"][0]["effective_address"] == hex(TABLE_END - 8)
 
     below = resume_reference(synthetic_text(TABLE_START - 8), 0, max_states=16)
-    assert below["direct_table_write_candidate_count"] == 0
+    assert len(below["direct_table_write_candidates"]) == 0
 
     end_exclusive = resume_reference(synthetic_text(TABLE_END), 0, max_states=16)
-    assert end_exclusive["direct_table_write_candidate_count"] == 0
+    assert len(end_exclusive["direct_table_write_candidates"]) == 0
 
     partial_overlap = resume_reference(synthetic_text(TABLE_END - 4), 0, max_states=16)
     assert len(partial_overlap["direct_table_write_candidates"]) == 1
@@ -79,7 +79,7 @@ def synthetic_positive_negative_boundaries():
     wrong_page = resume_reference(
         synthetic_text(page=(TABLE_START & ~0xFFF) + 0x1000), 0, max_states=16
     )
-    assert wrong_page["direct_table_write_candidate_count"] == 0
+    assert len(wrong_page["direct_table_write_candidates"]) == 0
 
     exhausted = resume_reference(synthetic_text(TABLE_START), 0, max_states=1)
     assert exhausted["instruction_budget_exceeded"] is True
