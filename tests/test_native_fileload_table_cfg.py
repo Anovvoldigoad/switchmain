@@ -1519,7 +1519,7 @@ def run(main, output):
     assert direct["complete_target_page_direct_writer_census"] is False
     assert direct["complete_global_writer_census"] is False
     assert direct["pointer_alias_trace_complete"] is False
-    assert "target_page_out_of_window_edges_not_register_traced" in (
+    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in (
@@ -1702,7 +1702,7 @@ def run(main, output):
     } >= {("0xcd660c", "0x12f3720")}
     assert direct["complete_target_page_direct_writer_census"] is False
     assert direct["complete_global_writer_census"] is False
-    assert "target_page_out_of_window_edges_not_register_traced" in (
+    assert "pointer_page_budget_followups_are_bounded_one_hop_only" in (
         direct["global_census_blockers"]
     )
     assert "pointer_page_state_budget_exhausted" in direct["global_census_blockers"]
