@@ -6,6 +6,7 @@ import struct
 from pathlib import Path
 
 from portlib.native_fileload_table_cfg import (
+    TABLE_END,
     TABLE_START,
     _bounded_branch_state_slice,
 )
