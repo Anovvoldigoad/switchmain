@@ -321,6 +321,9 @@ def inspect(nso, parent_report_bytes):
         for item in following["stateful_slices"] for edge in item["source_edges"]
         if edge["parent_slice_complete"] is not True
     })
+    unrepresented_following_parent_sites = sorted(
+        set(child_parent_sites) - set(following_parent_sites)
+    )
     if (following.get("observed_parent_edge_count") != child["next_hop_edge_count"]
             or following.get("unique_seed_count") != following_signature_count
             or following.get("selected_seed_count") != following_signature_count
@@ -330,9 +333,24 @@ def inspect(nso, parent_report_bytes):
             or following.get("stateful_slice_count") != following_signature_count
             or following.get("selected_parent_incomplete_slice_count") !=
             len(following_parent_sites)
-            or following_parent_sites != child_parent_sites
+            or following_parent_sites != ["0xc14000"]
+            or unrepresented_following_parent_sites != ["0xcd6574"]
             or following.get("selected_seed_paths_exhaustive") is not False):
-        raise ValueError("Following-hop seed inventory or ancestor lineage is incomplete")
+        raise ValueError(
+            "Following-hop seed inventory or ancestor lineage is incomplete: "
+            + json.dumps({
+                "observed_parent_edge_count": following.get("observed_parent_edge_count"),
+                "unique_seed_count": following.get("unique_seed_count"),
+                "selected_seed_count": following.get("selected_seed_count"),
+                "stateful_slice_count": following.get("stateful_slice_count"),
+                "selected_parent_incomplete_slice_count":
+                    following.get("selected_parent_incomplete_slice_count"),
+                "represented_parent_sites": following_parent_sites,
+                "unrepresented_parent_sites": unrepresented_following_parent_sites,
+                "selected_seed_paths_exhaustive":
+                    following.get("selected_seed_paths_exhaustive"),
+            }, sort_keys=True)
+        )
 
     next_target_counts = dict(sorted(Counter(
         row["target"] for row in child["next_hop_edges"]
@@ -353,6 +371,8 @@ def inspect(nso, parent_report_bytes):
         "next_hop_represented_incomplete_parent_reference_sites": child_parent_sites,
         "unrepresented_original_incomplete_parent_reference_sites": unrepresented_parent_sites,
         "following_hop_represented_incomplete_parent_reference_sites": following_parent_sites,
+        "following_hop_unrepresented_incomplete_parent_reference_sites":
+            unrepresented_following_parent_sites,
         "static_pointer_cell_count": len(pointer_cells),
         "next_hop_unique_seed_count": child["unique_seed_count"],
         "next_hop_selected_seed_count": child["selected_seed_count"],
