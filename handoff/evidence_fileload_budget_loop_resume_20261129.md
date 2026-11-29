@@ -65,3 +65,14 @@ Synthetic AArch64 cases cover:
 ## Safety boundary
 
 This is a read-only host/static proof. It does not establish function identity/extent, runtime pointer values, native consumer ABI, object type, callbacks, ownership/lifetime, lock/unlock, async completion, rollback, unbind/destructor, CPK archive precedence, emulated ARM64 analyzer execution, Uzuy or gameplay. No runtime hook is added. Keep full_moddingapi=false, ready_for_gameplay_test=false and emulator_tested=false. Preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236.
+
+
+## Iteration 1 result — higher state cap without history merge
+
+- Code head 1fc7daf189d284ad82340d82f7bd19425ca04575; run 46227530695, job 141235830428, COMPLETED SUCCESS; raw log inspected.
+- The three 4096-state slices still exhausted their budgets: 12,288 states total, zero direct table reads/writes, seven call barriers and 647 out-of-window edges. Artifact 15297190016, ZIP SHA-256 797a9b48070dbbc0b4afa39bbb75d3108481efeda340f902d25820f611f1629c.
+- This falsifies the hypothesis that a larger per-loop cap alone closes the three windows. The 647 edge records show repeated path-history variants (notably 226 identical 0xab43e8 -> 0xab43ec fallthrough records with the same X8 state), motivating a semantics-preserving exact-state branch-history join.
+
+## Iteration 2 — exact-state branch-history join
+
+The bounded CFG helper now has an opt-in merge mode. It merges only states with identical PC, register address/dynamic-term values, exact provenance chains, and branch-reachable class; different register values or provenance chains remain separate. Branch history is diagnostic only, so one concrete path witness is retained and the output explicitly marks branch-path enumeration as non-exhaustive. The default remains false, preserving all existing analyzers and reports. This mode is used only by the three targeted budget-loop continuations.

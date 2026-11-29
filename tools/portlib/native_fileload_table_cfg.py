@@ -1857,8 +1857,13 @@ def _bounded_branch_slice(text, site, window_bytes=DEFAULT_WINDOW_BYTES,
 def _bounded_branch_state_slice(
         text, site, initial_known, target_start=TABLE_START, target_end=TABLE_END,
         pointer_cells=None, pointer_value_pages=None,
-        window_bytes=DEFAULT_WINDOW_BYTES, max_states=256):
-    """Propagate address provenance through one bounded edge window only."""
+        window_bytes=DEFAULT_WINDOW_BYTES, max_states=256,
+        merge_branch_histories=False):
+    """Propagate address provenance through one bounded edge window only.
+
+    Optional branch-history merging deduplicates only identical register/provenance
+    states; it does not merge different address states or claim exhaustive paths.
+    """
     if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
         raise ValueError("AArch64 text must contain complete instructions")
     if (not isinstance(site, int) or isinstance(site, bool) or site < 0
@@ -1875,6 +1880,8 @@ def _bounded_branch_state_slice(
     if (not isinstance(max_states, int) or isinstance(max_states, bool)
             or max_states <= 0 or max_states > MAX_BRANCH_SLICE_INSTRUCTIONS):
         raise ValueError("State-slice budget is invalid")
+    if not isinstance(merge_branch_histories, bool):
+        raise ValueError("Branch-history merge mode must be boolean")
     known_seed = _restore_known_state(initial_known)
     pointer_cells = {} if pointer_cells is None else pointer_cells
     if not isinstance(pointer_cells, dict):
@@ -1902,9 +1909,10 @@ def _bounded_branch_state_slice(
     malformed = {}
     budget_exceeded = False
 
-    def add_outside(source_pc, kind, target, state, path):
+    def add_outside(source_pc, kind, target, state, path, state_key):
         signature = _state_signature(state, bool(path))
-        outside[(source_pc, kind, target, tuple(path), signature)] = {
+        path_key = state_key if merge_branch_histories else tuple(path)
+        outside[(source_pc, kind, target, path_key, signature)] = {
             "from": _hex(source_pc), "kind": kind,
             "target": _hex(target) if target is not None else None,
             "branch_sites": list(path), "register_state": _clone_known(state),
@@ -1916,8 +1924,9 @@ def _bounded_branch_state_slice(
             continue
         state_key = (
             current_pc, _state_signature(current_known, bool(branch_sites)),
-            tuple(branch_sites),
+            () if merge_branch_histories else tuple(branch_sites),
         )
+        branch_key = state_key if merge_branch_histories else tuple(branch_sites)
         if state_key in visited:
             continue
         if len(visited) >= max_states:
@@ -1976,13 +1985,13 @@ def _bounded_branch_state_slice(
                 if terms:
                     row["dynamic_index_terms"] = terms
                     indexed[(row["site"], operand_index, direction,
-                             row["base_plus_displacement"], tuple(branch_sites))] = row
+                             row["base_plus_displacement"], branch_key)] = row
                 else:
                     row["effective_address"] = _hex(address)
                     row["read_registers"] = read_names
                     row["written_registers"] = written_names
                     direct[(row["site"], operand_index, direction,
-                            row["effective_address"], tuple(branch_sites))] = row
+                            row["effective_address"], branch_key)] = row
 
             if (direction == "read" and width == 8 and not index and not terms
                     and instruction.mnemonic.lower() in {"ldr", "ldur"}
@@ -2027,7 +2036,7 @@ def _bounded_branch_state_slice(
                             else "missing_or_unsupported_static_value"
                         ),
                     }
-                    ambiguous[(row["site"], row["cell_address"], tuple(branch_sites))] = row
+                    ambiguous[(row["site"], row["cell_address"], branch_key)] = row
 
         if not _update_known(instruction, text, current_pc, next_known):
             next_known = _zero_register_state()
@@ -2065,7 +2074,7 @@ def _bounded_branch_state_slice(
                     if target is not None and site <= target < window_end and not (target & 3):
                         queue.append((target, _zero_register_state(), branch_sites))
                     elif target is not None:
-                        add_outside(current_pc, kind, target, _zero_register_state(), branch_sites)
+                        add_outside(current_pc, kind, target, _zero_register_state(), branch_sites, state_key)
             continue
 
         for kind, target in edges:
@@ -2092,7 +2101,7 @@ def _bounded_branch_state_slice(
                     "from": _hex(current_pc), "kind": kind, "target": _hex(target),
                 }
             else:
-                add_outside(current_pc, kind, target, next_known, next_branches)
+                add_outside(current_pc, kind, target, next_known, next_branches, state_key)
 
     direct_rows = sorted(direct.values(), key=lambda row: (
         int(row["site"], 16), row["operand_index"], row["direction"],
@@ -2132,6 +2141,13 @@ def _bounded_branch_state_slice(
         "call_targets_followed": False,
         "function_extent_verified": False,
         "runtime_values_verified": False,
+        **(
+            {
+                "branch_history_merge_enabled": True,
+                "branch_path_witnesses_are_exhaustive": False,
+            }
+            if merge_branch_histories else {}
+        ),
     }
 
 

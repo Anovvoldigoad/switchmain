@@ -32,7 +32,8 @@ EXPECTED_PARENT_STATE_BUDGET = 256
 EXPECTED_POINTER_PAGE = 0x2143000
 
 
-def resume_reference(text, reference_pc, pointer_cells=None, max_states=DEFAULT_MAX_STATES):
+def resume_reference(text, reference_pc, pointer_cells=None, max_states=DEFAULT_MAX_STATES,
+                     merge_branch_histories=False):
     """Rebuild one original ADRP seed and resume its exact parent window."""
     if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
         raise ValueError("AArch64 text must contain complete instructions")
@@ -42,6 +43,8 @@ def resume_reference(text, reference_pc, pointer_cells=None, max_states=DEFAULT_
     if (not isinstance(max_states, int) or isinstance(max_states, bool)
             or max_states <= 0 or max_states > MAX_BRANCH_SLICE_INSTRUCTIONS):
         raise ValueError("Targeted loop state budget is invalid")
+    if not isinstance(merge_branch_histories, bool):
+        raise ValueError("Branch-history merge mode must be boolean")
     pointer_cells = {} if pointer_cells is None else pointer_cells
     if not isinstance(pointer_cells, dict):
         raise ValueError("Static pointer cells must be a mapping")
@@ -59,11 +62,12 @@ def resume_reference(text, reference_pc, pointer_cells=None, max_states=DEFAULT_
         pointer_value_pages={TABLE_START & ~0xFFF},
         window_bytes=PARENT_WINDOW_BYTES,
         max_states=max_states,
+        merge_branch_histories=merge_branch_histories,
     )
 
 
 def inspect(nso, parent_report_bytes, max_states=DEFAULT_MAX_STATES):
-    """Re-run only the three original pointer-page budget slices at a 4096 cap."""
+    """Re-run only the three original pointer-page budget slices with a 4096 cap and exact-state path merging."""
     if not isinstance(nso, (bytes, bytearray, memoryview)):
         raise ValueError("Original main must be bytes-like")
     raw_main = bytes(nso)
@@ -135,7 +139,9 @@ def inspect(nso, parent_report_bytes, max_states=DEFAULT_MAX_STATES):
         reference_pc = int(reference_site, 16)
         if parent_slice.get("site") != hex(reference_pc + 4):
             raise ValueError("Original resume site no longer follows its ADRP")
-        result = resume_reference(text, reference_pc, pointer_cells, max_states)
+        result = resume_reference(
+            text, reference_pc, pointer_cells, max_states, merge_branch_histories=True
+        )
         if result.get("seed_state_sha256") != parent_slice.get("seed_state_sha256"):
             raise ValueError("Reconstructed ADRP seed differs at " + reference_site)
         if result.get("window_sha256") != parent_slice.get("window_sha256"):
@@ -205,6 +211,8 @@ def inspect(nso, parent_report_bytes, max_states=DEFAULT_MAX_STATES):
             "only_three_pinned_budget_slices_rerun": True,
             "parent_window_unchanged": True,
             "per_loop_state_budget_increased_only": True,
+            "branch_history_merge_enabled": True,
+            "branch_path_witnesses_are_exhaustive": False,
             "call_targets_followed": False,
             "function_extents_verified": False,
             "runtime_values_verified": False,

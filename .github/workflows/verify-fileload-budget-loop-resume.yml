@@ -6,6 +6,8 @@ on:
     branches: [port/full-api-v170]
     paths:
       - 'tools/portlib/native_fileload_budget_loop_resume.py'
+      - 'tools/portlib/native_fileload_table_cfg.py'
+      - 'tools/portlib/native_fileload_next_hop.py'
       - 'tests/test_native_fileload_budget_loop_resume.py'
       - 'handoff/evidence_fileload_budget_loop_resume_20261129.md'
       - '.github/workflows/verify-fileload-budget-loop-resume.yml'
@@ -43,7 +45,7 @@ jobs:
         run: PYTHONPATH=tools python tests/test_native_fileload_budget_loop_resume.py --main original/atmosphere/contents/0100FA10190A0000/exefs/main --parent-report parent-proof/native_fileload_table_cfg.json --output budget-loop-proof-work --max-states 4096
       - name: Hash analyzer, test, workflow, evidence, and pinned original main
         run: |
-          sha256sum tools/portlib/native_fileload_budget_loop_resume.py tests/test_native_fileload_budget_loop_resume.py .github/workflows/verify-fileload-budget-loop-resume.yml handoff/evidence_fileload_budget_loop_resume_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main > budget-loop-proof-work/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_budget_loop_resume.py tools/portlib/native_fileload_table_cfg.py tools/portlib/native_fileload_next_hop.py tests/test_native_fileload_budget_loop_resume.py .github/workflows/verify-fileload-budget-loop-resume.yml handoff/evidence_fileload_budget_loop_resume_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main > budget-loop-proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FILELOAD_BUDGET_LOOP_RESUME_STATIC_EVIDENCE

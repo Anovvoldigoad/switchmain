@@ -34,6 +34,26 @@ def encode_add_imm(rd, rn, immediate):
     return 0x91000000 | (immediate << 10) | (rn << 5) | rd
 
 
+def encode_b_cond(pc, target):
+    delta = target - pc
+    if delta & 3:
+        raise ValueError("B.cond target must be instruction aligned")
+    immediate = delta >> 2
+    if not -(1 << 18) <= immediate < (1 << 18):
+        raise ValueError("B.cond target is out of range")
+    return 0x54000000 | ((immediate & 0x7FFFF) << 5)
+
+
+def encode_b(pc, target):
+    delta = target - pc
+    if delta & 3:
+        raise ValueError("B target must be instruction aligned")
+    immediate = delta >> 2
+    if not -(1 << 25) <= immediate < (1 << 25):
+        raise ValueError("B target is out of range")
+    return 0x14000000 | (immediate & 0x3FFFFFF)
+
+
 def synthetic_text(address=None, page=None):
     code = bytearray(0x100)
     page = TABLE_START & ~0xFFF if page is None else page
@@ -43,6 +63,26 @@ def synthetic_text(address=None, page=None):
         store_site = 8
     else:
         store_site = 4
+    put_word(code, store_site, 0xF9000101)  # STR X1,[X8]
+    put_word(code, store_site + 4, 0xD65F03C0)  # RET
+    return bytes(code)
+
+
+def synthetic_diamond(different_register_state=False):
+    code = bytearray(0x100)
+    put_word(code, 0, encode_adrp(8, 0, TABLE_START & ~0xFFF))
+    if different_register_state:
+        put_word(code, 4, encode_b_cond(4, 20))
+        put_word(code, 8, encode_add_imm(8, 8, 0x800))
+        put_word(code, 12, encode_b(12, 20))
+        put_word(code, 16, 0xD503201F)  # NOP, not on either path
+        store_site = 20
+    else:
+        put_word(code, 4, encode_b_cond(4, 16))
+        put_word(code, 8, encode_b(8, 16))
+        put_word(code, 12, 0xD503201F)  # NOP, not on either path
+        put_word(code, 16, encode_add_imm(8, 8, 0x800))
+        store_site = 20
     put_word(code, store_site, 0xF9000101)  # STR X1,[X8]
     put_word(code, store_site + 4, 0xD65F03C0)  # RET
     return bytes(code)
@@ -94,6 +134,10 @@ def synthetic_positive_negative_boundaries():
         "state budget above hard maximum",
     )
     expect_reject(
+        lambda: resume_reference(synthetic_text(TABLE_START), 0, merge_branch_histories=1),
+        "non-boolean branch-history mode",
+    )
+    expect_reject(
         lambda: resume_reference(synthetic_text(TABLE_START), 0, max_states=True),
         "boolean state budget",
     )
@@ -105,8 +149,29 @@ def synthetic_positive_negative_boundaries():
     )
 
 
+def synthetic_branch_history_join():
+    text = synthetic_diamond()
+    unmerged = resume_reference(text, 0, max_states=32)
+    merged = resume_reference(text, 0, max_states=32, merge_branch_histories=True)
+    assert merged["reachable_state_count"] < unmerged["reachable_state_count"]
+    assert len(unmerged["direct_table_write_candidates"]) == 2
+    assert len(merged["direct_table_write_candidates"]) == 1
+    assert merged["branch_history_merge_enabled"] is True
+    assert merged["branch_path_witnesses_are_exhaustive"] is False
+    assert len(merged["direct_table_write_candidates"][0]["branch_sites"]) <= 2
+
+    different = synthetic_diamond(different_register_state=True)
+    distinct_unmerged = resume_reference(different, 0, max_states=32)
+    distinct_merged = resume_reference(
+        different, 0, max_states=32, merge_branch_histories=True
+    )
+    assert distinct_merged["reachable_state_count"] == distinct_unmerged["reachable_state_count"]
+    assert len(distinct_merged["direct_table_write_candidates"]) == 1
+
+
 def run(main, parent_report, output, max_states=4096):
     synthetic_positive_negative_boundaries()
+    synthetic_branch_history_join()
     raw_main = main.read_bytes()
     parent_bytes = parent_report.read_bytes()
     report = inspect(raw_main, parent_bytes, max_states)
@@ -133,6 +198,8 @@ def run(main, parent_report, output, max_states=4096):
             assert isinstance(resumed[key], list)
         assert resumed["seed_state_sha256"] == row["reconstructed_seed_state_sha256"]
         assert resumed["window_sha256"] == row["original_window_sha256"]
+        assert resumed["branch_history_merge_enabled"] is True
+        assert resumed["branch_path_witnesses_are_exhaustive"] is False
     for value in report["limits"].values():
         assert value is False
 
