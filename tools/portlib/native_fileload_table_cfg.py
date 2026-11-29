@@ -2687,6 +2687,7 @@ def inspect(nso):
             "target_page": row["target_page"],
             "original_reachable_state_count": row["reachable_state_count"],
             "original_state_budget_exceeded": row["state_budget_exceeded"],
+            "state_budget": DEFAULT_MAX_STATES,
             "slice": _bounded_branch_state_slice(
                 text, int(row["site"], 16) + 4,
                 _reference_adrp_seed_state(text, int(row["site"], 16), pointer_budget_decoder),
@@ -2694,7 +2695,7 @@ def inspect(nso):
                 pointer_cells=pointer_cells,
                 pointer_value_pages={_target_page(TABLE_START)},
                 window_bytes=DEFAULT_WINDOW_BYTES,
-                max_states=MAX_BRANCH_SLICE_INSTRUCTIONS,
+                max_states=DEFAULT_MAX_STATES,
             ),
         }
         for row in pointer_page_budget_refs
@@ -2744,6 +2745,7 @@ def inspect(nso):
         "original_state_budget_exhaustion_resolved": False,
         "register_state_propagated": False,
         "stateful_followup_slice_count": len(pointer_page_budget_stateful_slices),
+        "stateful_followup_state_budget": DEFAULT_MAX_STATES,
         "stateful_followup_slice_complete_count": sum(
             row["slice"]["bounded_slice_complete"] for row in pointer_page_budget_stateful_slices
         ),
