@@ -384,9 +384,14 @@ def synthetic_tests():
     assert len(canonical_table) == 1024
     assert compute_table_driven_crc32(b"123456789", canonical_table) == 0xFC891918
     assert compute_table_driven_crc32(b"1efc_dmy01", canonical_table) == 0x4EB9C732
-    changed_table = bytearray(canonical_table)
-    changed_table[0] ^= 1
-    assert compute_table_driven_crc32(b"1efc_dmy01", changed_table) != 0x4EB9C732
+    unused_table = bytearray(canonical_table)
+    unused_table[0] ^= 1
+    assert compute_table_driven_crc32(b"1efc_dmy01", unused_table) == 0x4EB9C732
+    first_lookup_index = ((0xFFFFFFFF >> 24) ^ b"1"[0]) & 0xFF
+    assert first_lookup_index == 0xCE
+    used_table = bytearray(canonical_table)
+    used_table[first_lookup_index * 4] ^= 1
+    assert compute_table_driven_crc32(b"1efc_dmy01", used_table) != 0x4EB9C732
     try:
         compute_table_driven_crc32(b"abc", canonical_table[:-4])
     except ValueError:
@@ -397,8 +402,13 @@ def synthetic_tests():
         [(0x1000, b"abcdef", b"")], 0x1002, 3
     )
     assert raw_range == b"cde" and range_info["byte_length"] == 3
+    end_range, end_info = read_file_backed_range(
+        [(0x1000, b"abcdef", b"")], 0x1003, 3
+    )
+    assert end_range == b"def" and end_info["byte_length"] == 3
     for bad_rows, bad_address, bad_size in (
         ([(0x1000, b"abc", b"")], 0x1002, 2),
+        ([(0x1000, b"abc", b"")], 0x1003, 1),
         ([(0x1000, b"abc", b""), (0x1000, b"abc", b"")], 0x1000, 1),
         ([(0x1000, b"abc", b"")], 0x1000, 0),
     ):
