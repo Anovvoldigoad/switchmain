@@ -339,6 +339,8 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
         "BRANCH_TARGET_NOT_IN_ACQUIRE_CALLSITE_FDE",
         "NO_W0_CONDITIONAL_BRANCH",
     }
+    if report["guard_window"]["branch_target_path"]["release_site_syntactically_reachable"]:
+        assert report["guard_window"]["branch_target_path"]["release_site_path_instructions"][-1]["pc"] == "0x117d258"
     assert isinstance(report["initializer_callee"]["nested_call_trace"]["x27_preserved_on_bounded_returns"], (bool, type(None)))
     if report["initializer_callee"]["nested_call_trace"]["status"] == "DYNAMIC_IMPORT_SYMBOL_RESOLVED_STATIC_ONLY":
         assert report["initializer_callee"]["nested_call_trace"]["symbol"]["name"]
@@ -346,6 +348,12 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
             "R_AARCH64_JUMP_SLOT", "R_AARCH64_GLOB_DAT"
         }
         assert report["initializer_callee"]["nested_call_trace"]["plt"]["branches_through_x17"] is True
+        assert report["initializer_callee"]["nested_call_trace"]["callsite"] == "0x12154dc"
+        assert report["initializer_callee"]["nested_call_trace"]["target"] == "0x12f36d0"
+        assert report["initializer_callee"]["nested_call_trace"]["symbol"]["name"] == "strlen"
+        context = report["initializer_callee"]["nested_call_trace"]["callsite_context_instructions"]
+        assert context[-1]["pc"] == "0x12154dc"
+        assert context[-1]["mnemonic"] == "bl"
     assert isinstance(report["initializer_callee"]["x27_preserved_across_initializer"], bool)
     assert isinstance(report["guard_pair"]["branch_taken_path_bypasses_release_callsite_verified"], bool)
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)

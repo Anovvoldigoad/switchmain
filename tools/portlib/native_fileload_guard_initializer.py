@@ -441,6 +441,15 @@ def analyze_guard_branch_path(text, fde_start, branch_target, fde_end, release_s
             path.append(_hex(pc))
             pc = predecessor[pc]
         path.reverse()
+    path_instructions = [
+        {
+            "pc": by_pc[int(pc, 16)]["pc"],
+            "word_le": by_pc[int(pc, 16)]["word_le"],
+            "mnemonic": by_pc[int(pc, 16)]["mnemonic"],
+            "operands": by_pc[int(pc, 16)]["operands"],
+        }
+        for pc in path
+    ]
 
     negative_complete = bool(
         not direct_calls and not indirect_calls and not indirect_terminators
@@ -465,6 +474,7 @@ def analyze_guard_branch_path(text, fde_start, branch_target, fde_end, release_s
         "return_sites": sorted(set(returns), key=lambda value: int(value, 16)),
         "release_site_syntactically_reachable": release_reachable,
         "release_site_path_pcs": path,
+        "release_site_path_instructions": path_instructions,
         "direct_call_barriers": direct_calls,
         "indirect_call_barriers": sorted(set(indirect_calls), key=lambda value: int(value, 16)),
         "indirect_terminators": sorted(set(indirect_terminators), key=lambda value: int(value, 16)),
@@ -532,12 +542,30 @@ def resolve_nested_import(nso, text, callsite, target, initializer_fde_end):
                 "status": "UNRESOLVED_BOUNDED_REGISTER_TRACE",
                 "error": str(exc),
             }
+    context_start = max(INITIALIZER_TARGET, callsite - 16)
+    decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    decoder.detail = True
+    callsite_context = []
+    for instruction in decoder.disasm(bytes(text[context_start:callsite + 4]), context_start):
+        reads, writes = instruction.regs_access()
+        callsite_context.append({
+            "pc": _hex(instruction.address),
+            "word_le": text[instruction.address:instruction.address + instruction.size].hex(),
+            "mnemonic": instruction.mnemonic,
+            "operands": instruction.op_str,
+            "read_registers": [decoder.reg_name(register) for register in reads],
+            "written_registers": [decoder.reg_name(register) for register in writes],
+        })
     return {
         "status": (
             "DYNAMIC_IMPORT_SYMBOL_RESOLVED_STATIC_ONLY"
             if supported and symbol.get("name")
             else "DYNAMIC_IMPORT_RELOCATION_PRESENT_SYMBOL_UNRESOLVED"
         ),
+        "callsite_context_window_sha256": hashlib.sha256(
+            text[context_start:callsite + 4]
+        ).hexdigest(),
+        "callsite_context_instructions": callsite_context,
         "callsite": _hex(callsite),
         "target": _hex(target),
         "plt": plt,

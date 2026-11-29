@@ -73,3 +73,13 @@ The first branch-target CFG correctly remained unresolved: starting the analysis
 
 The nested call at 0x12154dc targets 0x12f36d0, which has no FDE. Instead of treating that as an ordinary code function or guessing its identity, the analyzer now validates the four-word ADRP/LDR/ADD/BR-X17 thunk, resolves the computed GOT slot through the original NSO dynamic relocation tables, and reports the exact symbol and X0/X1/X2 reaching-definition evidence. Imported implementation, runtime binding, destructor invocation, object ownership and callback lifecycle remain false unless separately proven.
 
+
+
+## Exact-main result from CI run 46291225874
+
+- Original main SHA-256 remained 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9 (27,701,509 bytes).
+- The full-FDE CFG now proves the branch target 0x117cca0 can syntactically reach the release callsite 0x117d258. The shortest witness contains 52 instruction PCs; the full branch-target reachable set contains 422 instructions. It includes 24 direct-call barriers, 14 indirect-call barriers, one return at 0x117d2e4, and no out-of-FDE edges. Therefore the branch is NOT classified as bypassing release. This is a syntactic CFG possibility, not proof that all runtime paths take it; opaque callees and branch predicates remain unresolved.
+- The nested initializer call at 0x12154dc targets PLT 0x12f36d0. The four words are 707200d0 118e47f9 10623c91 20021fd6, yielding GOT slot 0x2141f18. One DT_JMPREL R_AARCH64_JUMP_SLOT relocation (record offset 0x198f620, symbol index 16) resolves the dynamic symbol name to strlen.
+- The argument reaching-definition windows for X0/X1/X2 remain unknown at the bounded entry because the conditional edge at 0x12154d4 leaves the pre-call query window. The report now includes the exact 0x12154d0..0x12154dc instruction context and register read/write sets. No argument value, imported implementation, runtime binding, object lifetime, or destructor callback is claimed.
+- The initializer's release X0 equality remains unresolved because the one nested call is an imported strlen implementation with no Switch runtime implementation evidence. No AAPCS64 callee-save assumption is substituted.
+
