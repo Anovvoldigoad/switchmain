@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46228223215 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "fbf3c81c874997cec5cb456b86aa10f3666a6374 completed success push"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46228223215 --jq 'select(.head_sha == "fbf3c81c874997cec5cb456b86aa10f3666a6374" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46228223215"
       - name: Download the exact parent budget-loop artifact
         uses: actions/download-artifact@v4
         with:
@@ -47,7 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0 completed success push"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154 --jq 'select(.head_sha == "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46212118154"
       - name: Download the exact static-pointer parent artifact
         uses: actions/download-artifact@v4
         with:
