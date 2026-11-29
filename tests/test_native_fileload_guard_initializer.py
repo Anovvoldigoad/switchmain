@@ -14,6 +14,7 @@ from portlib.native_fileload_guard_initializer import (
     _segment_for_address,
     _verify_bl,
     analyze_guard_branch_path,
+    decode_dynamic_plt,
     trace_single_nested_call,
     inspect,
     validate_import_report,
@@ -173,6 +174,7 @@ def synthetic_tests():
 
     # Branch-target reachability: positive path, complete bypass, opaque call, and boundary.
     branch_text = bytearray(0x40)
+    branch_text[0x0:0x4] = _encode_b(0x0, 0x10)  # FDE entry reaches branch target
     _put_word(branch_text, 0x10, 0xD503201F)  # NOP
     _put_word(branch_text, 0x14, 0xD503201F)  # NOP
     branch_text[0x18:0x1C] = _encode_bl(0x18, 0x30)
@@ -331,6 +333,7 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert report["guard_window"]["branch_target_path"]["status"] in {
         "RELEASE_SITE_REACHABLE",
         "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG",
+        "BRANCH_TARGET_NOT_REACHED_FROM_FDE_ENTRY",
         "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG",
         "UNRESOLVED_BRANCH_TARGET_FDE_OR_CFG",
         "BRANCH_TARGET_NOT_IN_ACQUIRE_CALLSITE_FDE",
