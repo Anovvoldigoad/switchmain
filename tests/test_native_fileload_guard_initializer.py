@@ -2,6 +2,8 @@ import argparse
 import json
 from pathlib import Path
 
+from portlib.native_cpk_indirect import adrp_add_target
+
 from portlib.native_fileload_guard_initializer import (
     ACQUIRE_CALLSITE,
     ACQUIRE_PLT,
@@ -379,6 +381,9 @@ def synthetic_tests():
     else:
         raise AssertionError("null string pointer was accepted")
 
+    # The pinned ADRP/ADD pair resolves to 0x1b97c84, not the adjacent page.
+    assert adrp_add_target(0xD0004C0A, 0x9132114A, 0x12154F0) == 0x1B97C84
+
     # The initializer's exact table recurrence is CRC-32/BZIP2-compatible.
     canonical_table = build_crc32_be_table()
     assert len(canonical_table) == 1024
@@ -545,7 +550,7 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert len(static_string["sha256"]) == 64
     crc = report["initializer_callee"]["crc_hash_analysis"]
     assert crc["status"] == "CRC32_BE_POLYNOMIAL_04C11DB7_TABLE_MATCH"
-    assert crc["table_address"] == "0x1b97dc84"
+    assert crc["table_address"] == "0x1b97c84"
     assert crc["table_bytes"] == 1024
     assert crc["table_matches_canonical_crc32_be"] is True
     assert crc["computed_value"] == "0x4eb9c732"

@@ -401,7 +401,7 @@ def trace_strlen_argument(text, entry, callsite, target, incoming_x0):
 
 
 CRC_TABLE_SITE = 0x12154F0
-CRC_TABLE_ADDRESS = 0x1B97DC84
+CRC_TABLE_ADDRESS = 0x1B97C84
 CRC_TABLE_BYTES = 256 * 4
 
 
