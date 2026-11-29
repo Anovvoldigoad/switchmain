@@ -78,7 +78,7 @@ def synthetic_relocations():
     helper_resolution = _resolve_slot(helper_memory, helper_tags, helper_slot)
     assert helper_resolution["resolution"] == "DYNAMIC_SYMBOL_NAME_RESOLVED"
     assert helper_resolution["symbol"]["name"] == "pthread_mutex_lock"
-    assert helper_resolution["relocation"]["offset"] == helper_slot
+    assert helper_resolution["relocation"]["slot"] == hex(helper_slot)
 
     unknown_type = bytearray(memory)
     struct.pack_into("<QQq", unknown_type, 400, slot, (1 << 32) | 9999, 0)
