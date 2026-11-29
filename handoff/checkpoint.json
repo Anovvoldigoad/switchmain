@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Inspect pending exact-main multi-hop run 46207328855/job 141172912168; raw log is not yet available. If failed, read it and repair the root cause. If success, inspect the third-hop artifact and continue from actual candidates only. Do not rerun already verified first/second-hop slices. Keep all release flags false.",
+  "next_action": "Analyze 399 next-hop edges (43 unique target/state/path signatures across seven target PCs) and 33 call barriers. Prioritize indirect call at 0xcd66b8 and bounded read-only windows for direct targets 0xc16e88, 0x12f37d0 and 0xd53ed8; do not propagate caller snapshots into callees or infer ABI. Then continue the 96 target-page out-of-window edges and three incomplete parent loops with targeted CFG only; do not retry the global 1,024-state scan.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -5764,45 +5764,8 @@
     "fix": "Initialize negatives before four output-alias negative tests; do not reset before other negatives",
     "ci": "PENDING"
   },
-  "latest_pending_code_commit": {
-    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "parent": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
-    "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
-    "fixture_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "status_label_fix_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "state": "PENDING_CI"
-  },
-  "latest_pending_ci": {
-    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "state": "IN_PROGRESS",
-    "run_id": 46207328855,
-    "job_id": 141172912168,
-    "raw_job_log_inspected": false,
-    "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-    "previous_failed_attempts": [
-      {
-        "run_id": 46206976318,
-        "job_id": 141171799029,
-        "raw_job_log_inspected": true,
-        "failure": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
-        "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
-      },
-      {
-        "run_id": 46207020893,
-        "job_id": 141171945540,
-        "raw_job_log_inspected": true,
-        "failure": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
-        "fixed_by": "2aff8893a7004e76c78c2909ce4081a278a26c18"
-      }
-    ],
-    "previous_verified_slice": {
-      "run_id": 46206193997,
-      "job_id": 141169331077,
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "artifact_id": 15287364905
-    }
-  },
+  "latest_pending_code_commit": null,
+  "latest_pending_ci": null,
   "crilayla_total_output_limit": {
     "status": "pending_ci",
     "parent_sha": "e4e08cc748b18d9ae8576862d1cd509a27f684b0",
@@ -6756,37 +6719,7 @@
     "original_main_rehashed": false,
     "next": "Inspect HEAD Foundation job log and resolve failures; trace original consumer lifecycle before hooks."
   },
-  "latest_pending_head_ci": {
-    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "state": "IN_PROGRESS",
-    "run_id": 46207328855,
-    "job_id": 141172912168,
-    "raw_job_log_inspected": false,
-    "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-    "previous_failed_attempts": [
-      {
-        "run_id": 46206976318,
-        "job_id": 141171799029,
-        "raw_job_log_inspected": true,
-        "failure": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
-        "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
-      },
-      {
-        "run_id": 46207020893,
-        "job_id": 141171945540,
-        "raw_job_log_inspected": true,
-        "failure": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
-        "fixed_by": "2aff8893a7004e76c78c2909ce4081a278a26c18"
-      }
-    ],
-    "previous_verified_slice": {
-      "run_id": 46206193997,
-      "job_id": 141169331077,
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "artifact_id": 15287364905
-    }
-  },
+  "latest_pending_head_ci": null,
   "latest_execution": {
     "date": "2026-11-29",
     "slice": "FileLoad return-to-CBZ-X0 branch partition",
@@ -7676,7 +7609,7 @@
     },
     "next": "Prove exact stack slot save/restore for 0x120a6c8 and other X19-writing direct callees; require all-return path proof and explicit SP delta; retain barriers otherwise. Do not infer AAPCS64, pointer type, ownership or ABI."
   },
-  "latest_verified_code_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
+  "latest_verified_code_commit": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
   "latest_verified_ci_runs": [
     {
       "name": "fileload_registration_lifecycle",
@@ -7925,6 +7858,39 @@
         "ready_for_gameplay_test": false,
         "emulator_tested": false
       }
+    },
+    {
+      "name": "fileload_pointer_state_third_hop",
+      "run_id": 46207328855,
+      "job_id": 141172912168,
+      "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15287884328,
+      "artifact_zip_sha256": "4e376fb92ace217c3750c51d710e16d44211ef46d1a4002de2746b387cfbdaaa",
+      "report_json_sha256": "98bb51924f9ab01ab4b229414763edada92db1874c9750140ae77a9f502c81a0"
+    },
+    {
+      "name": "fileload_pointer_page_budget_edge_followups",
+      "run_id": 46211789392,
+      "job_id": 141186917700,
+      "head": "e0b1c786165790dbb3479377adb9f01ba6863e19",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15289478806,
+      "artifact_zip_sha256": "01d5a3bed1c03472e84f95861e09bb6397180f454f07a622fb6bff569fb3cb5a",
+      "report_json_sha256": "650a562cd7aaf0d3150886e75ab4447c7f74f9aab77062fd1cbfcc6860e734cf"
+    },
+    {
+      "name": "fileload_pointer_page_budget_callsite_state",
+      "run_id": 46212118154,
+      "job_id": 141187929661,
+      "head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+      "conclusion": "success",
+      "raw_log_inspected": true,
+      "artifact_id": 15290381538,
+      "artifact_zip_sha256": "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6",
+      "report_json_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836"
     }
   ],
   "native_fileload_x19_stack_restore_20261128": {
@@ -8102,69 +8068,27 @@
     "uzuy_verified": false,
     "next": "Continue from 0x116b698 and nested 0x116b6c0 -> 0x116b7b0. Prove exact pointer/stack alias provenance for X1/X19 and each unknown store; investigate 0x12f3690/0x12f36a0 bounded control-flow exits without assuming function extent. Keep 0x116f280 -> 0x120a6c8 as a call barrier until every nested stack/alias condition is proven."
   },
-  "latest_verified_code_parent": "ebed8155b553033b39e2b38f558d03617554f27f",
+  "latest_verified_code_parent": "e0b1c786165790dbb3479377adb9f01ba6863e19",
   "latest_verified_code_ci": {
-    "workflow": "Verify pinned FileLoad direct table write footprints",
-    "run_id": 46197217086,
-    "job_id": 141141030843,
-    "head": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
-    "parent": "ebed8155b553033b39e2b38f558d03617554f27f",
+    "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
+    "run_id": 46212118154,
+    "job_id": 141187929661,
+    "head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+    "parent": "e0b1c786165790dbb3479377adb9f01ba6863e19",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_marker": "PINNED_FILELOAD_TABLE_CFG_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
-    "artifact_id": 15284347002,
-    "artifact_name": "FILELOAD_TABLE_DIRECT_WRITE_SWEEPS_STATIC_EVIDENCE",
-    "artifact_zip_sha256": "30aa70d4ad0ed2290596d6f915f56cdae5e02ff6acd19917c18abcbfc0f714da",
-    "artifact_bytes": 9294534,
-    "report_json_sha256": "54a7674f1eb2b308d169cf41227db625c2ca367902a90fe2cc5eaae0cb64547b",
-    "report_json_bytes": 123738564,
-    "source_sha256sums_sha256": "6b25b2b0faaa0abf959edc0d37464e3174bf2b6cb424dec24ad49c9270c12328",
+    "success_marker": "PINNED_FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 edge_context_targets 58 priority_edge_count 8 pointer_budget_basic_block_slices 3 pointer_budget_slices_complete True second_hop_pointer_edges 24 second_hop_unique_seeds 5 second_hop_writes 0 second_hop_next_edges 64 second_hop_paths_exhaustive False third_hop_pointer_edges 9 third_hop_unique_seeds 6 third_hop_parent_incomplete 1 third_hop_writes 0 third_hop_next_edges 1 third_hop_paths_exhaustive False pointer_budget_followup_seeds 37 pointer_budget_followup_complete 37 pointer_budget_followup_writes 0 pointer_budget_followup_reads 0 pointer_budget_followup_next_edges 399 pointer_budget_followup_paths_exhaustive False global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+    "artifact_id": 15290381538,
+    "artifact_name": "FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE",
+    "artifact_zip_sha256": "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6",
+    "artifact_bytes": 11709213,
+    "report_json_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+    "report_json_bytes": 202329303,
     "source_sha256": {
-      "analyzer": "9783c9ca9c968d5675fa3a544bf6a0b501348bbf7e12b593ccd9509a031f8a71",
-      "test": "0e2eabff5966ce416471f7a9ac359fe58f36ec9e83f22b956ed1d5032416a9aa",
-      "workflow": "5dd544868753e5e8bfe0021f679cfbeeb5e011577fcca0825fd0d21bcc870e64",
-      "evidence_note_at_run": "bb812d7edd6d06b5cacf06052528704f7e525333618ae3a09d0b0cb0b10dfd21",
+      "analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
+      "test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
+      "workflow": "925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2",
       "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
-    },
-    "metrics": {
-      "original_main_bytes": 27701509,
-      "table_base": "0x4371800",
-      "table_end_exclusive": "0x4371a00",
-      "table_bytes": 512,
-      "target_page_adrp_candidates": 89,
-      "target_page_adrp_refs": 89,
-      "direct_reads": 2,
-      "direct_writes": 32,
-      "indexed_access_candidates": 9,
-      "indexed_reads": 9,
-      "indexed_writes": 0,
-      "observed_write_sweeps": 2,
-      "writes_per_sweep": 16,
-      "bytes_per_sweep": 512,
-      "target_page_out_of_window_edges": 96,
-      "global_state_budget_refs": 3,
-      "unknown_bound_loop_refs": 1032,
-      "unknown_bound_loop_widenings": 1432,
-      "copy_back_loop_widenings": 5,
-      "static_pointer_cells": 214,
-      "loaded_aliases": 4485,
-      "x29_aliases": 13,
-      "ambiguous_pointer_loads": 0
-    },
-    "limits": {
-      "complete_target_page_direct_writer_census": false,
-      "complete_global_writer_census": false,
-      "native_consumer_abi_verified": false,
-      "ownership_lifecycle_verified": false,
-      "callbacks_verified": false,
-      "lock_unlock_verified": false,
-      "async_teardown_verified": false,
-      "rollback_unbind_destructor_verified": false,
-      "archive_precedence_verified": false,
-      "emulated_arm64_analyzer_test": false,
-      "uzuy_runtime_tested": false,
-      "gameplay_tested": false,
-      "native_hook_added": false
     }
   },
   "native_fileload_x19_recursive_proofs_20261128": {
@@ -10079,13 +10003,12 @@
     }
   },
   "latest_release_flags_ci": {
-    "commit": "6c8860ca540ce1097cf74e8e8fe5e0deda83e2d9",
-    "parent_sha": "df80fb3a59e4d54d737e8ad3f6589d9cca80e073",
-    "run_id": 46160061408,
-    "job_id": 141025185888,
+    "workflow": "Verify release flags (not a gameplay release)",
+    "run_id": 46207520246,
+    "job_id": 141173510894,
+    "head": "bd104cd0969d28a3b2bb5e9593dd5c96fec7f1a9",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "workflow": "Verify release flags (not a gameplay release)",
     "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
     "flags": {
       "full_moddingapi": false,
@@ -10509,24 +10432,33 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "slice": "FileLoad table pointer-state third-hop trace",
-    "state": "PENDING_CI",
-    "next": "Inspect direct push run 46207328855/job 141172912168. If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. If it fails, inspect the raw job log and fix the root cause. Do not repeat first-hop run 46204810030 or second-hop run 46206193997. Keep global writer census, native ABI, ownership/lifecycle and emulator flags false.",
+    "branch_head_before": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+    "slice": "Continue from pointer-page budget follow-up next edges and callsite snapshots",
+    "state": "PENDING_IMPLEMENTATION",
+    "next": "Analyze 399 next-hop edges (43 unique target/state/path signatures across seven target PCs) and 33 call barriers. Prioritize indirect call at 0xcd66b8 and bounded read-only windows for direct targets 0xc16e88, 0x12f37d0 and 0xd53ed8; do not propagate caller snapshots into callees or infer ABI. Then continue the 96 target-page out-of-window edges and three incomplete parent loops with targeted CFG only; do not retry the global 1,024-state scan.",
     "do_not_repeat": [
-      "First-hop exact-main scan run 46204810030/job 141164926488; artifact 15286954446.",
-      "Second-hop exact-main scan run 46206193997/job 141169331077; artifact 15287364905.",
-      "Direct 512-byte table write sweep run 46197217086/job 141141030843.",
-      "FileLoad X8+0x58 -> BR X2 source trace run 46179735007."
+      "Direct table write sweeps: run 46197217086/job 141141030843; rerun only after source/test/original-main change.",
+      "Third-hop pointer-state trace: run 46207328855/job 141172912168; six windows already verified.",
+      "Pointer-page budget followups: run 46211789392/job 141186917700; 37 windows already verified.",
+      "Callsite address-state snapshots: run 46212118154/job 141187929661; already verified.",
+      "First/second-hop scans: runs 46204810030 and 46206193997; do not repeat."
     ],
     "limits": {
       "host_static_only": true,
       "emulated_arm64": false,
       "uzuy": false,
       "gameplay": false,
-      "native_abi": false,
-      "ownership_lifecycle": false,
-      "archive_precedence": false
+      "native_consumer_abi_verified": false,
+      "producer_identity_verified": false,
+      "complete_writer_census": false,
+      "pointer_alias_trace_complete": false,
+      "callback_identity_verified": false,
+      "lock_unlock_verified": false,
+      "async_teardown_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "native_hook_added": false,
+      "original_main_modified": false
     }
   },
   "native_fileload_derived_register_widening_20261128": {
@@ -11533,13 +11465,30 @@
     }
   },
   "current_head_ci": {
-    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-    "state": "PENDING_CI",
-    "previous_verified_head": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
-    "previous_verified_run": 46206193997,
-    "current_run": 46207328855,
-    "current_job": 141172912168,
-    "raw_job_log_inspected": false
+    "head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+    "dedicated": {
+      "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
+      "run_id": 46212118154,
+      "job_id": 141187929661,
+      "head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+      "parent": "e0b1c786165790dbb3479377adb9f01ba6863e19",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 edge_context_targets 58 priority_edge_count 8 pointer_budget_basic_block_slices 3 pointer_budget_slices_complete True second_hop_pointer_edges 24 second_hop_unique_seeds 5 second_hop_writes 0 second_hop_next_edges 64 second_hop_paths_exhaustive False third_hop_pointer_edges 9 third_hop_unique_seeds 6 third_hop_parent_incomplete 1 third_hop_writes 0 third_hop_next_edges 1 third_hop_paths_exhaustive False pointer_budget_followup_seeds 37 pointer_budget_followup_complete 37 pointer_budget_followup_writes 0 pointer_budget_followup_reads 0 pointer_budget_followup_next_edges 399 pointer_budget_followup_paths_exhaustive False global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+      "artifact_id": 15290381538,
+      "artifact_name": "FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE",
+      "artifact_zip_sha256": "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6",
+      "artifact_bytes": 11709213,
+      "report_json_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+      "report_json_bytes": 202329303,
+      "source_sha256": {
+        "analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
+        "test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
+        "workflow": "925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2",
+        "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+      }
+    },
+    "release_flags_unchanged": true
   },
   "foundation_ci": {
     "run_id": 46181554061,
@@ -11556,8 +11505,8 @@
     ],
     "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
   },
-  "latest_documentation_sync_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-  "last_checkpoint_parent_sha": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+  "latest_documentation_sync_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+  "last_checkpoint_parent_sha": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
   "final_release_guard_ci": {
     "run_id": 46182328543,
     "job_id": 141094454743,
@@ -11688,8 +11637,8 @@
       }
     }
   },
-  "current_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
-  "latest_evidence_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+  "current_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+  "latest_evidence_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -11823,7 +11772,7 @@
     "source_sha256s_file": "c5af78709594fe40e4b4e6bf25a40777c4c4fa31d3c190441218cc3690c86ba0"
   },
   "native_fileload_pointer_state_third_hop_20261129": {
-    "state": "IMPLEMENTED_PENDING_CI",
+    "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "parent_head": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
     "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
@@ -11838,7 +11787,7 @@
       "unique_seeds": 6,
       "target_counts": {
         "0x117d2b0": 5,
-        "0x117d194": 4
+        "0x117d194": 1
       },
       "selected_parent_incomplete_slice_count": 1
     },
@@ -11848,7 +11797,7 @@
         "job_id": 141171799029,
         "conclusion": "failure",
         "raw_job_log_inspected": true,
-        "error": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
+        "error": "NameError: name 'code' is not defined",
         "fixed_by_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
       },
       "second_attempt": {
@@ -11856,16 +11805,30 @@
         "job_id": 141171945540,
         "conclusion": "failure",
         "raw_job_log_inspected": true,
-        "error": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
+        "error": "numeric 2_HOP label failed SECOND_HOP expectation",
         "fixed_by_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18"
       },
-      "current_attempt": {
+      "verified_attempt": {
+        "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
         "run_id": 46207328855,
         "job_id": 141172912168,
-        "state": "IN_PROGRESS",
-        "conclusion": null,
-        "raw_job_log_inspected": false,
-        "artifact_id": null
+        "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+        "parent": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "success_marker": "PINNED_FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_PASS third_hop_pointer_edges 9 third_hop_unique_seeds 6 third_hop_writes 0 third_hop_next_edges 1 third_hop_paths_exhaustive False NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+        "artifact_id": 15287884328,
+        "artifact_name": "FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE",
+        "artifact_zip_sha256": "4e376fb92ace217c3750c51d710e16d44211ef46d1a4002de2746b387cfbdaaa",
+        "artifact_bytes": 11685176,
+        "report_json_sha256": "98bb51924f9ab01ab4b229414763edada92db1874c9750140ae77a9f502c81a0",
+        "report_json_bytes": 201173676,
+        "source_sha256": {
+          "analyzer": "ab876a3de4ca9f9c90b4edc0cf0f8ff98b00bb6e8fb68340b2652dc01118975f",
+          "test": "8322c05fa3101d3e4c468031cd5d2e36b2f5db94bce48b0f1a7b6096c6473a46",
+          "workflow": "d5bbd4c3ad173f511e68dbba771bc3661bfc117f5086882da52fd7eff36aa527",
+          "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+        }
       }
     },
     "limits": {
@@ -11881,5 +11844,170 @@
       "native_hook_added": false,
       "original_main_modified": false
     }
+  },
+  "native_fileload_pointer_page_budget_followups_20261129": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "parent_head": "bd104cd0969d28a3b2bb5e9593dd5c96fec7f1a9",
+    "implementation_commits": [
+      "fda549e7cbe30298320b0046cdbe3464adadf6c8",
+      "e0b1c786165790dbb3479377adb9f01ba6863e19",
+      "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0"
+    ],
+    "code_head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+    "code_parent": "e0b1c786165790dbb3479377adb9f01ba6863e19",
+    "source": "tools/portlib/native_fileload_table_cfg.py",
+    "source_blob": "87f4b43172829ce8cf871e16eec0f1877eeb88fd",
+    "test": "tests/test_native_fileload_table_cfg.py",
+    "test_blob": "4ac6c50463d4aa73359dfed12c503e6480ae2e77",
+    "workflow": ".github/workflows/verify-fileload-table-direct-writes.yml",
+    "workflow_blob": "7f6b8baddb279b0c709f8d590d5012e1e1d1721c",
+    "evidence_note": "handoff/evidence_fileload_pointer_page_budget_followups_20261129.md",
+    "evidence_blob": "3640fff0bb2fdd8a8fc3fcd5f10bf7cf67ce6aaf",
+    "original_main": {
+      "git_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
+      "bytes": 27701509,
+      "sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+    },
+    "input": {
+      "budget_parent_refs": 3,
+      "parent_out_of_window_edges": 37,
+      "unique_seeds": 37,
+      "selected_seeds": 37,
+      "seed_budget": 64
+    },
+    "metrics": {
+      "complete_followup_windows": 37,
+      "followup_windows": 37,
+      "direct_table_writes": 0,
+      "direct_table_reads": 0,
+      "indexed_table_accesses": 0,
+      "memory_loaded_aliases": 0,
+      "ambiguous_pointer_loads": 0,
+      "call_barriers": 33,
+      "next_hop_edges": 399,
+      "unique_next_edge_target_state_path_signatures": 43,
+      "unique_next_edge_targets": 7,
+      "next_edge_target_counts": {
+        "0xc1427c": 210,
+        "0xc14268": 60,
+        "0xc14228": 60,
+        "0xc14254": 30,
+        "0xc1425c": 30,
+        "0xcd6678": 8,
+        "0xc1412c": 1
+      },
+      "call_barrier_groups": {
+        "0xc1413c->0xc16e88": 10,
+        "0xc1415c->0x12f37d0": 10,
+        "0xcd6694->0xd53ed8": 4,
+        "0xcd66b8->indirect_unresolved": 9
+      },
+      "caller_address_state_registers": [
+        "x2",
+        "x9",
+        "x22",
+        "x23",
+        "x25",
+        "x27",
+        "xzr"
+      ],
+      "caller_x0_x7_known_address_observations": 7,
+      "caller_known_addresses_in_table_range": 0,
+      "caller_known_addresses_equal_static_pointer_cells": 0,
+      "parent_edge_states_with_table_page_or_pointer_cell_address": 0,
+      "next_edge_states_with_table_page_or_pointer_cell_address": 0,
+      "static_pointer_cells_total": 214,
+      "static_pointer_cells_in_0x2143000_page": 5,
+      "static_pointer_cell_values_in_table_range": 0,
+      "third_hop": {
+        "parent_edges": 64,
+        "pointer_page_edges": 9,
+        "unique_seeds": 6,
+        "complete_windows": 6,
+        "direct_table_accesses": 0,
+        "call_barriers": 2,
+        "next_hop_edges": 1,
+        "parent_incomplete_count": 1
+      }
+    },
+    "ci": {
+      "failed_attempt": {
+        "run_id": 46211460964,
+        "job_id": 141185920698,
+        "head": "fda549e7cbe30298320b0046cdbe3464adadf6c8",
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "error": "AssertionError: authentic edge-state windows include XZR-only/zero-meaningful-register seeds; test incorrectly required seed_register_count >= 1",
+        "fixed_by_commit": "e0b1c786165790dbb3479377adb9f01ba6863e19"
+      },
+      "followup_success": {
+        "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
+        "run_id": 46211789392,
+        "job_id": 141186917700,
+        "head": "e0b1c786165790dbb3479377adb9f01ba6863e19",
+        "parent": "fda549e7cbe30298320b0046cdbe3464adadf6c8",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "success_marker": "pointer_budget_followup_seeds 37 pointer_budget_followup_complete 37 pointer_budget_followup_writes 0 pointer_budget_followup_reads 0 pointer_budget_followup_next_edges 399 pointer_budget_followup_paths_exhaustive False NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+        "artifact_id": 15289478806,
+        "artifact_name": "FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE",
+        "artifact_zip_sha256": "01d5a3bed1c03472e84f95861e09bb6397180f454f07a622fb6bff569fb3cb5a",
+        "artifact_bytes": 11697634,
+        "report_json_sha256": "650a562cd7aaf0d3150886e75ab4447c7f74f9aab77062fd1cbfcc6860e734cf",
+        "report_json_bytes": 201863882,
+        "source_sha256": {
+          "analyzer": "9b42e1e7db4562db8566b916bce85c3dcc0274db8267fa1209721c2867cd7780",
+          "test": "6afa6f45146dfc5b6efcd85f937c3bca713329c4fe5558abdcf3c04b83e62f6c",
+          "workflow": "925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2",
+          "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+        }
+      },
+      "callsite_success": {
+        "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
+        "run_id": 46212118154,
+        "job_id": 141187929661,
+        "head": "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0",
+        "parent": "e0b1c786165790dbb3479377adb9f01ba6863e19",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "success_marker": "PINNED_FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_PASS candidate_adrp_refs 61914 traced_adrp_refs 61914 sampled_pages 0 skipped_pages 0 adrp_refs 61914 direct_accesses 34 indexed_accesses 9 branch_path_writes 32 direct_table_write_sweeps 2 direct_sweep_bytes_each 512 target_page_out_of_window_edges 96 edge_context_targets 58 priority_edge_count 8 pointer_budget_basic_block_slices 3 pointer_budget_slices_complete True second_hop_pointer_edges 24 second_hop_unique_seeds 5 second_hop_writes 0 second_hop_next_edges 64 second_hop_paths_exhaustive False third_hop_pointer_edges 9 third_hop_unique_seeds 6 third_hop_parent_incomplete 1 third_hop_writes 0 third_hop_next_edges 1 third_hop_paths_exhaustive False pointer_budget_followup_seeds 37 pointer_budget_followup_complete 37 pointer_budget_followup_writes 0 pointer_budget_followup_reads 0 pointer_budget_followup_next_edges 399 pointer_budget_followup_paths_exhaustive False global_state_budget_refs 3 static_pointer_cells 214 loaded_aliases 4485 x29_aliases 13 ambiguous_pointer_loads 0 unknown_bound_loop_widening_refs 1032 unknown_bound_loop_widenings 1432 copy_back_loop_widenings 5 remaining_state_budget 3 NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY_CLAIM",
+        "artifact_id": 15290381538,
+        "artifact_name": "FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE",
+        "artifact_zip_sha256": "f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6",
+        "artifact_bytes": 11709213,
+        "report_json_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+        "report_json_bytes": 202329303,
+        "source_sha256": {
+          "analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
+          "test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
+          "workflow": "925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2",
+          "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+        }
+      }
+    },
+    "source_sha256": {
+      "analyzer": "d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9",
+      "test": "30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a",
+      "workflow": "925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2",
+      "original_main": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
+    },
+    "limits": {
+      "host_static_only": true,
+      "emulated_arm64": false,
+      "uzuy": false,
+      "gameplay": false,
+      "native_consumer_abi_verified": false,
+      "producer_identity_verified": false,
+      "complete_writer_census": false,
+      "pointer_alias_trace_complete": false,
+      "callback_identity_verified": false,
+      "lock_unlock_verified": false,
+      "async_teardown_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "native_hook_added": false,
+      "original_main_modified": false
+    },
+    "next": "Analyze 399 next-hop edges (43 unique target/state/path signatures across seven target PCs) and 33 call barriers. Prioritize indirect call at 0xcd66b8 and bounded read-only windows for direct targets 0xc16e88, 0x12f37d0 and 0xd53ed8; do not propagate caller snapshots into callees or infer ABI. Then continue the 96 target-page out-of-window edges and three incomplete parent loops with targeted CFG only; do not retry the global 1,024-state scan."
   }
 }

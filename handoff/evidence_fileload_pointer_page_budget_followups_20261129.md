@@ -1,6 +1,6 @@
 # FileLoad pointer-page state-budget edge follow-ups — 2026-11-29
 
-**State at implementation:** IMPLEMENTED_PENDING_CI. The analyzer consumes only the pinned Switch v1.70 original main and remains static evidence, not a runtime consumer or ABI proof.
+**State:** VERIFIED_STATIC_CI_ONLY. Code head `93cb4efe8185d1d526d8c07d8f3f8d5540be24b0` passed exact-main CI run `46212118154` / job `141187929661`; this is static evidence, not a runtime consumer or ABI proof. The analyzer consumes only the pinned Switch v1.70 original main and remains static evidence, not a runtime consumer or ABI proof.
 
 ## Research-first source pins and corrections
 
@@ -33,3 +33,23 @@ Synthetic positive/negative/boundary regressions cover a direct write witness, d
 The 37 edge-state windows may reveal direct table accesses or static pointer-cell aliases beyond the original 0x100-byte windows. If no access appears, or if calls/out-of-window edges/state budgets remain, those are reported without an exhaustive-path claim. A complete selected child-window set cannot resolve the three incomplete parent loops or establish a complete writer census.
 
 No runtime hook, native consumer ABI, ownership/lifetime, callback, lock/unlock, async teardown, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. All three release flags remain false.
+
+
+## Exact-main CI and results (verified)
+
+The first implementation run `46211460964` / job `141185920698` failed only because the new assertion required every edge seed to have at least one non-zero meaningful register. Authentic edge states include XZR-only/zero-meaningful-register seeds. Raw log was inspected; commit `e0b1c786165790dbb3479377adb9f01ba6863e19` changed the assertion to match the analyzer's explicit `register_state_propagated` contract and added an XZR-only regression.
+
+- Follow-up run [46211789392](https://github.com/Anovvoldigoad/switchmain/actions/runs/46211789392), job `141186917700`, completed SUCCESS; raw log inspected. Artifact `15289478806`, ZIP SHA-256 `01d5a3bed1c03472e84f95861e09bb6397180f454f07a622fb6bff569fb3cb5a`, report SHA-256 `650a562cd7aaf0d3150886e75ab4447c7f74f9aab77062fd1cbfcc6860e734cf`.
+- Caller-state commit `93cb4efe8185d1d526d8c07d8f3f8d5540be24b0` adds callsite address-state snapshots to call barriers (pre-call state only; no callee propagation). Run [46212118154](https://github.com/Anovvoldigoad/switchmain/actions/runs/46212118154), job `141187929661`, completed SUCCESS; raw log inspected. Artifact `15290381538`, ZIP SHA-256 `f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6`, report SHA-256 `ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836`. Analyzer SHA-256 `d23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9`; test SHA-256 `30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a`; workflow SHA-256 `925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2`; pinned main SHA-256 unchanged.
+
+Measured result: all 37 follow-up windows complete; 0 direct table reads, 0 direct writes, 0 indexed table accesses, 0 memory-loaded aliases and 0 ambiguous pointer loads. The parent state-budget slices remain incomplete (3). The child windows produce 33 call barriers and 399 outgoing edges, deduplicated to 43 target/state/path signatures across seven target PCs. Callsite groups: 10 calls `0xc1413c -> 0xc16e88`, 10 `0xc1415c -> 0x12f37d0`, 4 `0xcd6694 -> 0xd53ed8`, and 9 unresolved indirect calls at `0xcd66b8`.
+
+Caller snapshots retain only address provenance and instruction register read/write names. They do not recover scalar values or stack arguments and are not an ABI map. Across the 33 callsites, tracked registers are `x2,x9,x22,x23,x25,x27,xzr`; no tracked address points into the table range or any of the 214 static pointer cells. The five static pointer cells in page `0x2143000` have values `0x43715d0`, `0x4371d60`, `0x43715e8`, `0x43713c0`, and `0x4371450`, none inside `[0x4371800,0x4371A00)`.
+
+The third-hop slice itself passed run [46207328855](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207328855), job `141172912168`, raw log inspected; artifact `15287884328`, ZIP SHA-256 `4e376fb92ace217c3750c51d710e16d44211ef46d1a4002de2746b387cfbdaaa`, report SHA-256 `98bb51924f9ab01ab4b229414763edada92db1874c9750140ae77a9f502c81a0`. Six windows completed with zero table reads/writes/indexed accesses, two call barriers, one next edge and one incomplete parent.
+
+## Remaining blockers and next falsifiable work
+
+The 399 outgoing edges are concentrated at `0xc1427c` (210), `0xc14268` (60), `0xc14228` (60), `0xc14254` (30), `0xc1425c` (30), `0xcd6678` (8), and `0xc1412c` (1). Next inspect the unresolved indirect call at `0xcd66b8` and bounded read-only windows for direct targets `0xc16e88`, `0x12f37d0`, `0xd53ed8`. Do not propagate caller snapshots into callees. Then continue the 96 table-page out-of-window edges and the three incomplete parent loops using targeted CFG only; do not repeat the failed global 1,024-state retry.
+
+No native consumer ABI, producer identity, object type, ownership/lifetime, callback, lock/unlock, async teardown, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No hook or original-main modification. All three release flags remain false.

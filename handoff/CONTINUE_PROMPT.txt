@@ -41,3 +41,16 @@ Do not repeat first-hop run 46204810030/job 141164926488, second-hop run 4620619
 ## Safety invariants
 
 Preserve original main SHA above, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and unmarked Event236. Do not install runtime hooks before ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`. Host/static CI is not emulated ARM64, Uzuy or gameplay proof.
+
+
+## Current verified engineering head — 2026-11-29
+
+Code head: `93cb4efe8185d1d526d8c07d8f3f8d5540be24b0` (parent `e0b1c786165790dbb3479377adb9f01ba6863e19`). Exact-main workflow run [46212118154](https://github.com/Anovvoldigoad/switchmain/actions/runs/46212118154), job `141187929661`, SUCCESS; raw job log inspected. Artifact `15290381538`, ZIP SHA-256 `f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6`, report SHA-256 `ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836`.
+
+The pointer-page follow-up now traces 37 exact edge-state seeds (all 37 windows complete), with zero direct table accesses or aliases. It exposes 399 next edges and 33 call barriers; callsite address-state snapshots are recorded but are not ABI/argument/stack proof. See `handoff/evidence_fileload_pointer_page_budget_followups_20261129.md` for source pins, hashes and exact metrics.
+
+### Next mandatory engineering slice
+
+Analyze the 33 call barriers, prioritizing indirect call `0xcd66b8` and direct targets `0xc16e88`, `0x12f37d0`, `0xd53ed8`, using bounded read-only windows. Do not pass caller snapshots into callees or infer function extent/ABI. Then continue the 399 next edges and 96 table-page out-of-window edges, preserving the three incomplete parent loops. Do not repeat first/second/third-hop or direct-sweep CI unless source/test/original-main changes.
+
+No native consumer ABI, ownership/lifetime, callback, lock/unlock, async teardown, rollback/unbind/destructor or archive precedence is verified. No emulated ARM64, Uzuy or gameplay test. No runtime hook. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`.
