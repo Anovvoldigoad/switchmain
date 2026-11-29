@@ -61,7 +61,13 @@ jobs:
           printf '%s  %s\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'table-parent/native_fileload_table_cfg.json' | sha256sum -c -
           test "$(wc -c < table-parent/native_fileload_table_cfg.json)" -eq 202329303
           test "$(grep -Ec 'native_fileload_table_cfg.py$|test_native_fileload_table_cfg.py$|verify-fileload-table-direct-writes.yml$|original/atmosphere/contents/0100FA10190A0000/exefs/main$' table-parent/SOURCE_SHA256SUMS.txt)" -eq 4
-          grep -E 'native_fileload_table_cfg.py$|test_native_fileload_table_cfg.py$|verify-fileload-table-direct-writes.yml$|original/atmosphere/contents/0100FA10190A0000/exefs/main$' table-parent/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          git fetch --no-tags --depth=1 origin 93cb4efe8185d1d526d8c07d8f3f8d5540be24b0
+          for path in tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_table_cfg.py .github/workflows/verify-fileload-table-direct-writes.yml; do
+            expected="$(awk -v path="$path" '$2 == path { print $1 }' table-parent/SOURCE_SHA256SUMS.txt)"
+            actual="$(git show "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0:$path" | sha256sum | cut -d' ' -f1)"
+            test -n "$expected"
+            test "$actual" = "$expected"
+          done
           sha256sum original/atmosphere/contents/0100FA10190A0000/exefs/main
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
       - name: Trace every unique target/register/path signature
