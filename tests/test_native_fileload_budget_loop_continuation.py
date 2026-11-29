@@ -116,7 +116,11 @@ def budget_row(code):
     return {
         "target": "0x0",
         "branch_sites": [],
-        "source_signature_sha256": hashlib.sha256(b"synthetic-parent").hexdigest(),
+        "source_signature_sha256": hashlib.sha256(json.dumps({
+            "target": "0x0",
+            "register_state": {},
+            "branch_sites": [],
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
         "register_state": {},
         "root_reference_sites": ["0xc14000"],
         "ancestor_edges": [ancestor()],
@@ -173,6 +177,12 @@ def synthetic_rejections():
     expect_reject(
         lambda: resume_budget_exhausted_slices(code, [row], {}, max_states=4097),
         "resume budget above hard cap",
+    )
+    malformed = dict(row)
+    malformed["source_signature_sha256"] = "0" * 64
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "serialized source-signature mismatch",
     )
     malformed = dict(row)
     malformed["slice"] = dict(row["slice"])

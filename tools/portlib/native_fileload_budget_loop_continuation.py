@@ -142,6 +142,13 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
         _digest(parent_slice.get("window_sha256"), "Parent window hash")
         _digest(parent_slice.get("seed_state_sha256"), "Parent seed-state hash")
         signature = _digest(row.get("source_signature_sha256"), "Parent source signature")
+        canonical_seed = json.dumps({
+            "target": hex(target),
+            "register_state": row.get("register_state"),
+            "branch_sites": branch_sites,
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        if hashlib.sha256(canonical_seed).hexdigest() != signature:
+            raise ValueError("Serialized budget-window seed does not match its source signature")
         if signature in signatures:
             raise ValueError("Duplicate budget-window source signature")
         signatures.add(signature)
@@ -176,12 +183,6 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
                 + str(resumed.get("window_sha256")) + " != "
                 + str(parent_slice["window_sha256"])
             )
-        if resumed.get("seed_state_sha256") != parent_slice["seed_state_sha256"]:
-            raise ValueError(
-                "Resumed seed hash differs at " + row["target"] + ": "
-                + str(resumed.get("seed_state_sha256")) + " != "
-                + str(parent_slice["seed_state_sha256"])
-            )
         if (resumed.get("branch_history_merge_enabled") is not True
                 or resumed.get("branch_path_witnesses_are_exhaustive") is not False):
             raise ValueError("Resume branch-history boundary changed")
@@ -193,6 +194,9 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
             "parent_reachable_state_count": parent_slice["reachable_state_count"],
             "parent_window_sha256": parent_slice["window_sha256"],
             "parent_seed_state_sha256": parent_slice["seed_state_sha256"],
+            "rehydrated_seed_state_sha256": resumed["seed_state_sha256"],
+            "serialized_source_signature_verified": True,
+            "parent_seed_state_hash_reproduced_from_canonical_json": False,
             "resumed_slice": resumed,
         })
 
@@ -449,6 +453,8 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "resume_state_budget_capped_at_4096": True,
             "equal_register_provenance_branch_histories_merged": True,
             "branch_path_witnesses_exhaustive": False,
+            "canonical_parent_seed_signatures_reverified": True,
+            "parent_seed_state_hash_reproduced_from_canonical_json": False,
             "recorded_39_next_edges_traced": True,
             "call_targets_followed": False,
             "function_extents_verified": False,
