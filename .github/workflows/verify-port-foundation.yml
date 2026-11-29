@@ -50,6 +50,8 @@ on:
       - '!tests/test_native_fileload_budget_loop_resume.py'
       - '!tools/portlib/native_fileload_budget_loop_next_hop.py'
       - '!tests/test_native_fileload_budget_loop_next_hop.py'
+      - '!tools/portlib/native_fileload_resume_next_hop_liveness.py'
+      - '!tests/test_native_fileload_resume_next_hop_liveness.py'
 jobs:
   verify:
     runs-on: ubuntu-latest

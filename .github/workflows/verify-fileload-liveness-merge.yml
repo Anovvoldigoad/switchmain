@@ -1,0 +1,75 @@
+name: Verify pinned FileLoad liveness-merged exhausted windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_resume_next_hop_liveness.py'
+      - 'tests/test_native_fileload_resume_next_hop_liveness.py'
+      - '.github/workflows/verify-fileload-liveness-merge.yml'
+      - 'handoff/evidence_fileload_liveness_merge_20261129.md'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned AArch64 decoder
+        run: python -m pip install capstone==5.0.6
+      - name: Verify producing push runs and jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46258750012 --jq 'select(.head_sha == "dcd06a39abb304b58dccb81d17fee3e1bb4674e2" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46258750012"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46258750012/jobs --jq '.jobs[] | select(.id == 141333334546 and .status == "completed" and .conclusion == "success") | .id')" = "141333334546"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46254944467 --jq 'select(.head_sha == "9e1de536a87ac5ecca409d745f6b91d05d197fce" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46254944467"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46254944467/jobs --jq '.jobs[] | select(.id == 141321361300 and .status == "completed" and .conclusion == "success") | .id')" = "141321361300"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154 --jq 'select(.head_sha == "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46212118154"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154/jobs --jq '.jobs[] | select(.id == 141187929661 and .status == "completed" and .conclusion == "success") | .id')" = "141187929661"
+      - name: Download authenticated deep parent report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46258750012 --repo Anovvoldigoad/switchmain --name FILELOAD_RESUME_NEXT_HOP_DEEP_STATIC_EVIDENCE --dir parent-deep
+      - name: Download authenticated follow-up parent report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46254944467 --repo Anovvoldigoad/switchmain --name FILELOAD_RESUME_NEXT_HOP_FOLLOWUP_STATIC_EVIDENCE --dir parent-followup
+      - name: Download authenticated pointer-table parent report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46212118154 --repo Anovvoldigoad/switchmain --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir parent-table
+      - name: Verify parent reports, source manifests and original-main bytes
+        run: |
+          printf '%s  %s\n' 'a9cf817ef4717f0fe033e45f442457f0d647045658d453a9447e27fc18259a61' 'parent-deep/native_fileload_resume_next_hop_deep.json' | sha256sum -c -
+          test "$(wc -c < parent-deep/native_fileload_resume_next_hop_deep.json)" -eq 286335
+          printf '%s  %s\n' '5dbf019d72b713df2afc5ee6f88c8d4e04293f7c3ff739550476dad10352dedb' 'parent-followup/native_fileload_resume_next_hop_followup.json' | sha256sum -c -
+          test "$(wc -c < parent-followup/native_fileload_resume_next_hop_followup.json)" -eq 4297494
+          printf '%s  %s\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'parent-table/native_fileload_table_cfg.json' | sha256sum -c -
+          test "$(wc -c < parent-table/native_fileload_table_cfg.json)" -eq 202329303
+          grep -vE ' (parent-followup|parent-table)/' parent-deep/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          grep -vE ' (resume-parent|table-parent|next-hop-parent)/' parent-followup/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
+      - name: Compile and run synthetic, negative and exact-main regressions
+        run: |
+          python -m py_compile tools/portlib/native_fileload_resume_next_hop_liveness.py tests/test_native_fileload_resume_next_hop_liveness.py
+          PYTHONPATH=tools python tests/test_native_fileload_resume_next_hop_liveness.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --parent-deep-report parent-deep/native_fileload_resume_next_hop_deep.json \
+            --parent-followup-report parent-followup/native_fileload_resume_next_hop_followup.json \
+            --parent-table-report parent-table/native_fileload_table_cfg.json \
+            --output liveness-proof
+      - name: Hash analyzer, tests, workflow and authenticated inputs
+        run: |
+          sha256sum tools/portlib/native_fileload_resume_next_hop_liveness.py tests/test_native_fileload_resume_next_hop_liveness.py .github/workflows/verify-fileload-liveness-merge.yml handoff/evidence_fileload_liveness_merge_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main parent-deep/native_fileload_resume_next_hop_deep.json parent-followup/native_fileload_resume_next_hop_followup.json parent-table/native_fileload_table_cfg.json > liveness-proof/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_LIVENESS_MERGE_STATIC_EVIDENCE
+          path: liveness-proof/
+          if-no-files-found: error

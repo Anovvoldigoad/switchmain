@@ -1,0 +1,161 @@
+"""Synthetic liveness-merge regressions plus exact-main exhausted-window continuation."""
+import argparse, json, struct
+from pathlib import Path
+from portlib.native_fileload_resume_next_hop_liveness import inspect
+from portlib.native_fileload_table_access import TABLE_END, TABLE_PAGE, TABLE_START, _zero_register_state
+from portlib.native_fileload_table_cfg import _bounded_branch_state_slice
+from portlib.native_fileload_resume_next_hop_followup import STATIC_POINTER_VALUE_PAGE
+
+
+def put_word(data, offset, word):
+    struct.pack_into("<I", data, offset, word)
+
+
+def encode_adrp(pc, register, page):
+    delta = (page - (pc & ~0xFFF)) >> 12
+    if not -(1 << 20) <= delta < (1 << 20):
+        raise ValueError("Synthetic ADRP page delta is out of range")
+    imm21 = delta & 0x1FFFFF
+    return 0x90000000 | ((imm21 & 3) << 29) | (((imm21 >> 2) & 0x7FFFF) << 5) | register
+
+
+def encode_add(rd, rn, immediate):
+    if not 0 <= immediate <= 0xFFF:
+        raise ValueError("Synthetic ADD immediate is out of range")
+    return 0x91000000 | (immediate << 10) | (rn << 5) | rd
+
+
+def encode_add_register(rd, rn, rm):
+    return 0x8B000000 | (rm << 16) | (rn << 5) | rd
+
+
+def encode_str64(rt, rn, displacement):
+    if displacement < 0 or displacement % 8 or displacement // 8 > 0xFFF:
+        raise ValueError("Synthetic STR displacement is out of range")
+    return 0xF9000000 | ((displacement // 8) << 10) | (rn << 5) | rt
+
+
+def encode_branch(pc, target):
+    delta = target - pc
+    if delta % 4:
+        raise ValueError("Synthetic branch target is not aligned")
+    immediate = delta // 4
+    if not -(1 << 25) <= immediate < (1 << 25):
+        raise ValueError("Synthetic branch target is out of range")
+    return 0x14000000 | (immediate & 0x03FFFFFF)
+
+
+def encode_b_cond(pc, target, condition=0):
+    delta = target - pc
+    if delta % 4 or not 0 <= condition <= 15:
+        raise ValueError("Synthetic conditional branch parameters are invalid")
+    immediate = delta // 4
+    if not -(1 << 18) <= immediate < (1 << 18):
+        raise ValueError("Synthetic conditional branch target is out of range")
+    return 0x54000000 | ((immediate & 0x7FFFF) << 5) | condition
+
+
+def trace_synthetic(code, window, max_states=64):
+    return _bounded_branch_state_slice(
+        bytes(code), 0, _zero_register_state(),
+        target_start=TABLE_START, target_end=TABLE_END,
+        pointer_cells={}, pointer_value_pages={STATIC_POINTER_VALUE_PAGE},
+        window_bytes=window, max_states=max_states, merge_branch_histories=True)
+
+
+def synthetic_dead_register_histories_merge():
+    code = bytearray(0x60)
+    put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
+    put_word(code, 0x04, encode_add(8, 8, TABLE_START - TABLE_PAGE))
+    put_word(code, 0x08, encode_b_cond(0x08, 0x20))
+    put_word(code, 0x0C, encode_adrp(0x0C, 9, 0x5000))
+    put_word(code, 0x10, encode_branch(0x10, 0x28))
+    put_word(code, 0x20, encode_adrp(0x20, 9, 0x6000))
+    put_word(code, 0x24, encode_branch(0x24, 0x28))
+    put_word(code, 0x28, encode_str64(0, 8, 0x10))
+    report = trace_synthetic(code, 0x30, 8)
+    assert report["instruction_budget_exceeded"] is False
+    assert report["liveness_state_merges"] >= 1
+    assert report["equivalent_branch_histories_merged"] >= 1
+    assert report["liveness_pruned_register_count"] > 0
+    assert report["branch_path_witnesses_are_exhaustive"] is False
+    assert len(report["direct_table_write_candidates"]) == 1
+    assert report["direct_table_write_candidates"][0]["effective_address"] == hex(TABLE_START + 0x10)
+
+
+def synthetic_distinct_live_states_do_not_merge():
+    code = bytearray(0x60)
+    put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
+    put_word(code, 0x04, encode_add(8, 8, TABLE_START - TABLE_PAGE))
+    put_word(code, 0x08, encode_b_cond(0x08, 0x20))
+    put_word(code, 0x0C, 0xAA1F03E9)
+    put_word(code, 0x10, encode_add(9, 9, 0x10))
+    put_word(code, 0x14, encode_branch(0x14, 0x28))
+    put_word(code, 0x20, 0xAA1F03E9)
+    put_word(code, 0x24, encode_add(9, 9, 0x20))
+    put_word(code, 0x28, encode_add_register(10, 8, 9))
+    put_word(code, 0x2C, encode_str64(0, 10, 0))
+    report = trace_synthetic(code, 0x30, 32)
+    writes = report["direct_table_write_candidates"]
+    assert {row["effective_address"] for row in writes} == {hex(TABLE_START + 0x10), hex(TABLE_START + 0x20)}
+    assert len(writes) == 2
+    assert report["branch_path_witnesses_are_exhaustive"] is False
+
+
+def _expect_reject(fn, label):
+    try:
+        fn()
+    except (TypeError, ValueError, KeyError):
+        return
+    raise AssertionError(label + " was accepted")
+
+
+def synthetic_state_budget_boundaries():
+    code = bytearray(8)
+    put_word(code, 0, 0xD503201F)
+    put_word(code, 4, 0xD65F03C0)
+    report = trace_synthetic(code, 8, 4096)
+    assert report["reachable_state_count"] == 2
+    assert report["instruction_budget_exceeded"] is False
+    _expect_reject(lambda: trace_synthetic(code, 8, 4097), "state budget above hard cap")
+    _expect_reject(lambda: trace_synthetic(code, 8, 0), "zero state budget")
+    _expect_reject(lambda: trace_synthetic(code, 0x1004, 4096), "window above hard cap")
+
+
+def run_exact(main, deep, followup, table, output):
+    synthetic_dead_register_histories_merge()
+    synthetic_distinct_live_states_do_not_merge()
+    synthetic_state_budget_boundaries()
+    report = inspect(main.read_bytes(), deep.read_bytes(), followup.read_bytes(), table.read_bytes())
+    assert report["summary"]["budget_group_count"] == 3
+    assert report["summary"]["seed_signature_count"] == 13
+    assert report["summary"]["equivalent_branch_histories_merged"] > 0
+    assert report["summary"]["budget_exhausted_group_count"] < 3
+    assert all(row["slice"]["branch_history_merge_enabled"] is True for row in report["budget_groups"])
+    assert report["analysis_scope"]["completed_parent_groups_rerun"] is False
+    assert all(value is False for value in report["limits"].values())
+    changed = bytearray(main.read_bytes())
+    changed[0] ^= 1
+    _expect_reject(lambda: inspect(bytes(changed), deep.read_bytes(), followup.read_bytes(), table.read_bytes()), "mutated original main")
+    _expect_reject(lambda: inspect(main.read_bytes(), deep.read_bytes() + b"x", followup.read_bytes(), table.read_bytes()), "mutated deep report")
+    _expect_reject(lambda: inspect(main.read_bytes(), deep.read_bytes(), followup.read_bytes() + b"x", table.read_bytes()), "mutated follow-up report")
+    _expect_reject(lambda: inspect(main.read_bytes(), deep.read_bytes(), followup.read_bytes(), table.read_bytes() + b"x"), "mutated table report")
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "native_fileload_resume_next_hop_liveness.json").write_text(json.dumps(report, indent=2) + "\n")
+    print("PINNED_FILELOAD_LIVENESS_MERGE_TEST_PASS",
+          "synthetic_dead_merge", 1, "synthetic_live_states", 2,
+          "budget_groups", report["summary"]["budget_group_count"],
+          "seed_signatures", report["summary"]["seed_signature_count"],
+          "merged_paths", report["summary"]["equivalent_branch_histories_merged"],
+          "STATIC_ONLY")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--main", required=True, type=Path)
+    parser.add_argument("--parent-deep-report", required=True, type=Path)
+    parser.add_argument("--parent-followup-report", required=True, type=Path)
+    parser.add_argument("--parent-table-report", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    run_exact(args.main, args.parent_deep_report, args.parent_followup_report, args.parent_table_report, args.output)
