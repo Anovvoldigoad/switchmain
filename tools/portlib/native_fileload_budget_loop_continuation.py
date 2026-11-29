@@ -292,6 +292,209 @@ def trace_next_generation(text, next_edges, pointer_cells, source_signatures=Non
     )
 
 
+
+def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
+                                         max_states=MAX_RESUME_STATES):
+    """Resume 256-state next-generation windows, merging identical seed states.
+
+    Distinct branch-path signatures remain attached as separate lineage rows. The
+    merged traversal deliberately does not claim exhaustive branch-path witnesses.
+    """
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if not isinstance(stateful_slices, list) or not stateful_slices:
+        raise ValueError("Next-generation stateful slices must be non-empty")
+    if not isinstance(pointer_cells, dict):
+        raise ValueError("Static pointer cells must be a mapping")
+    if (not isinstance(max_states, int) or isinstance(max_states, bool)
+            or max_states <= PARENT_STATE_BUDGET
+            or max_states > MAX_RESUME_STATES):
+        raise ValueError("Next-generation resume budget must be within 257..4096")
+
+    text_size = len(text)
+    groups = {}
+    signatures = set()
+    for row in stateful_slices:
+        if not isinstance(row, dict) or not isinstance(row.get("slice"), dict):
+            raise ValueError("Next-generation parent slice is malformed")
+        parent_slice = row["slice"]
+        if parent_slice.get("instruction_budget_exceeded") is not True:
+            continue
+        if parent_slice.get("bounded_slice_complete") is not False:
+            raise ValueError("Budget-exhausted next-generation slice was marked complete")
+        if parent_slice.get("reachable_state_count") != PARENT_STATE_BUDGET:
+            raise ValueError("Next-generation parent did not exhaust the 256-state cap")
+
+        target = _address_in_text(
+            row.get("target"), "Next-generation resume target", text_size
+        )
+        if parent_slice.get("site") != hex(target):
+            raise ValueError("Next-generation parent site differs from its target")
+        expected_end = min(text_size, target + WINDOW_BYTES)
+        if parent_slice.get("window_end_exclusive") != hex(expected_end):
+            raise ValueError("Next-generation parent window extent changed")
+        window_digest = _digest(
+            parent_slice.get("window_sha256"), "Next-generation parent window hash"
+        )
+        if hashlib.sha256(bytes(text[target:expected_end])).hexdigest() != window_digest:
+            raise ValueError("Next-generation parent window hash differs from original text")
+        parent_seed_digest = _digest(
+            parent_slice.get("seed_state_sha256"),
+            "Next-generation parent seed-state hash",
+        )
+
+        branch_sites = row.get("branch_sites")
+        if (not isinstance(branch_sites, list)
+                or any(not isinstance(site, str) for site in branch_sites)):
+            raise ValueError("Next-generation parent branch path is malformed")
+        for site in branch_sites:
+            _address_in_text(site, "Next-generation branch site", text_size)
+        known = row.get("register_state")
+        if not isinstance(known, dict):
+            raise ValueError("Next-generation parent register state is malformed")
+
+        canonical_seed = json.dumps({
+            "target": hex(target),
+            "register_state": known,
+            "branch_sites": branch_sites,
+        }, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        signature = _digest(
+            row.get("source_signature_sha256"),
+            "Next-generation parent source signature",
+        )
+        if hashlib.sha256(canonical_seed).hexdigest() != signature:
+            raise ValueError("Next-generation serialized source signature mismatch")
+        if signature in signatures:
+            raise ValueError("Duplicate next-generation source signature")
+        signatures.add(signature)
+
+        ancestors = row.get("ancestor_edges")
+        root_sites = _validate_ancestor_rows(
+            ancestors, row.get("root_reference_sites"), text_size
+        )
+        witnesses = row.get("incoming_edge_witnesses")
+        if (not isinstance(witnesses, list) or not witnesses
+                or row.get("incoming_edge_count") != len(witnesses)):
+            raise ValueError("Next-generation incoming edge witnesses are incomplete")
+        ancestor_keys = {
+            json.dumps(item, sort_keys=True, separators=(",", ":"))
+            for item in ancestors
+        }
+        for witness in witnesses:
+            if not isinstance(witness, dict) or witness.get("branch_sites") != branch_sites:
+                raise ValueError("Incoming witness branch path differs from its parent seed")
+            witness_ancestors = witness.get("source_edges")
+            _validate_ancestor_rows(witness_ancestors, root_sites, text_size)
+            witness_keys = {
+                json.dumps(item, sort_keys=True, separators=(",", ":"))
+                for item in witness_ancestors
+            }
+            if not witness_keys.issubset(ancestor_keys):
+                raise ValueError("Incoming witness lineage is absent from its parent summary")
+
+        state_json = json.dumps(known, sort_keys=True, separators=(",", ":"))
+        group_key = (target, state_json, window_digest, parent_seed_digest)
+        group = groups.get(group_key)
+        if group is None:
+            group = {
+                "target": target,
+                "register_state": json.loads(state_json),
+                "window_sha256": window_digest,
+                "parent_seed_state_sha256": parent_seed_digest,
+                "paths": [],
+            }
+            groups[group_key] = group
+        group["paths"].append({
+            "source_signature_sha256": signature,
+            "branch_sites": list(branch_sites),
+            "root_reference_sites": list(row["root_reference_sites"]),
+            "ancestor_edges": [dict(item) for item in ancestors],
+            "incoming_edge_witnesses": [dict(item) for item in witnesses],
+        })
+
+    if not groups:
+        raise ValueError("No 256-state next-generation windows require resumption")
+
+    resumed_groups = []
+    for group in sorted(groups.values(), key=lambda item: (
+            item["target"], item["window_sha256"],
+            item["parent_seed_state_sha256"],
+            json.dumps(item["register_state"], sort_keys=True, separators=(",", ":")),
+    )):
+        resumed = _bounded_branch_state_slice(
+            text,
+            group["target"],
+            group["register_state"],
+            target_start=TABLE_START,
+            target_end=TABLE_END,
+            pointer_cells=pointer_cells,
+            pointer_value_pages={TABLE_START & ~0xFFF},
+            window_bytes=WINDOW_BYTES,
+            max_states=max_states,
+            merge_branch_histories=True,
+        )
+        if resumed.get("window_sha256") != group["window_sha256"]:
+            raise ValueError("Resumed next-generation window hash changed")
+        if resumed.get("seed_state_sha256") != group["parent_seed_state_sha256"]:
+            raise ValueError("Resumed next-generation seed-state hash changed")
+        if (resumed.get("branch_history_merge_enabled") is not True
+                or resumed.get("branch_path_witnesses_are_exhaustive") is not False):
+            raise ValueError("Next-generation branch-history merge boundary changed")
+        paths = sorted(group["paths"], key=lambda item: item["source_signature_sha256"])
+        resumed_groups.append({
+            "target": hex(group["target"]),
+            "parent_window_sha256": group["window_sha256"],
+            "parent_seed_state_sha256": group["parent_seed_state_sha256"],
+            "source_signature_sha256s": [
+                item["source_signature_sha256"] for item in paths
+            ],
+            "input_paths": paths,
+            "resumed_slice": resumed,
+        })
+
+    slices = [item["resumed_slice"] for item in resumed_groups]
+    summary = {
+        "input_window_count": len(signatures),
+        "equivalence_group_count": len(resumed_groups),
+        "resumed_window_count": len(resumed_groups),
+        "merged_path_signature_count": sum(
+            len(item["input_paths"]) for item in resumed_groups
+        ),
+        "complete_window_count": sum(
+            item["bounded_slice_complete"] for item in slices
+        ),
+        "still_budget_exhausted_window_count": sum(
+            item["instruction_budget_exceeded"] for item in slices
+        ),
+        "total_resumed_states": sum(
+            item["reachable_state_count"] for item in slices
+        ),
+        "direct_table_write_candidate_count": sum(
+            len(item["direct_table_write_candidates"]) for item in slices
+        ),
+        "direct_table_read_candidate_count": sum(
+            len(item["direct_table_read_candidates"]) for item in slices
+        ),
+        "indexed_table_access_candidate_count": sum(
+            len(item["indexed_table_access_candidates"]) for item in slices
+        ),
+        "call_barrier_count": sum(len(item["call_barriers"]) for item in slices),
+        "out_of_window_edge_count": sum(
+            len(item["out_of_window_edges"]) for item in slices
+        ),
+    }
+    return {
+        "status": "PINNED_FILELOAD_NEXT_GENERATION_BUDGET_RESUME_STATIC_ONLY",
+        "window_bytes": WINDOW_BYTES,
+        "parent_state_budget": PARENT_STATE_BUDGET,
+        "resume_state_budget": max_states,
+        "merge_only_identical_target_register_provenance": True,
+        "branch_history_merge_enabled": True,
+        "branch_path_witnesses_are_exhaustive": False,
+        "summary": summary,
+        "stateful_slices": resumed_groups,
+    }
+
 def inspect(original_main, edgegen_report_bytes, table_report_bytes):
     """Authenticate the producing artifacts and continue only their bounded unresolved slices."""
     if not isinstance(original_main, (bytes, bytearray, memoryview)):
@@ -403,6 +606,16 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             EXPECTED_NEXT_EDGES
             or next_summary.get("stateful_slice_count") != EXPECTED_NEXT_EDGES):
         raise ValueError("Pinned 39-edge next-generation signatures changed")
+    next_budget_resume = resume_next_generation_budget_slices(
+        text, next_generation["stateful_slices"], pointer_cells,
+        max_states=MAX_RESUME_STATES,
+    )
+    next_budget_summary = next_budget_resume["summary"]
+    if (next_budget_summary.get("input_window_count") != 6
+            or next_budget_summary.get("equivalence_group_count") != 1
+            or next_budget_summary.get("merged_path_signature_count") != 6
+            or next_budget_resume["stateful_slices"][0]["target"] != "0xc1422c"):
+        raise ValueError("Six next-generation branch-path variants did not retain one exact seed group")
 
     return {
         "status": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_STATIC_ONLY",
@@ -442,9 +655,22 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
                 next_summary["direct_table_read_candidate_count"],
             "next_generation_call_barriers": next_summary["call_barrier_count"],
             "next_generation_out_of_window_edges": next_summary["next_hop_edge_count"],
+            "next_budget_input_windows": next_budget_summary["input_window_count"],
+            "next_budget_equivalence_groups": next_budget_summary["equivalence_group_count"],
+            "next_budget_resumed_windows": next_budget_summary["resumed_window_count"],
+            "next_budget_merged_path_signatures": next_budget_summary["merged_path_signature_count"],
+            "next_budget_complete_windows": next_budget_summary["complete_window_count"],
+            "next_budget_still_exhausted_windows":
+                next_budget_summary["still_budget_exhausted_window_count"],
+            "next_budget_resumed_states": next_budget_summary["total_resumed_states"],
+            "next_budget_table_writes":
+                next_budget_summary["direct_table_write_candidate_count"],
+            "next_budget_table_reads":
+                next_budget_summary["direct_table_read_candidate_count"],
         },
         "budget_resume": resumed,
         "next_generation": next_generation,
+        "next_generation_budget_resume": next_budget_resume,
         "analysis_scope": {
             "original_main_bytes_verified": True,
             "edgegen_report_bytes_and_sha256_verified": True,
@@ -457,6 +683,10 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "canonical_parent_seed_signatures_reverified": True,
             "parent_seed_state_hash_reproduced_from_canonical_json": False,
             "recorded_39_next_edges_traced": True,
+            "six_budget_exhausted_next_generation_paths_resumed": True,
+            "identical_target_register_provenance_groups_merged": True,
+            "all_six_next_generation_source_signatures_preserved": True,
+            "next_generation_branch_path_witnesses_exhaustive": False,
             "call_targets_followed": False,
             "function_extents_verified": False,
             "runtime_values_verified": False,

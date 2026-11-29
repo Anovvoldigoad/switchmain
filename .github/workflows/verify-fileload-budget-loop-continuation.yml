@@ -73,7 +73,7 @@ jobs:
           check_manifest_source table-parent/SOURCE_SHA256SUMS.txt 93cb4efe8185d1d526d8c07d8f3f8d5540be24b0 .github/workflows/verify-fileload-table-direct-writes.yml
           sha256sum original/atmosphere/contents/0100FA10190A0000/exefs/main
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
-      - name: Resume only 19 exhausted windows and trace 39 next edges
+      - name: Resume 19 exhausted windows, trace 39 next edges, and merge six identical-seed path variants
         run: |
           PYTHONPATH=tools python tests/test_native_fileload_budget_loop_continuation.py \
             --main original/atmosphere/contents/0100FA10190A0000/exefs/main \

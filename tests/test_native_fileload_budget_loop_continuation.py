@@ -13,6 +13,7 @@ from portlib.native_fileload_table_cfg import (
 from portlib.native_fileload_budget_loop_continuation import (
     inspect,
     resume_budget_exhausted_slices,
+    resume_next_generation_budget_slices,
     trace_next_generation,
 )
 
@@ -209,6 +210,131 @@ def synthetic_branch_path_signature():
     )
 
 
+
+def next_budget_row(code, branch_sites, known=None):
+    known = {} if known is None else known
+    target = 0
+    parent_slice = _bounded_branch_state_slice(
+        code, target, known,
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=256,
+    )
+    assert parent_slice["instruction_budget_exceeded"] is True
+    assert parent_slice["bounded_slice_complete"] is False
+    state_json = json.loads(json.dumps(known, sort_keys=True))
+    signature = hashlib.sha256(json.dumps({
+        "target": hex(target),
+        "register_state": state_json,
+        "branch_sites": branch_sites,
+    }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+    lineage = [ancestor()]
+    witness = {
+        "followup_target": "0x40",
+        "from": "0x3c",
+        "kind": "fallthrough",
+        "target": hex(target),
+        "branch_sites": list(branch_sites),
+        "source_edges": [dict(item) for item in lineage],
+    }
+    return {
+        "target": hex(target),
+        "branch_sites": list(branch_sites),
+        "source_signature_sha256": signature,
+        "register_state": state_json,
+        "root_reference_sites": ["0xc14000"],
+        "ancestor_edges": lineage,
+        "incoming_edge_count": 1,
+        "incoming_edge_witnesses": [witness],
+        "slice": parent_slice,
+    }
+
+
+def synthetic_next_generation_budget_resume():
+    code = synthetic_branch_diamond(stages=10)
+    first = next_budget_row(code, ["0x4"])
+    second = next_budget_row(code, ["0x8"])
+    report = resume_next_generation_budget_slices(
+        code, [first, second], {}, max_states=4096
+    )
+    summary = report["summary"]
+    assert summary["input_window_count"] == 2
+    assert summary["equivalence_group_count"] == 1
+    assert summary["resumed_window_count"] == 1
+    assert summary["merged_path_signature_count"] == 2
+    assert summary["complete_window_count"] == 1
+    assert summary["still_budget_exhausted_window_count"] == 0
+    resumed = report["stateful_slices"][0]["resumed_slice"]
+    assert resumed["branch_history_merge_enabled"] is True
+    assert resumed["branch_path_witnesses_are_exhaustive"] is False
+    assert report["stateful_slices"][0]["source_signature_sha256s"] == sorted([
+        first["source_signature_sha256"], second["source_signature_sha256"],
+    ])
+    assert [row["branch_sites"] for row in report["stateful_slices"][0]["input_paths"]] == [
+        ["0x4"], ["0x8"],
+    ]
+
+    distinct = next_budget_row(code, ["0x10"], state(TABLE_START))
+    separate = resume_next_generation_budget_slices(
+        code, [first, distinct], {}, max_states=257
+    )
+    assert separate["summary"]["equivalence_group_count"] == 2
+    assert separate["summary"]["merged_path_signature_count"] == 2
+
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, second], {}, max_states=256),
+        "next-generation resume accepted the parent 256-state cap",
+    )
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, second], {}, max_states=4097),
+        "next-generation resume exceeded the 4096-state hard cap",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["branch_sites"] = "0x8"
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "non-list next-generation branch path",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["branch_sites"] = ["0x1000"]
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "out-of-text next-generation branch site",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["source_signature_sha256"] = "0" * 64
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "tampered next-generation source signature",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["slice"]["window_sha256"] = "0" * 64
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "tampered next-generation code-window hash",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["slice"]["reachable_state_count"] = 255
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "next-generation parent budget boundary changed",
+    )
+    malformed = json.loads(json.dumps(second))
+    malformed["incoming_edge_witnesses"][0]["branch_sites"] = ["0x4"]
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(code, [first, malformed], {}, max_states=4096),
+        "incoming witness path differs from signed parent path",
+    )
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(
+            code, [first, first], {}, max_states=4096
+        ),
+        "duplicate next-generation source signature",
+    )
+
 def synthetic_rejections():
     code = synthetic_branch_diamond()
     row = budget_row(code)
@@ -286,6 +412,7 @@ def run(main, edgegen_report, table_report, output):
     synthetic_budget_resume()
     synthetic_branch_path_signature()
     synthetic_next_generation()
+    synthetic_next_generation_budget_resume()
     synthetic_rejections()
 
     raw_main = main.read_bytes()
@@ -332,6 +459,10 @@ def run(main, edgegen_report, table_report, output):
         report["summary"]["next_generation_budget_exhausted_windows"],
         "next_writes", report["summary"]["next_generation_table_writes"],
         "next_out_edges", report["summary"]["next_generation_out_of_window_edges"],
+        "next_budget_input", report["summary"]["next_budget_input_windows"],
+        "next_budget_groups", report["summary"]["next_budget_equivalence_groups"],
+        "next_budget_complete", report["summary"]["next_budget_complete_windows"],
+        "next_budget_exhausted", report["summary"]["next_budget_still_exhausted_windows"],
         "STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
     )
 
