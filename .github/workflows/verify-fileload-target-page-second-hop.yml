@@ -26,7 +26,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check capstone==5.0.6
       - name: Authenticate immutable parent push run and job
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46268571901")"
@@ -38,7 +38,7 @@ jobs:
           test "$(jq -r '.jobs[] | select(.id == 141364056882) | .conclusion' <<<"$jobs_json")" = "success"
       - name: Download authenticated pointer-table parent artifact
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh run download 46268571901 --repo "$GITHUB_REPOSITORY" --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir parent-table
