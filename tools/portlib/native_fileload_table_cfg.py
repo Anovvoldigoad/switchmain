@@ -2358,6 +2358,238 @@ def _summarize_target_page_out_of_window_edges(
     }
 
 
+
+
+def _summarize_target_page_pointer_state_second_hop(
+        text, first_hop_context, target_start=TABLE_START, target_end=TABLE_END,
+        pointer_cells=None, pointer_value_pages=None,
+        window_bytes=DEFAULT_WINDOW_BYTES, max_states=256, max_seeds=128):
+    """Follow one more bounded window only for edge states retaining a target-page pointer."""
+    if not isinstance(text, (bytes, bytearray, memoryview)) or len(text) < 4:
+        raise ValueError("AArch64 text must contain complete instructions")
+    if not isinstance(first_hop_context, dict):
+        raise ValueError("First-hop context must be an evidence object")
+    if (not isinstance(target_start, int) or isinstance(target_start, bool)
+            or not isinstance(target_end, int) or isinstance(target_end, bool)
+            or target_start < 0 or target_end <= target_start):
+        raise ValueError("Second-hop target range is invalid")
+    if (not isinstance(window_bytes, int) or isinstance(window_bytes, bool)
+            or window_bytes < 4 or (window_bytes & 3)
+            or window_bytes > MAX_BRANCH_SLICE_WINDOW_BYTES):
+        raise ValueError("Second-hop window is outside the hard byte bound")
+    if (not isinstance(max_states, int) or isinstance(max_states, bool)
+            or max_states <= 0 or max_states > MAX_BRANCH_SLICE_INSTRUCTIONS):
+        raise ValueError("Second-hop state budget is invalid")
+    if (not isinstance(max_seeds, int) or isinstance(max_seeds, bool)
+            or max_seeds <= 0 or max_seeds > 256):
+        raise ValueError("Second-hop seed budget is invalid")
+    pointer_cells = {} if pointer_cells is None else pointer_cells
+    if not isinstance(pointer_cells, dict):
+        raise ValueError("Static pointer cells must be a mapping")
+    pages = (
+        {_target_page(target_start)} if pointer_value_pages is None
+        else set(pointer_value_pages)
+    )
+    if any(not isinstance(page, int) or isinstance(page, bool) or page < 0
+           or (page & 0xFFF) for page in pages):
+        raise ValueError("Second-hop pointer pages must be page-aligned")
+
+    parents = first_hop_context.get("stateful_target_slices")
+    if not isinstance(parents, list):
+        raise ValueError("First-hop stateful slices are missing")
+
+    seeds = {}
+    observed_edge_count = 0
+    pointer_page_state_edge_count = 0
+    missing_target_edge_count = 0
+    invalid_targets = []
+    selected_parent_incomplete = set()
+
+    for parent_index, parent in enumerate(parents):
+        if (not isinstance(parent, dict) or not isinstance(parent.get("target"), str)
+                or not isinstance(parent.get("source_edges"), list)
+                or not isinstance(parent.get("slice"), dict)):
+            raise ValueError("Malformed first-hop stateful slice")
+        parent_slice = parent["slice"]
+        edge_rows = parent_slice.get("out_of_window_edges")
+        if not isinstance(edge_rows, list):
+            raise ValueError("First-hop stateful edge list is missing")
+        parent_complete = parent_slice.get("bounded_slice_complete") is True
+
+        for edge in edge_rows:
+            observed_edge_count += 1
+            if (not isinstance(edge, dict) or not isinstance(edge.get("from"), str)
+                    or not isinstance(edge.get("kind"), str)
+                    or not isinstance(edge.get("branch_sites"), list)
+                    or any(not isinstance(site, str) for site in edge["branch_sites"])):
+                raise ValueError("Malformed first-hop edge")
+            known = _restore_known_state(edge.get("register_state"))
+            pointer_registers = {
+                name: info["address"] for name, info in known.items()
+                if isinstance(info.get("address"), int)
+                and any(page <= info["address"] < page + 0x1000 for page in pages)
+            }
+            if not pointer_registers:
+                continue
+            pointer_page_state_edge_count += 1
+            if not parent_complete:
+                selected_parent_incomplete.add(parent_index)
+
+            target_value = edge.get("target")
+            if target_value is None:
+                missing_target_edge_count += 1
+                continue
+            if not isinstance(target_value, str):
+                raise ValueError("Second-hop edge target must be hexadecimal text")
+            try:
+                target = int(target_value, 16)
+            except ValueError as error:
+                raise ValueError("Second-hop edge target is not hexadecimal") from error
+            if target < 0:
+                raise ValueError("Second-hop edge target is negative")
+            if (target & 3) or target + 4 > len(text):
+                invalid_targets.append({
+                    "first_hop_target": parent["target"],
+                    "from": edge["from"], "target": target_value,
+                    "reason": "unaligned_or_outside_text",
+                })
+                continue
+
+            path = tuple(edge["branch_sites"])
+            key = (target, _state_signature(known, bool(path)), path)
+            source_edge = {
+                "first_hop_target": parent["target"],
+                "first_hop_source_edges": parent["source_edges"],
+                "from": edge["from"], "kind": edge["kind"],
+                "target": target_value,
+            }
+            if key not in seeds:
+                seeds[key] = {
+                    "target": target, "known": known,
+                    "branch_sites": list(path), "source_edges": [],
+                    "pointer_page_registers": {
+                        name: _hex(address)
+                        for name, address in sorted(pointer_registers.items())
+                    },
+                }
+            if source_edge not in seeds[key]["source_edges"]:
+                seeds[key]["source_edges"].append(source_edge)
+
+    ordered_seeds = sorted(seeds.values(), key=lambda row: (
+        row["target"], tuple(row["branch_sites"]),
+        tuple(row["pointer_page_registers"].items()),
+    ))
+    seed_budget_exceeded = len(ordered_seeds) > max_seeds
+    selected_seeds = ordered_seeds[:max_seeds]
+
+    stateful_slices = []
+    writes = []
+    reads = []
+    indexed = []
+    aliases = []
+    ambiguous = []
+    calls = []
+    next_edges = []
+    for seed in selected_seeds:
+        branch_slice = _bounded_branch_state_slice(
+            text, seed["target"], seed["known"],
+            target_start=target_start, target_end=target_end,
+            pointer_cells=pointer_cells, pointer_value_pages=pages,
+            window_bytes=window_bytes, max_states=max_states,
+        )
+        item = {
+            "target": _hex(seed["target"]),
+            "branch_sites": seed["branch_sites"],
+            "source_edges": seed["source_edges"],
+            "pointer_page_registers": seed["pointer_page_registers"],
+            "slice": branch_slice,
+        }
+        stateful_slices.append(item)
+        for row in branch_slice["direct_table_write_candidates"]:
+            writes.append({
+                "second_hop_target": item["target"],
+                "source_edges": item["source_edges"], **row,
+            })
+        for row in branch_slice["direct_table_read_candidates"]:
+            reads.append({
+                "second_hop_target": item["target"],
+                "source_edges": item["source_edges"], **row,
+            })
+        for row in branch_slice["indexed_table_access_candidates"]:
+            indexed.append({
+                "second_hop_target": item["target"],
+                "source_edges": item["source_edges"], **row,
+            })
+        for row in branch_slice["memory_loaded_aliases"]:
+            aliases.append({
+                "second_hop_target": item["target"],
+                "source_edges": item["source_edges"], **row,
+            })
+        for row in branch_slice["ambiguous_pointer_loads"]:
+            ambiguous.append({
+                "second_hop_target": item["target"],
+                "source_edges": item["source_edges"], **row,
+            })
+        calls.extend({
+            "second_hop_target": item["target"], **row,
+        } for row in branch_slice["call_barriers"])
+        next_edges.extend({
+            "second_hop_target": item["target"],
+            "source_edges": item["source_edges"], **row,
+        } for row in branch_slice["out_of_window_edges"])
+
+    complete_count = sum(
+        item["slice"]["bounded_slice_complete"] for item in stateful_slices
+    )
+    selected_windows_complete = (
+        bool(selected_seeds) and not seed_budget_exceeded and not invalid_targets
+        and missing_target_edge_count == 0
+        and len(selected_seeds) == len(ordered_seeds)
+        and complete_count == len(stateful_slices)
+    )
+    selected_paths_exhaustive = (
+        selected_windows_complete and not next_edges and not calls
+        and not selected_parent_incomplete
+    )
+    return {
+        "status": "BOUNDED_POINTER_STATE_SECOND_HOP_STATIC_ONLY",
+        "pointer_value_pages": [_hex(page) for page in sorted(pages)],
+        "observed_first_hop_edge_count": observed_edge_count,
+        "pointer_page_state_edge_count": pointer_page_state_edge_count,
+        "unique_seed_count": len(ordered_seeds),
+        "selected_seed_count": len(selected_seeds),
+        "seed_budget": max_seeds,
+        "seed_budget_exceeded": seed_budget_exceeded,
+        "missing_target_edge_count": missing_target_edge_count,
+        "invalid_target_count": len(invalid_targets),
+        "invalid_targets": invalid_targets,
+        "selected_parent_incomplete_slice_count": len(selected_parent_incomplete),
+        "stateful_slice_count": len(stateful_slices),
+        "stateful_slice_complete_count": complete_count,
+        "selected_seed_windows_complete": selected_windows_complete,
+        "selected_seed_paths_exhaustive": selected_paths_exhaustive,
+        "stateful_slices": stateful_slices,
+        "direct_table_write_candidate_count": len(writes),
+        "direct_table_write_candidates": writes,
+        "direct_table_read_candidate_count": len(reads),
+        "direct_table_read_candidates": reads,
+        "indexed_table_access_candidate_count": len(indexed),
+        "indexed_table_access_candidates": indexed,
+        "memory_loaded_alias_count": len(aliases),
+        "memory_loaded_aliases": aliases,
+        "ambiguous_pointer_load_count": len(ambiguous),
+        "ambiguous_pointer_loads": ambiguous,
+        "call_barrier_count": len(calls),
+        "call_barriers": calls,
+        "next_hop_edge_count": len(next_edges),
+        "next_hop_edges": next_edges,
+        "function_extents_verified": False,
+        "call_targets_followed": False,
+        "runtime_values_verified": False,
+        "global_writer_census_complete": False,
+    }
+
+
 def summarize_table_write_footprints(cfg, target_start=TABLE_START, target_end=TABLE_END):
     """Summarize observed table writes without promoting bounded evidence to a global census."""
     if not isinstance(cfg, dict):
@@ -2679,6 +2911,11 @@ def inspect(nso):
         text, target_page_refs, pointer_cells=pointer_cells,
         pointer_value_pages={_target_page(TABLE_START)},
     )
+    target_page_pointer_state_second_hop = _summarize_target_page_pointer_state_second_hop(
+        text, target_page_out_of_window_edge_context,
+        pointer_cells=pointer_cells,
+        pointer_value_pages={_target_page(TABLE_START)},
+    )
     pointer_budget_decoder = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
     pointer_budget_decoder.detail = True
     pointer_page_budget_stateful_slices = [
@@ -2739,6 +2976,23 @@ def inspect(nso):
     direct_table_write_footprints["out_of_window_edge_direct_table_write_candidates"] = (
         target_page_out_of_window_edge_context["stateful_direct_table_write_candidates"]
     )
+    direct_table_write_footprints["target_page_pointer_state_second_hop"] = {
+        "pointer_page_state_edge_count": target_page_pointer_state_second_hop["pointer_page_state_edge_count"],
+        "unique_seed_count": target_page_pointer_state_second_hop["unique_seed_count"],
+        "selected_seed_count": target_page_pointer_state_second_hop["selected_seed_count"],
+        "stateful_slice_complete_count": target_page_pointer_state_second_hop["stateful_slice_complete_count"],
+        "direct_table_write_candidate_count": target_page_pointer_state_second_hop["direct_table_write_candidate_count"],
+        "direct_table_read_candidate_count": target_page_pointer_state_second_hop["direct_table_read_candidate_count"],
+        "indexed_table_access_candidate_count": target_page_pointer_state_second_hop["indexed_table_access_candidate_count"],
+        "memory_loaded_alias_count": target_page_pointer_state_second_hop["memory_loaded_alias_count"],
+        "call_barrier_count": target_page_pointer_state_second_hop["call_barrier_count"],
+        "next_hop_edge_count": target_page_pointer_state_second_hop["next_hop_edge_count"],
+        "selected_seed_windows_complete": target_page_pointer_state_second_hop["selected_seed_windows_complete"],
+        "selected_seed_paths_exhaustive": target_page_pointer_state_second_hop["selected_seed_paths_exhaustive"],
+    }
+    direct_table_write_footprints["second_hop_direct_table_write_candidates"] = (
+        target_page_pointer_state_second_hop["direct_table_write_candidates"]
+    )
     direct_table_write_footprints["pointer_page_budget_structure_slices"] = {
         "reference_count": len(pointer_page_budget_basic_block_slices),
         "bounded_slices_complete": pointer_budget_structure_complete,
@@ -2785,6 +3039,14 @@ def inspect(nso):
     direct_table_write_footprints["global_census_blockers"].append(
         "pointer_page_state_budget_not_resolved_by_structure_slices"
     )
+    if not target_page_pointer_state_second_hop["selected_seed_paths_exhaustive"]:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "target_page_pointer_state_second_hop_not_exhaustive"
+        )
+    if target_page_pointer_state_second_hop["next_hop_edge_count"]:
+        direct_table_write_footprints["global_census_blockers"].append(
+            "target_page_pointer_state_second_hop_edges_remain"
+        )
     target_page_counted_loops = []
     target_page_counted_loop_disassembly = []
     for row in target_page_refs:
@@ -2840,6 +3102,7 @@ def inspect(nso):
         "pointer_page_budget_basic_block_slices": pointer_page_budget_basic_block_slices,
         "pointer_page_budget_stateful_slices": pointer_page_budget_stateful_slices,
         "target_page_out_of_window_edge_context": target_page_out_of_window_edge_context,
+        "target_page_pointer_state_second_hop": target_page_pointer_state_second_hop,
         "pointer_page_sampling": cfg["pages_sampled"],
         "target_page_counted_loop_disassembly": target_page_counted_loop_disassembly,
         "target_page_counted_slot_loops": target_page_counted_loops,
@@ -2854,6 +3117,12 @@ def inspect(nso):
                 target_page_out_of_window_edge_context["register_state_propagated"]
             ),
             "target_page_edge_state_propagation_bounded_one_hop": True,
+            "target_page_pointer_state_second_hop_followup_sliced": True,
+            "target_page_pointer_state_second_hop_seeded_only_from_known_table_page_registers": True,
+            "target_page_pointer_state_second_hop_bounded_one_window": True,
+            "target_page_pointer_state_second_hop_paths_exhaustive": (
+                target_page_pointer_state_second_hop["selected_seed_paths_exhaustive"]
+            ),
             "pointer_page_budget_references_basic_block_sliced": True,
             "pointer_page_budget_stateful_followups_sliced": (
                 len(pointer_page_budget_stateful_slices) == len(pointer_page_budget_refs)

@@ -1294,6 +1294,120 @@ def synthetic_bounded_branch_state_slices():
     assert budget["bounded_slice_complete"] is False
 
 
+
+
+def synthetic_pointer_state_second_hop():
+    code = bytearray(0x80)
+    put_word(code, 0x20, encode_add(8, 8, 8))
+    put_word(code, 0x24, encode_str64(0, 8, 0))
+    put_word(code, 0x28, 0xD65F03C0)
+    seed = {
+        "x8": {
+            "address": 0x1000, "dynamic_terms": [],
+            "chain": [{"site": "0x0", "kind": "ADRP", "page": "0x1000"}],
+        }
+    }
+    source_edge = {
+        "source_reference_site": "0x10", "from": "0x14",
+        "kind": "conditional", "target": "0x20",
+    }
+    edge = {
+        "from": "0x18", "kind": "unconditional", "target": "0x20",
+        "branch_sites": ["0x18"], "register_state": seed,
+    }
+    parents = [
+        {
+            "target": "0x0", "source_edges": [source_edge],
+            "slice": {"bounded_slice_complete": True, "out_of_window_edges": [edge]},
+        },
+        {
+            "target": "0x4", "source_edges": [{**source_edge, "source_reference_site": "0x24"}],
+            "slice": {"bounded_slice_complete": True, "out_of_window_edges": [edge]},
+        },
+    ]
+    report = _summarize_target_page_pointer_state_second_hop(
+        bytes(code), {"stateful_target_slices": parents},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000},
+    )
+    assert report["observed_first_hop_edge_count"] == 2
+    assert report["pointer_page_state_edge_count"] == 2
+    assert report["unique_seed_count"] == 1
+    assert report["selected_seed_count"] == 1
+    assert report["stateful_slice_complete_count"] == 1
+    assert report["direct_table_write_candidate_count"] == 1
+    write = report["direct_table_write_candidates"][0]
+    assert write["effective_address"] == "0x1008"
+    assert write["origin_chain"][0]["kind"] == "ADRP"
+    assert len(write["source_edges"]) == 2
+    assert report["selected_seed_windows_complete"] is True
+    assert report["selected_seed_paths_exhaustive"] is True
+
+    wrong_page = dict(seed)
+    wrong_page["x8"] = {**seed["x8"], "address": 0x2000}
+    ignored = _summarize_target_page_pointer_state_second_hop(
+        bytes(code), {"stateful_target_slices": [{
+            "target": "0x0", "source_edges": [],
+            "slice": {"bounded_slice_complete": True, "out_of_window_edges": [{
+                **edge, "register_state": wrong_page,
+            }]},
+        }]},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000},
+    )
+    assert ignored["pointer_page_state_edge_count"] == 0
+    assert ignored["stateful_slice_count"] == 0
+    assert ignored["selected_seed_windows_complete"] is False
+
+    call_code = bytearray(0x80)
+    put_word(call_code, 0x20, encode_branch(0x20, 0x40, link=True))
+    put_word(call_code, 0x24, encode_str64(0, 8, 0))
+    put_word(call_code, 0x40, 0xD65F03C0)
+    call_report = _summarize_target_page_pointer_state_second_hop(
+        bytes(call_code), {"stateful_target_slices": [{
+            "target": "0x0", "source_edges": [source_edge],
+            "slice": {"bounded_slice_complete": True, "out_of_window_edges": [edge]},
+        }]},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000},
+    )
+    assert call_report["direct_table_write_candidate_count"] == 0
+    assert call_report["call_barrier_count"] == 1
+    assert call_report["selected_seed_paths_exhaustive"] is False
+
+    invalid = _summarize_target_page_pointer_state_second_hop(
+        bytes(code), {"stateful_target_slices": [{
+            "target": "0x0", "source_edges": [],
+            "slice": {"bounded_slice_complete": True, "out_of_window_edges": [{
+                **edge, "target": "0x21",
+            }]},
+        }]},
+        target_start=0x1000, target_end=0x1020,
+        pointer_value_pages={0x1000},
+    )
+    assert invalid["invalid_target_count"] == 1
+    assert invalid["stateful_slice_count"] == 0
+    assert invalid["selected_seed_windows_complete"] is False
+
+    expect_reject(
+        lambda: _summarize_target_page_pointer_state_second_hop(
+            bytes(code), {"stateful_target_slices": []}, max_seeds=0,
+        ),
+        "zero second-hop seed budget",
+    )
+    expect_reject(
+        lambda: _summarize_target_page_pointer_state_second_hop(
+            bytes(code), {"stateful_target_slices": [{
+                "target": "0x0", "source_edges": [],
+                "slice": {"bounded_slice_complete": True, "out_of_window_edges": [{
+                    **edge, "register_state": {"x99": seed["x8"]},
+                }]},
+            }]},
+        ),
+        "unknown second-hop register",
+    )
+
+
 def synthetic_table_write_footprints():
     def build():
         return {
@@ -1458,6 +1572,7 @@ def run(main, output):
     synthetic_table_write_footprints()
     synthetic_bounded_branch_slices()
     synthetic_bounded_branch_state_slices()
+    synthetic_pointer_state_second_hop()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1631,6 +1746,37 @@ def run(main, output):
     assert all(row["instruction_count"] == 64
                for row in pointer_budget_disassembly)
     edge_context = report["target_page_out_of_window_edge_context"]
+    second_hop = report["target_page_pointer_state_second_hop"]
+    assert second_hop["status"] == "BOUNDED_POINTER_STATE_SECOND_HOP_STATIC_ONLY"
+    assert second_hop["pointer_value_pages"] == [hex(TABLE_PAGE)]
+    assert second_hop["pointer_page_state_edge_count"] == 24
+    assert second_hop["unique_seed_count"] == 5
+    assert second_hop["selected_seed_count"] == 5
+    assert second_hop["stateful_slice_count"] == 5
+    assert second_hop["invalid_target_count"] == 0
+    assert second_hop["selected_parent_incomplete_slice_count"] == 0
+    assert second_hop["direct_table_write_candidate_count"] == len(
+        second_hop["direct_table_write_candidates"]
+    )
+    assert second_hop["direct_table_read_candidate_count"] == len(
+        second_hop["direct_table_read_candidates"]
+    )
+    assert second_hop["indexed_table_access_candidate_count"] == len(
+        second_hop["indexed_table_access_candidates"]
+    )
+    assert second_hop["memory_loaded_alias_count"] == len(
+        second_hop["memory_loaded_aliases"]
+    )
+    assert second_hop["call_barrier_count"] == len(second_hop["call_barriers"])
+    assert second_hop["next_hop_edge_count"] == len(second_hop["next_hop_edges"])
+    assert all(row["pointer_page_registers"] for row in second_hop["stateful_slices"])
+    assert all(row["slice"]["seed_register_count"] > 0
+               for row in second_hop["stateful_slices"])
+    assert second_hop["global_writer_census_complete"] is False
+    assert report["limits"]["native_consumer_abi_verified"] is False
+    assert report["limits"]["ownership_lifecycle_verified"] is False
+    assert report["limits"]["archive_precedence_verified"] is False
+    assert report["limits"]["emulator_tested"] is False
     assert edge_context["edge_count"] == 96
     assert edge_context["unique_target_count"] == 58
     assert edge_context["sliced_target_count"] == 58
@@ -1747,7 +1893,7 @@ def run(main, output):
     expect_reject(lambda: inspect(bytes(mutated)), "mutated original main")
 
     print(
-        "PINNED_FILELOAD_TABLE_EDGE_SLICES_PASS",
+        "PINNED_FILELOAD_TABLE_POINTER_STATE_SECOND_HOP_PASS",
         "candidate_adrp_refs", cfg["candidate_reference_count"],
         "traced_adrp_refs", cfg["page_reference_count"],
         "sampled_pages", len(cfg["pages_sampled"]),
@@ -1763,6 +1909,11 @@ def run(main, output):
         "priority_edge_count", edge_context["priority_edge_count"],
         "pointer_budget_basic_block_slices", len(pointer_budget_slices),
         "pointer_budget_slices_complete", direct["pointer_page_budget_structure_slices"]["bounded_slices_complete"],
+        "second_hop_pointer_edges", second_hop["pointer_page_state_edge_count"],
+        "second_hop_unique_seeds", second_hop["unique_seed_count"],
+        "second_hop_writes", second_hop["direct_table_write_candidate_count"],
+        "second_hop_next_edges", second_hop["next_hop_edge_count"],
+        "second_hop_paths_exhaustive", second_hop["selected_seed_paths_exhaustive"],
         "global_state_budget_refs", direct["global_state_budget_reference_count"],
         "static_pointer_cells", report["static_pointer_cells"]["candidate_cell_count"],
         "loaded_aliases", len(cfg["memory_loaded_aliases"]),
