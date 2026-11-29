@@ -20,6 +20,8 @@ from unicorn.arm64_const import (
     UC_ARM64_REG_PC,
     UC_ARM64_REG_SP,
     UC_ARM64_REG_X0,
+    UC_ARM64_REG_X9,
+    UC_ARM64_REG_X10,
     UC_ARM64_REG_X19,
     UC_ARM64_REG_X23,
     UC_ARM64_REG_X27,
