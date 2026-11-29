@@ -73,8 +73,14 @@ def synthetic_dead_register_histories_merge():
     put_word(code, 0x20, encode_adrp(0x20, 9, 0x6000))
     put_word(code, 0x24, encode_branch(0x24, 0x28))
     put_word(code, 0x28, encode_str64(0, 8, 0x10))
-    report = trace_synthetic(code, 0x30, 8)
+    put_word(code, 0x2C, 0xD65F03C0)  # RET closes the bounded CFG window.
+    report = trace_synthetic(code, 0x30, 9)
+    assert report["reachable_state_count"] == 9
     assert report["instruction_budget_exceeded"] is False
+    assert report["bounded_slice_complete"] is True
+    under_budget = trace_synthetic(code, 0x30, 8)
+    assert under_budget["reachable_state_count"] == 8
+    assert under_budget["instruction_budget_exceeded"] is True
     assert report["liveness_state_merges"] >= 1
     assert report["equivalent_branch_histories_merged"] >= 1
     assert report["liveness_pruned_register_count"] > 0
@@ -99,6 +105,7 @@ def synthetic_distinct_live_states_do_not_merge():
     writes = report["direct_table_write_candidates"]
     assert {row["effective_address"] for row in writes} == {hex(TABLE_START + 0x10), hex(TABLE_START + 0x20)}
     assert len(writes) == 2
+    assert report["liveness_state_merges"] == 0
     assert report["branch_path_witnesses_are_exhaustive"] is False
 
 

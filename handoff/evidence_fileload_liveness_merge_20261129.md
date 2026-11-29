@@ -27,3 +27,14 @@ Success criteria: exact original main and all three parent reports pass byte/siz
 ## Boundaries
 
 This is host/static exact-main evidence. It does not prove a function extent, native consumer ABI, object type, runtime pointer value, ownership/lifetime, callback, lock/unlock, async completion, rollback/unbind/destructor, CPK archive precedence, Switch runtime hook, Uzuy, or gameplay. No game byte is modified and no runtime hook is added. Keep full_moddingapi=false, ready_for_gameplay_test=false, and emulator_tested=false.
+
+
+## Synthetic regression correction after first push — 2026-11-29
+
+The first liveness-merge push, commit `215211642bbed1755e17d9aba52ad433a41b73db`, failed in the synthetic positive test before exact-main analysis. Run [46261426104](https://github.com/Anovvoldigoad/switchmain/actions/runs/46261426104), job `141341781697`, had already passed authenticated parent run/job checks, downloaded all three parent artifacts, validated their byte counts/SHA-256 manifests, and verified the pinned original-main SHA-256. The raw job log identifies the only failure as `synthetic_dead_register_histories_merge()` asserting that an eight-state cap was sufficient.
+
+Code-path accounting shows nine distinct reachable instruction addresses in that fixture: `0x00, 0x04, 0x08, 0x0c, 0x10, 0x20, 0x24, 0x28, 0x2c`. The fixture had incorrectly budgeted eight and ended with a zero word rather than a known terminator. That left the liveness proof window open at its boundary; the liveness pass intentionally treats undecodable/out-of-window successors conservatively and can keep otherwise-dead registers live. The regression now places an AArch64 `RET` at `0x2c`, gives the positive case the exact nine-state cap, and adds an eight-state negative boundary case that must report budget exhaustion. The distinct-live-register fixture additionally asserts that differing live states are not merged.
+
+This changes only the synthetic proof fixture, not the analyzer's conservative merge policy or original game bytes. The exact-main rerun remains pending until a push workflow completes and its raw log is inspected. The existing workflow already compiles/runs this test and authenticates the parent artifacts, so its definition is intentionally unchanged.
+
+Research pins rechecked for this correction: NSC-ModManager 2.1.2.1 commit `502c38d3ee832509f9ee3951b7d3339826538fec`, parser blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`; NSC-Toolbox 2.1.2.1 commit `789fe96f99cdaa77f952b90b563c6e3f49b6d697`, parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525`; UltimateStormAPI 2.1.2.1 commit `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`; PyCriCodecsEx CPK parser blob `b09c4ec36c47fd5c230b2336a4bfe28a9917470c`; cpk-runtime CPK parser blob `2c61775f377a3b20384566eb35b7a78293b7a939`; REA README blob `d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b`. These remain format/tooling references only, not Switch consumer ABI evidence.
