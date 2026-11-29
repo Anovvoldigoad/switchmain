@@ -1436,7 +1436,7 @@ def synthetic_pointer_state_third_hop():
         target_start=0x1000, target_end=0x1020,
         pointer_value_pages={0x1000}, hop_number=3,
     )
-    assert report["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
+    assert report["status"] == "BOUNDED_POINTER_STATE_THIRD_HOP_STATIC_ONLY"
     assert report["hop_number"] == 3
     assert report["direct_table_write_candidate_count"] == 1
     assert report["direct_table_write_candidates"][0]["source_edges"][0]["parent_hop_number"] == 2
@@ -1815,7 +1815,7 @@ def run(main, output):
     assert all(row["slice"]["seed_register_count"] > 0
                for row in second_hop["stateful_slices"])
     assert second_hop["global_writer_census_complete"] is False
-    assert third_hop["status"] == "BOUNDED_POINTER_STATE_3_HOP_STATIC_ONLY"
+    assert third_hop["status"] == "BOUNDED_POINTER_STATE_THIRD_HOP_STATIC_ONLY"
     assert third_hop["pointer_value_pages"] == [hex(TABLE_PAGE)]
     assert third_hop["observed_parent_edge_count"] == 64
     assert third_hop["pointer_page_state_edge_count"] == 9

@@ -2558,7 +2558,7 @@ def _summarize_target_page_pointer_state_second_hop(
         and not selected_parent_incomplete
     )
     return {
-        "status": "BOUNDED_POINTER_STATE_%d_HOP_STATIC_ONLY" % hop_number,
+        "status": "BOUNDED_POINTER_STATE_%s_HOP_STATIC_ONLY" % {2: "SECOND", 3: "THIRD"}[hop_number],
         "hop_number": hop_number,
         "pointer_value_pages": [_hex(page) for page in sorted(pages)],
         "observed_parent_edge_count": observed_edge_count,
