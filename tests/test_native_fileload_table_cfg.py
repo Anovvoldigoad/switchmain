@@ -24,6 +24,7 @@ from portlib.native_fileload_table_cfg import (
     summarize_table_write_footprints,
     _bounded_branch_slice,
     _summarize_target_page_out_of_window_edges,
+    _summarize_target_page_pointer_state_second_hop,
     _bounded_branch_state_slice,
     _trace_reference_cfg,
     MAX_BRANCH_SLICE_INSTRUCTIONS,
