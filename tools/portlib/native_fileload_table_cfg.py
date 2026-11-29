@@ -924,8 +924,8 @@ def _trace_reference_cfg(text, pc, page, destination, pointer_cells,
             if kind in {"conditional", "unconditional"}:
                 site = _hex(current_pc)
                 next_branches = branch_sites if site in branch_sites else branch_sites + (site,)
+            state_for_target = _clone_known(next_known)
             if start <= target < window_end and not (target & 3):
-                state_for_target = _clone_known(next_known)
                 if kind in {"conditional", "unconditional"} and target < current_pc:
                     header_state = loop_entry_states.get(target)
                     if header_state is not None:
@@ -2141,8 +2141,8 @@ def _summarize_target_page_out_of_window_edges(
 
     source_start = 0x116B000
     source_end = 0x116C000
-    target_start = 0x116B000
-    target_end = 0x116E000
+    priority_target_start = 0x116B000
+    priority_target_end = 0x116E000
     edges = []
     state_variants_by_edge = {}
     for reference in references:
@@ -2178,7 +2178,8 @@ def _summarize_target_page_out_of_window_edges(
                 raise ValueError("Out-of-window edge address is negative")
             priority = (
                 source_start <= source < source_end
-                or (target is not None and target_start <= target < target_end)
+                or (target is not None
+                    and priority_target_start <= target < priority_target_end)
             )
             edge_key = (
                 reference["site"], _hex(source), edge["kind"],
@@ -2321,8 +2322,8 @@ def _summarize_target_page_out_of_window_edges(
             "end_exclusive": _hex(source_end),
         },
         "priority_target_region": {
-            "start": _hex(target_start),
-            "end_exclusive": _hex(target_end),
+            "start": _hex(priority_target_start),
+            "end_exclusive": _hex(priority_target_end),
         },
         "priority_edges": priority_edges,
         "edges": ordered_edges,
