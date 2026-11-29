@@ -44,6 +44,8 @@ on:
       - '!tests/test_native_fileload_next_hop.py'
       - '!tools/portlib/native_fileload_budget_loop_resume_next_hop.py'
       - '!tests/test_native_fileload_budget_loop_resume_next_hop.py'
+      - '!tools/portlib/native_fileload_resume_next_hop_followup.py'
+      - '!tests/test_native_fileload_resume_next_hop_followup.py'
       - '!tools/portlib/native_fileload_budget_loop_resume.py'
       - '!tests/test_native_fileload_budget_loop_resume.py'
       - '!tools/portlib/native_fileload_budget_loop_next_hop.py'
