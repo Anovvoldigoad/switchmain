@@ -264,13 +264,13 @@ def synthetic_tests():
 
     clobber_text = bytearray(nested_text)
     _put_word(clobber_text, 0x40, 0xF940001B)  # LDR X27, [X0]
-    clobber = trace_single_nested_call(bytes(clobber_text), [nested_row], nested_fdes)
+    clobber = trace_single_nested_call(bytes(clobber_text), bytes(clobber_text), [nested_row], nested_fdes, 0x48)
     assert clobber["x27_preserved_on_bounded_returns"] is False
 
     call_barrier_text = bytearray(nested_text)
     call_barrier_text[0x40:0x44] = _encode_bl(0x40, 0x60)
     call_barrier = trace_single_nested_call(
-        bytes(call_barrier_text), [nested_row], nested_fdes
+        bytes(call_barrier_text), bytes(call_barrier_text), [nested_row], nested_fdes, 0x48
     )
     assert call_barrier["x27_preserved_on_bounded_returns"] is False
 
