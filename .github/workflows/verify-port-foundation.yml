@@ -38,6 +38,8 @@ on:
       - '!tests/test_native_fileload_nested_call.py'
       - '!tools/portlib/native_fileload_imports.py'
       - '!tests/test_native_fileload_imports.py'
+      - '!tools/portlib/native_fileload_indirect_targets.py'
+      - '!tests/test_native_fileload_indirect_targets.py'
 jobs:
   verify:
     runs-on: ubuntu-latest
