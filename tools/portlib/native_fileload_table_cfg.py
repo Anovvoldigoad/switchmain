@@ -2168,10 +2168,10 @@ def _bounded_branch_state_slice(
                     or (frontier_pc & 3)):
                 continue
             live = live_in_registers.get(frontier_pc, _ALL_TRACKED_REGISTERS)
-            live_names = sorted(live)
+            live_names = sorted(set(live) & _ALL_TRACKED_REGISTERS)
             live_state = _clone_known({
                 name: value for name, value in frontier_known.items()
-                if name in live
+                if name in live_names
             })
             branch_sites = list(frontier_branches)
             branch_witness = []
@@ -2190,7 +2190,7 @@ def _bounded_branch_state_slice(
                     "word_le": bytes(text[branch_pc:branch_pc + 4]).hex(),
                 })
             state_signature = _state_signature(
-                frontier_known, bool(branch_sites), live
+                frontier_known, bool(branch_sites), set(live_names)
             )
             state_payload = {
                 "live_register_names": live_names,
