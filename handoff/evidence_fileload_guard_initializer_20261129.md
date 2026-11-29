@@ -44,3 +44,24 @@ The branch after the acquire call is recorded exactly; it is not assumed to be a
 ## Safety and limits
 
 This is a static host-side analysis only. It does not prove function identity/extent, native consumer ABI, object type, callback invocation, ownership/destructor, lock/unlock behavior, async completion, rollback/unbind, archive precedence, emulated ARM64 execution, Uzuy or gameplay. No runtime hook, no original-main modification, and no release flag promotion.
+
+
+## 2026-11-30 — Branch-target release reachability and nested X27 clobber trace
+
+The previous exact-main report found the acquire-result CBZ W0 target at 0x117cca0, which is before the release callsite 0x117d258 in address order. The old address-order heuristic therefore left the path relation unresolved. This change does not assume that a lower address skips the release: it starts a bounded CFG at the branch target, restricted to the same unique unwind-coverage record as the three callsites, and asks whether the release callsite is syntactically reachable.
+
+A negative reachability result is promoted only when the branch-target CFG has returns and has no undecodable words, direct/indirect call barriers, indirect terminators, or out-of-window/unknown edges. Otherwise it remains unresolved. A positive result records the exact PC path. The FDE is still unwind coverage, not a function identity or extent.
+
+The initializer at 0x12154d0 has one reachable nested call in its bounded CFG. The new read-only trace follows that one direct BL only when the target has unique FDE coverage. It records the nested target, reachable words, stack operands, return sites, X27 writes, further calls, and a byte-window digest. X27 is considered preserved across this single nested call only when its bounded CFG is complete, has a return, has no X27 writes, and has no further direct or indirect calls. No AAPCS64 or cross-OS callee-saved-register assumption is used. If the nested call is indirect, ambiguous, incomplete, or calls again, X27 preservation remains unresolved.
+
+### Primary-source refresh used for this slice
+
+- NSC-ModManager 2.1.2.1 tag 502c38d3ee832509f9ee3951b7d3339826538fec, XfbinParser.cs blob faf79d588fd8beb3f5761faebedd2252853b2f2b: GetBin2SectionSize is GetPathCount(fileBytes) * 0x10.
+- NSC-Toolbox 2.1.2.1 tag 789fe96f99cdaa77f952b90b563c6e3f49b6d697, XfbinParser.cs blob 86c63708edf2698b5bc1c2a54c0480cce014b525: it retains the same accessor and adds GetBin2SectionSize2, reading BE32 at 0x3C and multiplying by four for first-chunk calculation.
+- UltimateStormAPI 2.1.2.1 commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc, MovesetPlus.cpp blob d7c5dbbebd60415f8d304321f083897658a86146: command 29 TakeOverEnemyProjectiles is a PC implementation and is not treated as Switch ABI.
+- PyCriCodecsEx commit e4e28137f3c9516272f2d0e34fdf83bb7e820a51, cpk.py blob b09c4ec36c47fd5c230b2336a4bfe28a9917470c: reads the 0x800-byte CPK header region, seeks TOC offsets, and handles ITOC ContentOffset/Align.
+- CriPakTools commit 0dbd2229f7c3b519c67d65e89055fd4e610d6dca, CPK.cs blob d77b91dde91863a54ce095eb219cdb7fe29ec688: independently parses TOC/ITOC and ContentOffset/Align.
+- REA head 7025845302900848770182c18828d81b41921421, README blob d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b: general reverse-engineering workflow, not a CPK specification.
+- Original Switch v1.70 main: Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA-256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
+
+These upstream sources are used only to keep PC parser/API and CRI archive-format assumptions distinct from the Switch main's static code evidence. No parser-to-consumer binding or archive winner is inferred.

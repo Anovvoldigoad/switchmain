@@ -14,6 +14,7 @@ from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 from .native_cpk_cfg import _edges
 from .native_cpk_graph import MAIN_SHA256, direct_branch
 from .native_fileload_call_target import analyze_bounded_callee
+from .native_fileload_registration_target import analyze_window
 from .native_fileload_unwind import decode_cfi_state, discover_metadata
 from .nso_profile import segments
 
@@ -325,6 +326,183 @@ def _cfi_at(rows, selected, fdes, text_va, text_size, pc):
     }
 
 
+
+def analyze_guard_branch_path(text, branch_target, fde_end, release_site):
+    """Classify whether a bounded branch-target CFG can reach a later release callsite."""
+    if not isinstance(text, (bytes, bytearray, memoryview)):
+        raise ValueError("Guard branch text must be bytes-like")
+    if any(type(value) is not int for value in (branch_target, fde_end, release_site)):
+        raise ValueError("Guard branch CFG addresses must be integers")
+    if (branch_target < 0 or fde_end > len(text) or release_site < branch_target
+            or release_site >= fde_end or branch_target & 3 or fde_end & 3
+            or release_site & 3):
+        raise ValueError("Guard branch CFG addresses leave the aligned forward FDE tail")
+
+    cfg = analyze_window(text, branch_target, fde_end, max_reached=4096)
+    decoded = cfg["decoded_reachable_instructions"]
+    by_pc = {int(row["pc"], 16): row for row in decoded}
+    predecessor = {branch_target: None}
+    queue = [branch_target]
+    cursor = 0
+    while cursor < len(queue) and release_site not in predecessor:
+        pc = queue[cursor]
+        cursor += 1
+        row = by_pc.get(pc)
+        if row is None:
+            continue
+        for edge in row["successors"]:
+            if edge["kind"] in ("call", "indirect_call_unresolved",
+                                "return_or_indirect_terminator"):
+                continue
+            target = edge.get("target")
+            if target is None:
+                continue
+            target_pc = int(target, 16)
+            if branch_target <= target_pc < fde_end and target_pc in by_pc:
+                if target_pc not in predecessor:
+                    predecessor[target_pc] = pc
+                    queue.append(target_pc)
+
+    release_reachable = release_site in predecessor
+    path = []
+    if release_reachable:
+        pc = release_site
+        while pc is not None:
+            path.append(_hex(pc))
+            pc = predecessor[pc]
+        path.reverse()
+
+    opaque_barriers = (
+        len(cfg["direct_calls_not_walked"])
+        + len(cfg["unresolved_indirect_call_sites"])
+    )
+    negative_complete = bool(
+        not cfg["reached_undecodable_words"]
+        and not cfg["indirect_terminators"]
+        and not cfg["out_of_window_or_unknown_edges"]
+        and opaque_barriers == 0
+        and cfg["return_sites"]
+    )
+    if release_reachable:
+        status = "RELEASE_SITE_REACHABLE"
+    elif negative_complete:
+        status = "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG"
+    else:
+        status = "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG"
+
+    return {
+        "status": status,
+        "entry": _hex(branch_target),
+        "end_exclusive": _hex(fde_end),
+        "release_site": _hex(release_site),
+        "window_sha256": cfg["window_sha256"],
+        "reachable_instruction_count": cfg["reachable_decoded_words"],
+        "return_sites": cfg["return_sites"],
+        "release_site_syntactically_reachable": release_reachable,
+        "release_site_path_pcs": path,
+        "direct_call_barriers": cfg["direct_calls_not_walked"],
+        "indirect_call_barriers": cfg["unresolved_indirect_call_sites"],
+        "indirect_terminators": cfg["indirect_terminators"],
+        "undecodable_words": cfg["reached_undecodable_words"],
+        "out_of_window_or_unknown_edges": cfg["out_of_window_or_unknown_edges"],
+        "negative_reachability_complete": negative_complete,
+        "bounded_window_not_function_extent": True,
+        "call_targets_not_walked": True,
+    }
+
+
+def trace_single_nested_call(text, call_rows, fdes):
+    """Follow one direct nested BL only when its target has unique unwind coverage."""
+    calls = [
+        row for row in call_rows
+        if row.get("mnemonic", "").lower() in ("bl", "blr")
+    ]
+    witnesses = [
+        {key: row.get(key) for key in ("pc", "word_le", "mnemonic", "operands")}
+        for row in calls
+    ]
+    if not calls:
+        return {
+            "status": "NO_NESTED_CALLS",
+            "call_sites": [],
+            "x27_preserved_on_bounded_returns": None,
+            "call_targets_not_followed": True,
+        }
+    if len(calls) != 1:
+        return {
+            "status": "MULTIPLE_NESTED_CALLS",
+            "call_sites": witnesses,
+            "x27_preserved_on_bounded_returns": False,
+            "call_targets_not_followed": True,
+        }
+
+    row = calls[0]
+    if row["mnemonic"].lower() != "bl":
+        return {
+            "status": "INDIRECT_NESTED_CALL",
+            "call_sites": witnesses,
+            "x27_preserved_on_bounded_returns": False,
+            "call_targets_not_followed": True,
+        }
+    try:
+        site = int(row["pc"], 16)
+        raw_word = bytes.fromhex(row["word_le"])
+        if len(raw_word) != 4:
+            raise ValueError("Nested call instruction word must be four bytes")
+        branch = direct_branch(int.from_bytes(raw_word, "little"), site)
+        if branch is None or branch[0] != "BL":
+            raise ValueError("Nested call row is not an AArch64 direct BL")
+        target = branch[1]
+        target_fde = _unique_fde(fdes, target, "Nested initializer call target")
+        nested = analyze_bounded_callee(
+            text, site, target, target_fde["start"], target_fde["end"]
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        return {
+            "status": "NESTED_TARGET_UNRESOLVED",
+            "call_sites": witnesses,
+            "error": str(exc),
+            "x27_preserved_on_bounded_returns": False,
+            "call_targets_not_followed": True,
+        }
+
+    nested_rows = nested["bounded_cfg"].get("decoded_reachable_instructions", [])
+    nested_calls = [
+        {key: item.get(key) for key in ("pc", "word_le", "mnemonic", "operands")}
+        for item in nested_rows
+        if item.get("mnemonic", "").lower() in ("bl", "blr")
+    ]
+    x27_writes = nested["register_write_sites"].get("x27", [])
+    returns = nested["reachable_return_sites"]
+    complete = nested["control_flow_complete_within_bounded_tail"]
+    preserved = bool(complete and returns and not x27_writes and not nested_calls)
+    return {
+        "status": (
+            "BOUNDED_X27_PRESERVED_NO_NESTED_CALLS"
+            if preserved else "NESTED_X27_PRESERVATION_UNRESOLVED"
+        ),
+        "call_sites": witnesses,
+        "target": _hex(target),
+        "target_fde": {
+            "start": _hex(target_fde["start"]),
+            "end_exclusive": _hex(target_fde["end"]),
+            "fde_sha256": target_fde.get("fde_sha256"),
+            "target_equals_fde_start": target_fde["start"] == target,
+            "range_is_unwind_coverage_not_function_identity": True,
+        },
+        "reachable_instruction_count": len(nested_rows),
+        "window_sha256": nested["bounded_cfg"].get("window_sha256"),
+        "return_sites": returns,
+        "stack_memory_operands": nested["stack_memory_operands"],
+        "x27_write_sites": x27_writes,
+        "nested_call_sites": nested_calls,
+        "control_flow_complete_within_bounded_fde_tail": complete,
+        "x27_preserved_on_bounded_returns": preserved,
+        "direct_call_targets_not_followed": True,
+        "function_identity_or_extent_verified": False,
+    }
+
+
 def inspect(nso, third_hop_report_bytes, import_report_bytes):
     if not isinstance(nso, (bytes, bytearray, memoryview)):
         raise ValueError("Original main must be bytes-like")
@@ -420,9 +598,6 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             (target for kind, target in branch_edges if kind == "conditional"),
             None,
         )
-    branch_target_after_release = (
-        branch_target is not None and branch_target >= RELEASE_CALLSITE + 4
-    )
     intervening_branches = [
         row for row in guard_window
         if ACQUIRE_CALLSITE + 8 <= int(row["pc"], 16) < RELEASE_CALLSITE
@@ -430,8 +605,50 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
              or row["mnemonic"].startswith("b."))
     ]
     no_intervening_branch = not intervening_branches
-    guarded_initializer_sequence_verified = bool(
-        branch_is_conditional_on_w0 and branch_target_after_release
+    branch_target_path = {
+        "status": "NO_W0_CONDITIONAL_BRANCH",
+        "entry": _hex(branch_target) if branch_target is not None else None,
+        "release_site": _hex(RELEASE_CALLSITE),
+        "target_shares_acquire_callsite_fde": False,
+    }
+    if branch_is_conditional_on_w0 and branch_target is not None:
+        try:
+            branch_fde = _unique_fde(fdes, branch_target, "Guard branch target")
+            acquire_fde = caller_fdes[ACQUIRE_CALLSITE]
+            same_fde = (
+                branch_fde["start"] == acquire_fde["start"]
+                and branch_fde["end"] == acquire_fde["end"]
+            )
+            if not same_fde:
+                branch_target_path = {
+                    "status": "BRANCH_TARGET_NOT_IN_ACQUIRE_CALLSITE_FDE",
+                    "entry": _hex(branch_target),
+                    "release_site": _hex(RELEASE_CALLSITE),
+                    "target_shares_acquire_callsite_fde": False,
+                    "branch_fde_start": _hex(branch_fde["start"]),
+                    "branch_fde_end_exclusive": _hex(branch_fde["end"]),
+                }
+            else:
+                branch_target_path = analyze_guard_branch_path(
+                    text, branch_target, branch_fde["end"], RELEASE_CALLSITE
+                )
+                branch_target_path.update({
+                    "branch_fde_start": _hex(branch_fde["start"]),
+                    "branch_fde_end_exclusive": _hex(branch_fde["end"]),
+                    "branch_fde_sha256": branch_fde["fde_sha256"],
+                    "target_shares_acquire_callsite_fde": True,
+                })
+        except ValueError as exc:
+            branch_target_path = {
+                "status": "UNRESOLVED_BRANCH_TARGET_FDE_OR_CFG",
+                "entry": _hex(branch_target),
+                "release_site": _hex(RELEASE_CALLSITE),
+                "error": str(exc),
+                "target_shares_acquire_callsite_fde": False,
+            }
+    branch_taken_path_bypasses_release_callsite_verified = bool(
+        branch_is_conditional_on_w0
+        and branch_target_path["status"] == "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG"
         and no_intervening_branch
     )
 
@@ -441,15 +658,19 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
         if row.get("mnemonic", "").lower() in ("bl", "blr")
     ]
     callee_x27_writes = callee["register_write_sites"].get("x27", [])
-    return_x27_same_value = bool(callee_return_cfi) and all(
-        row.get("x27_rule", {}).get("kind") == "same_value"
-        for row in callee_return_cfi
+    nested_call_trace = trace_single_nested_call(text, callee_calls, fdes)
+    nested_call_x27_preserved = (
+        not callee_calls
+        or nested_call_trace.get("x27_preserved_on_bounded_returns") is True
     )
-    x27_preserved_without_opaque_calls = (
-        not callee_calls and not callee_x27_writes and return_x27_same_value
+    x27_preserved_across_initializer = bool(
+        callee["control_flow_complete_within_bounded_tail"]
+        and callee["reachable_return_sites"]
+        and not callee_x27_writes
+        and nested_call_x27_preserved
     )
     release_argument_same_guard = bool(
-        release_movs and x27_preserved_without_opaque_calls
+        release_movs and x27_preserved_across_initializer
     )
 
     return {
@@ -489,9 +710,14 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
                 {"kind": kind, "target": _hex(target) if target is not None else None}
                 for kind, target in branch_edges
             ],
-            "branch_target_after_release": branch_target_after_release,
+            "branch_target_after_release_in_address_order": (
+                branch_target is not None and branch_target >= RELEASE_CALLSITE + 4
+            ),
+            "branch_target_path": branch_target_path,
             "no_intervening_branch_before_release": no_intervening_branch,
-            "guarded_initializer_sequence_verified": guarded_initializer_sequence_verified,
+            "branch_taken_path_bypasses_release_callsite_verified": (
+                branch_taken_path_bypasses_release_callsite_verified
+            ),
             "initializer_and_release_are_in_window": True,
             "release_x0_mov_from_x27": release_movs,
         },
@@ -509,7 +735,12 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "callee_x27_write_sites": callee_x27_writes,
             "callee_call_count": len(callee_calls),
             "return_cfi": callee_return_cfi,
-            "x27_preserved_without_opaque_calls": x27_preserved_without_opaque_calls,
+            "nested_call_trace": nested_call_trace,
+            "x27_preserved_across_initializer": x27_preserved_across_initializer,
+            "x27_preservation_scope": (
+                "bounded reachable CFG and one unique-FDE direct nested callee; "
+                "no cross-OS ABI assumption"
+            ),
             "control_flow_complete_within_bounded_fde_tail": callee["control_flow_complete_within_bounded_tail"],
             "direct_and_indirect_call_targets_remain_opaque": True,
         },
@@ -519,8 +750,13 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "acquire_guard_address_resolved": True,
             "initializer_call_target_resolved": True,
             "release_call_present": True,
-            "guarded_initializer_sequence_verified": guarded_initializer_sequence_verified,
+            "branch_taken_path_bypasses_release_callsite_verified": (
+                branch_taken_path_bypasses_release_callsite_verified
+            ),
             "release_argument_same_guard_proven": release_argument_same_guard,
+            "release_argument_proof_scope": (
+                "static register flow only; dynamic symbol names do not prove runtime binding"
+            ),
             "release_argument_unresolved_if_false": not release_argument_same_guard,
         },
         "limits": {

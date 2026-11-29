@@ -93,6 +93,10 @@ jobs:
             tools/portlib/native_fileload_guard_initializer.py \
             tests/test_native_fileload_guard_initializer.py \
             tools/portlib/native_fileload_call_target.py \
+            tools/portlib/native_fileload_registration_target.py \
+            tools/portlib/native_fileload_guard_state.py \
+            tools/portlib/native_fileopen_import.py \
+            tools/portlib/native_fileload_table_access.py \
             tools/portlib/native_fileload_unwind.py \
             tools/portlib/nso_profile.py \
             tools/portlib/native_cpk_graph.py \

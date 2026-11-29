@@ -13,6 +13,8 @@ from portlib.native_fileload_guard_initializer import (
     _bss_bounds,
     _segment_for_address,
     _verify_bl,
+    analyze_guard_branch_path,
+    trace_single_nested_call,
     inspect,
     validate_import_report,
     validate_parent_call_context,
@@ -25,6 +27,19 @@ def _encode_bl(site, target):
         raise ValueError("synthetic BL target is out of range")
     word = 0x94000000 | ((delta >> 2) & 0x03FFFFFF)
     return word.to_bytes(4, "little")
+
+
+
+def _encode_b(site, target):
+    delta = target - site
+    if delta & 3 or not -(1 << 27) <= delta < (1 << 27):
+        raise ValueError("synthetic B target is out of range")
+    word = 0x14000000 | ((delta >> 2) & 0x03FFFFFF)
+    return word.to_bytes(4, "little")
+
+
+def _put_word(buf, address, word):
+    buf[address:address + 4] = int(word).to_bytes(4, "little")
 
 
 def _address(address, chain):
@@ -155,6 +170,75 @@ def synthetic_tests():
     else:
         raise AssertionError("missing guard release observation was accepted")
 
+
+    # Branch-target reachability: positive path, complete bypass, opaque call, and boundary.
+    branch_text = bytearray(0x40)
+    _put_word(branch_text, 0x10, 0xD503201F)  # NOP
+    _put_word(branch_text, 0x14, 0xD503201F)  # NOP
+    branch_text[0x18:0x1C] = _encode_bl(0x18, 0x30)
+    _put_word(branch_text, 0x1C, 0xD65F03C0)  # RET
+    path = analyze_guard_branch_path(bytes(branch_text), 0x10, 0x20, 0x18)
+    assert path["status"] == "RELEASE_SITE_REACHABLE"
+    assert path["release_site_path_pcs"] == ["0x10", "0x14", "0x18"]
+
+    bypass_text = bytearray(branch_text)
+    _put_word(bypass_text, 0x10, 0xD65F03C0)
+    bypass = analyze_guard_branch_path(bytes(bypass_text), 0x10, 0x20, 0x18)
+    assert bypass["status"] == "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG"
+    assert bypass["negative_reachability_complete"] is True
+
+    opaque_text = bytearray(branch_text)
+    opaque_text[0x10:0x14] = _encode_bl(0x10, 0x30)
+    _put_word(opaque_text, 0x14, 0xD65F03C0)
+    opaque = analyze_guard_branch_path(bytes(opaque_text), 0x10, 0x20, 0x18)
+    assert opaque["status"] == "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG"
+    assert len(opaque["direct_call_barriers"]) == 1
+
+    edge_text = bytearray(branch_text)
+    edge_text[0x10:0x14] = _encode_b(0x10, 0x40)
+    edge = analyze_guard_branch_path(bytes(edge_text), 0x10, 0x20, 0x18)
+    assert edge["status"] == "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG"
+    assert edge["out_of_window_or_unknown_edges"]
+
+    tampered_text = bytearray(branch_text)
+    _put_word(tampered_text, 0x10, 0xD65F03C0)
+    assert analyze_guard_branch_path(
+        bytes(tampered_text), 0x10, 0x20, 0x18
+    )["status"] != path["status"]
+    try:
+        analyze_guard_branch_path(bytes(branch_text), 0x20, 0x20, 0x18)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("empty branch CFG window was accepted")
+
+    # One direct nested BL may establish bounded X27 non-clobber only when its
+    # unique-FDE CFG returns without X27 writes or further opaque calls.
+    nested_text = bytearray(0x80)
+    nested_text[0x10:0x14] = _encode_bl(0x10, 0x40)
+    _put_word(nested_text, 0x40, 0xD503201F)
+    _put_word(nested_text, 0x44, 0xD65F03C0)
+    nested_row = {
+        "pc": "0x10", "word_le": nested_text[0x10:0x14].hex(),
+        "mnemonic": "bl", "operands": "#0x40",
+    }
+    nested_fdes = [{"start": 0x40, "end": 0x48, "fde_sha256": "b" * 64}]
+    nested = trace_single_nested_call(bytes(nested_text), [nested_row], nested_fdes)
+    assert nested["status"] == "BOUNDED_X27_PRESERVED_NO_NESTED_CALLS"
+    assert nested["x27_preserved_on_bounded_returns"] is True
+
+    clobber_text = bytearray(nested_text)
+    _put_word(clobber_text, 0x40, 0xF940001B)  # LDR X27, [X0]
+    clobber = trace_single_nested_call(bytes(clobber_text), [nested_row], nested_fdes)
+    assert clobber["x27_preserved_on_bounded_returns"] is False
+
+    call_barrier_text = bytearray(nested_text)
+    call_barrier_text[0x40:0x44] = _encode_bl(0x40, 0x60)
+    call_barrier = trace_single_nested_call(
+        bytes(call_barrier_text), [nested_row], nested_fdes
+    )
+    assert call_barrier["x27_preserved_on_bounded_returns"] is False
+
     imports = validate_import_report(_import_report())
     assert imports["__cxa_guard_acquire"]["plt"] == "0x12f3690"
     assert imports["__cxa_guard_release"]["got_slot"] == "0x2141f00"
@@ -210,7 +294,18 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert len(report["call_sites"]) == 3
     assert report["guard_window"]["branch_after_acquire"] is not None
     assert report["guard_window"]["branch_edges"]
-    assert isinstance(report["guard_window"]["guarded_initializer_sequence_verified"], bool)
+    assert isinstance(report["guard_window"]["branch_taken_path_bypasses_release_callsite_verified"], bool)
+    assert report["guard_window"]["branch_target_path"]["status"] in {
+        "RELEASE_SITE_REACHABLE",
+        "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG",
+        "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG",
+        "UNRESOLVED_BRANCH_TARGET_FDE_OR_CFG",
+        "BRANCH_TARGET_NOT_IN_ACQUIRE_CALLSITE_FDE",
+        "NO_W0_CONDITIONAL_BRANCH",
+    }
+    assert isinstance(report["initializer_callee"]["nested_call_trace"]["x27_preserved_on_bounded_returns"], (bool, type(None)))
+    assert isinstance(report["initializer_callee"]["x27_preserved_across_initializer"], bool)
+    assert isinstance(report["guard_pair"]["branch_taken_path_bypasses_release_callsite_verified"], bool)
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
     assert report["initializer_callee"]["target"] == "0x12154d0"
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
