@@ -42,6 +42,8 @@ on:
       - '!tests/test_native_fileload_indirect_targets.py'
       - '!tools/portlib/native_fileload_next_hop.py'
       - '!tests/test_native_fileload_next_hop.py'
+      - '!tools/portlib/native_fileload_budget_loop_resume.py'
+      - '!tests/test_native_fileload_budget_loop_resume.py'
 jobs:
   verify:
     runs-on: ubuntu-latest
