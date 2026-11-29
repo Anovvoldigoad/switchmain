@@ -206,8 +206,10 @@ def _validate_parent_lineage(lineage, followup_target, text_size):
     }
 
 
-def build_edge_groups(edges, text_size):
-    """Group only identical target + exact register provenance + ordered branch path."""
+def build_edge_groups(edges, text_size, require_pinned_census=False):
+    """Group identical target/state/path rows; optionally enforce the exact parent census."""
+    if not isinstance(require_pinned_census, bool):
+        raise ValueError("Pinned-census mode must be boolean")
     if not isinstance(edges, list) or not edges:
         raise ValueError("Pointer-page next-hop edge inventory must be non-empty")
 
@@ -314,20 +316,21 @@ def build_edge_groups(edges, text_size):
             row["target"] for row in ordered
         ).items())),
     }
-    _expect(census["source_edge_count"] == EXPECTED_EDGE_COUNT,
-            "Pointer-page edge count differs from the pinned parent")
-    _expect(census["unique_signature_count"] == EXPECTED_GROUP_COUNT,
-            "Pointer-page target/state/path signature count changed")
-    _expect(census["edge_kind_counts"] == EXPECTED_EDGE_KIND_COUNTS,
-            "Pointer-page edge-kind census changed")
-    _expect(census["followup_target_counts"] == EXPECTED_FOLLOWUP_TARGET_COUNTS,
-            "Pointer-page follow-up target census changed")
-    _expect(census["parent_reference_site_counts"] == EXPECTED_PARENT_SITE_COUNTS,
-            "Pointer-page parent reference census changed")
-    _expect(census["edge_target_counts"] == EXPECTED_TARGET_COUNTS,
-            "Pointer-page target census changed")
-    _expect(census["group_target_counts"] == EXPECTED_GROUP_TARGET_COUNTS,
-            "Pointer-page target/state/path group census changed")
+    if require_pinned_census:
+        _expect(census["source_edge_count"] == EXPECTED_EDGE_COUNT,
+                "Pointer-page edge count differs from the pinned parent")
+        _expect(census["unique_signature_count"] == EXPECTED_GROUP_COUNT,
+                "Pointer-page target/state/path signature count changed")
+        _expect(census["edge_kind_counts"] == EXPECTED_EDGE_KIND_COUNTS,
+                "Pointer-page edge-kind census changed")
+        _expect(census["followup_target_counts"] == EXPECTED_FOLLOWUP_TARGET_COUNTS,
+                "Pointer-page follow-up target census changed")
+        _expect(census["parent_reference_site_counts"] == EXPECTED_PARENT_SITE_COUNTS,
+                "Pointer-page parent reference census changed")
+        _expect(census["edge_target_counts"] == EXPECTED_TARGET_COUNTS,
+                "Pointer-page target census changed")
+        _expect(census["group_target_counts"] == EXPECTED_GROUP_TARGET_COUNTS,
+                "Pointer-page target/state/path group census changed")
     return ordered, census
 
 
@@ -414,7 +417,9 @@ def inspect(main_bytes, parent_report_bytes):
     if len(pointer_cells) != 214:
         raise ValueError("Authenticated static pointer-cell inventory changed")
 
-    groups, census = build_edge_groups(followups["next_hop_edges"], len(text))
+    groups, census = build_edge_groups(
+        followups["next_hop_edges"], len(text), require_pinned_census=True
+    )
     results = trace_groups(text, groups, pointer_cells)
     slices = [row["slice"] for row in results]
     outgoing = [

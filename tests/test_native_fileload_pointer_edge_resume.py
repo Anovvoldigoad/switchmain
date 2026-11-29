@@ -73,6 +73,10 @@ def synthetic_grouping_and_provenance():
     assert sorted(row["seed_signature_count"] for row in groups) == [1, 2]
     assert sum(len(row["source_edges"]) for row in groups) == 3
     assert all(len(row["seed_signature_sha256"]) == 64 for row in groups)
+    _expect_reject(
+        lambda: build_edge_groups([first], 0xD00000, require_pinned_census=True),
+        "partial synthetic edge set in pinned-census mode",
+    )
 
     distinct_state = copy.deepcopy(ZERO_STATE)
     distinct_state["x22"] = {
