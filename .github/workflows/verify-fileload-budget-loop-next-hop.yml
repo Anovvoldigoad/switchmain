@@ -1,0 +1,72 @@
+name: Verify pinned FileLoad budget-loop edge continuation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_budget_loop_next_hop.py'
+      - 'tests/test_native_fileload_budget_loop_next_hop.py'
+      - 'handoff/evidence_fileload_budget_loop_next_hop_20261129.md'
+      - '.github/workflows/verify-fileload-budget-loop-next-hop.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned AArch64 decoder
+        run: python -m pip install capstone==5.0.6
+      - name: Verify and download the exact parent budget-loop run
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46228223215 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "fbf3c81c874997cec5cb456b86aa10f3666a6374 completed success push"
+          gh run download 46228223215 --repo Anovvoldigoad/switchmain --name FILELOAD_BUDGET_LOOP_RESUME_STATIC_EVIDENCE --dir budget-parent
+      - name: Verify the budget report and every producing source checksum
+        run: |
+          sha256sum -c budget-parent/SOURCE_SHA256SUMS.txt
+          printf '%s  %s\\n' 'd27307d85cb0654aae6f4c62f0b6fef5d1fc5c012dfb8dd9e8573e82dc0b0de1' 'budget-parent/native_fileload_budget_loop_resume.json' | sha256sum -c -
+          test "$(wc -c < budget-parent/native_fileload_budget_loop_resume.json)" -eq 2129014
+      - name: Verify and download the exact static-pointer parent run
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46212118154 --jq '[.head_sha,.status,.conclusion,.event] | @tsv')" = "93cb4efe8185d1d526d8c07d8f3f8d5540be24b0 completed success push"
+          gh run download 46212118154 --repo Anovvoldigoad/switchmain --name FILELOAD_TABLE_POINTER_STATE_MULTI_HOP_STATIC_EVIDENCE --dir table-parent
+      - name: Verify the historical table-CFG producer bytes and parent report
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          mkdir -p table-parent-source
+          gh api "repos/Anovvoldigoad/switchmain/contents/tools/portlib/native_fileload_table_cfg.py?ref=93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" --jq .content | base64 -d > table-parent-source/native_fileload_table_cfg.py
+          gh api "repos/Anovvoldigoad/switchmain/contents/tests/test_native_fileload_table_cfg.py?ref=93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" --jq .content | base64 -d > table-parent-source/test_native_fileload_table_cfg.py
+          gh api "repos/Anovvoldigoad/switchmain/contents/.github/workflows/verify-fileload-table-direct-writes.yml?ref=93cb4efe8185d1d526d8c07d8f3f8d5540be24b0" --jq .content | base64 -d > table-parent-source/verify-fileload-table-direct-writes.yml
+          printf '%s  %s\\n' 'd23e399f2ee4ee4db5a52da2794554f99cf20f2f9bd9a5f411cf8e4a5dc704b9' 'table-parent-source/native_fileload_table_cfg.py' '30ce72a3ff8dbadb70bb3b5b9fe16a770c548365986b9c37b37ac4308b45f91a' 'table-parent-source/test_native_fileload_table_cfg.py' '925946bea1aad491581e2d4807ea995372d135ba636715ad2986e5e57c0cd6b2' 'table-parent-source/verify-fileload-table-direct-writes.yml' | sha256sum -c -
+          printf '%s  %s\\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'table-parent/native_fileload_table_cfg.json' | sha256sum -c -
+          test "$(wc -c < table-parent/native_fileload_table_cfg.json)" -eq 202329303
+          sha256sum original/atmosphere/contents/0100FA10190A0000/exefs/main
+          printf '%s  %s\\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
+      - name: Trace all 343 parent edge states in bounded batches
+        run: |
+          PYTHONPATH=tools python tests/test_native_fileload_budget_loop_next_hop.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --budget-report budget-parent/native_fileload_budget_loop_resume.json \
+            --parent-table-report table-parent/native_fileload_table_cfg.json \
+            --output budget-loop-next-hop-proof-work
+      - name: Hash analyzer, tests, workflow, evidence and all pinned inputs
+        run: |
+          sha256sum tools/portlib/native_fileload_budget_loop_next_hop.py tests/test_native_fileload_budget_loop_next_hop.py .github/workflows/verify-fileload-budget-loop-next-hop.yml handoff/evidence_fileload_budget_loop_next_hop_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main budget-parent/native_fileload_budget_loop_resume.json table-parent/native_fileload_table_cfg.json > budget-loop-next-hop-proof-work/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_BUDGET_LOOP_NEXT_HOP_STATIC_EVIDENCE
+          path: budget-loop-next-hop-proof-work/
+          if-no-files-found: error
