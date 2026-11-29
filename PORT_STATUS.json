@@ -6131,6 +6131,38 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy."
-  }
+    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy.",
+    "research_sources": {
+      "nsc_modmanager": {
+        "release": "2.1.2.1",
+        "tag_commit": "502c38d3ee832509f9ee3951b7d3339826538fec",
+        "parser_blob": "faf79d588fd8beb3f5761faebedd2252853b2f2b"
+      },
+      "nsc_toolbox": {
+        "release": "2.1.2.1",
+        "tag_commit": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
+        "parser_blob": "86c63708edf2698b5bc1c2a54c0480cce014b525"
+      },
+      "ultimate_storm_api": {
+        "commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
+        "movesetplus_blob": "d7c5dbbebd60415f8d304321f083897658a86146"
+      },
+      "pycricodecs": {
+        "commit": "755055ee7b056c9c1aefc6505a3daa3e45e2e111",
+        "cpk_blob": "2ed2cbb2c6112124013ab52755dba8a443e91306",
+        "utf_blob": "d1662d140a48cae37a6696213ee441aed4076edb"
+      },
+      "cpk_runtime": {
+        "commit": "82488818cd72f65c30328a4df6734708366d1ffe",
+        "cpk_blob": "2c61775f377a3b20384566eb35b7a78293b7a939"
+      },
+      "rea": {
+        "latest_head": "4dafa3a58e0b7d023798bc669142be0b3f259b43",
+        "pinned_readme_commit": "21cfc809bc9465b4c39d0f14874bdbbd58159f44",
+        "readme_blob": "d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b",
+        "finding": "General reverse-engineering agent, not a CRI CPK format specification."
+      }
+    }
+  },
+  "latest_research_refresh_date": "2026-11-29"
 }
