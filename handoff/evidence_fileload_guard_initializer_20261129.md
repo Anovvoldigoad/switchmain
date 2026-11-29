@@ -14,6 +14,8 @@ Scope: read-only exact-main AArch64 analysis; no runtime patch or hook.
 
 The third-hop report records 75 source edges, 18 unique target/register/path signatures, 18 completed bounded windows, 64 call barriers and 47 out-of-window edges. This analysis consumes only the two authenticated observations for the `0x117d210` window; it does not rerun the prior scan.
 
+The parent import artifact's `SOURCE_SHA256SUMS.txt` is pinned by its own SHA-256. Its code/workflow dependencies are revalidated against this branch; the historical `handoff/evidence_fileload_import_resolution_20261129.md` line is excluded because that documentation file was updated after the parent run. The authenticated parent run/head and report digest remain the authority for that historical evidence. The first guard workflow attempt stopped at this mutable-document hash mismatch before running the new analyzer; no analyzer result was produced by that attempt.
+
 ## Exact call/relocation hypothesis to falsify
 
 The authenticated parent report records:

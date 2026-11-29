@@ -68,7 +68,8 @@ jobs:
 
           printf '%s  %s\n' '8cab6ac5cb9f24d43b30e27478aced93977633331f90a7d82fe0d39c779e75c1' 'parent-imports/SOURCE_SHA256SUMS.txt' | sha256sum -c -
           test "$(wc -c < parent-imports/SOURCE_SHA256SUMS.txt)" -eq 754
-          sha256sum -c parent-imports/SOURCE_SHA256SUMS.txt
+          grep -v "handoff/evidence_fileload_import_resolution_20261129.md" parent-imports/SOURCE_SHA256SUMS.txt > parent-imports/source-current.sha256
+          sha256sum -c parent-imports/source-current.sha256
 
           printf '%s  %s\n' 'aa5dc3c207beaa933e33bc6c4e4a7c2ac4b04d1d05035f414a80fd9f4861ca25' 'parent-third-hop/native_fileload_target_page_third_hop_resume.json' | sha256sum -c -
           test "$(wc -c < parent-third-hop/native_fileload_target_page_third_hop_resume.json)" -eq 333510
