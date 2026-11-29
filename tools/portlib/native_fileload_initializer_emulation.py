@@ -250,11 +250,6 @@ def emulate_initializer(main, static_report, input_bytes=None, null_pointer=Fals
     ]
     if input_range_size:
         required.append(("input_string", input_address, input_range_size))
-    _map_required_regions(
-        Uc(UC_ARCH_ARM64, UC_MODE_ARM), main, rows, required, bss_start, bss_end
-    )
-    # Build a fresh instance after range validation so the returned emulator
-    # owns exactly one deterministic memory image.
     uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
     _map_required_regions(uc, main, rows, required, bss_start, bss_end)
 

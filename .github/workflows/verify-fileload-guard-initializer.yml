@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,7 +32,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check capstone==5.0.6 unicorn==2.1.4
       - name: Authenticate exact-main parent runs and job logs
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           third_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/46282583784")"
