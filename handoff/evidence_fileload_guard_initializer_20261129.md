@@ -65,3 +65,11 @@ The initializer at 0x12154d0 has one reachable nested call in its bounded CFG. T
 - Original Switch v1.70 main: Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA-256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
 
 These upstream sources are used only to keep PC parser/API and CRI archive-format assumptions distinct from the Switch main's static code evidence. No parser-to-consumer binding or archive winner is inferred.
+
+
+## 2026-11-30 — Full-FDE branch path and nested PLT import resolution
+
+The first branch-target CFG correctly remained unresolved: starting the analysis at 0x117cca0 excluded two backward edges to 0x117cc54, even though those addresses are inside the same unwind-coverage record 0x117ca50..0x117d2e8. The analyzer now decodes from the full FDE coverage start, then performs a second reachability walk seeded specifically at 0x117cca0. This preserves the branch-target path semantics while allowing backward edges inside the coverage range. Calls, indirect calls, indirect terminators and edges outside the FDE remain explicit barriers.
+
+The nested call at 0x12154dc targets 0x12f36d0, which has no FDE. Instead of treating that as an ordinary code function or guessing its identity, the analyzer now validates the four-word ADRP/LDR/ADD/BR-X17 thunk, resolves the computed GOT slot through the original NSO dynamic relocation tables, and reports the exact symbol and X0/X1/X2 reaching-definition evidence. Imported implementation, runtime binding, destructor invocation, object ownership and callback lifecycle remain false unless separately proven.
+

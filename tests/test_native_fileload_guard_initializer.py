@@ -177,40 +177,71 @@ def synthetic_tests():
     _put_word(branch_text, 0x14, 0xD503201F)  # NOP
     branch_text[0x18:0x1C] = _encode_bl(0x18, 0x30)
     _put_word(branch_text, 0x1C, 0xD65F03C0)  # RET
-    path = analyze_guard_branch_path(bytes(branch_text), 0x10, 0x20, 0x18)
+    path = analyze_guard_branch_path(bytes(branch_text), 0x0, 0x10, 0x20, 0x18)
     assert path["status"] == "RELEASE_SITE_REACHABLE"
     assert path["release_site_path_pcs"] == ["0x10", "0x14", "0x18"]
 
     bypass_text = bytearray(branch_text)
     _put_word(bypass_text, 0x10, 0xD65F03C0)
-    bypass = analyze_guard_branch_path(bytes(bypass_text), 0x10, 0x20, 0x18)
+    bypass = analyze_guard_branch_path(bytes(bypass_text), 0x0, 0x10, 0x20, 0x18)
     assert bypass["status"] == "RELEASE_SITE_BYPASS_PROVEN_WITHIN_BOUNDED_CFG"
     assert bypass["negative_reachability_complete"] is True
 
     opaque_text = bytearray(branch_text)
     opaque_text[0x10:0x14] = _encode_bl(0x10, 0x30)
     _put_word(opaque_text, 0x14, 0xD65F03C0)
-    opaque = analyze_guard_branch_path(bytes(opaque_text), 0x10, 0x20, 0x18)
+    opaque = analyze_guard_branch_path(bytes(opaque_text), 0x0, 0x10, 0x20, 0x18)
     assert opaque["status"] == "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG"
     assert len(opaque["direct_call_barriers"]) == 1
 
     edge_text = bytearray(branch_text)
     edge_text[0x10:0x14] = _encode_b(0x10, 0x40)
-    edge = analyze_guard_branch_path(bytes(edge_text), 0x10, 0x20, 0x18)
+    edge = analyze_guard_branch_path(bytes(edge_text), 0x0, 0x10, 0x20, 0x18)
     assert edge["status"] == "UNRESOLVED_OPAQUE_OR_INCOMPLETE_CFG"
     assert edge["out_of_window_or_unknown_edges"]
 
     tampered_text = bytearray(branch_text)
     _put_word(tampered_text, 0x10, 0xD65F03C0)
     assert analyze_guard_branch_path(
-        bytes(tampered_text), 0x10, 0x20, 0x18
+        bytes(tampered_text), 0x0, 0x10, 0x20, 0x18
     )["status"] != path["status"]
     try:
-        analyze_guard_branch_path(bytes(branch_text), 0x20, 0x20, 0x18)
+        analyze_guard_branch_path(bytes(branch_text), 0x20, 0x20, 0x20, 0x18)
     except ValueError:
         pass
     else:
         raise AssertionError("empty branch CFG window was accepted")
+
+
+    entry_unreachable_text = bytearray(branch_text)
+    _put_word(entry_unreachable_text, 0x0, 0xD65F03C0)
+    entry_unreachable = analyze_guard_branch_path(
+        bytes(entry_unreachable_text), 0x0, 0x10, 0x20, 0x18
+    )
+    assert entry_unreachable["status"] == "BRANCH_TARGET_NOT_REACHED_FROM_FDE_ENTRY"
+
+    # Generic PLT structure must agree on the GOT address and branch through X17.
+    plt_text = bytearray(16)
+    for index, word in enumerate((0xD0007270, 0xF9477E11, 0x913BE210, 0xD61F0220)):
+        _put_word(plt_text, index * 4, word)
+    plt = decode_dynamic_plt(bytes(plt_text), 0)
+    assert plt["branches_through_x17"] is True
+    bad_plt = bytearray(plt_text)
+    _put_word(bad_plt, 12, 0xD61F0200)
+    try:
+        decode_dynamic_plt(bytes(bad_plt), 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("PLT thunk branching through X16 was accepted")
+    bad_plt = bytearray(plt_text)
+    _put_word(bad_plt, 8, 0x91000010)
+    try:
+        decode_dynamic_plt(bytes(bad_plt), 0)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("PLT GOT-address disagreement was accepted")
 
     # One direct nested BL may establish bounded X27 non-clobber only when its
     # unique-FDE CFG returns without X27 writes or further opaque calls.
@@ -223,7 +254,9 @@ def synthetic_tests():
         "mnemonic": "bl", "operands": "#0x40",
     }
     nested_fdes = [{"start": 0x40, "end": 0x48, "fde_sha256": "b" * 64}]
-    nested = trace_single_nested_call(bytes(nested_text), [nested_row], nested_fdes)
+    nested = trace_single_nested_call(
+        bytes(nested_text), bytes(nested_text), [nested_row], nested_fdes, 0x48
+    )
     assert nested["status"] == "BOUNDED_X27_PRESERVED_NO_NESTED_CALLS"
     assert nested["x27_preserved_on_bounded_returns"] is True
 
@@ -304,6 +337,12 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
         "NO_W0_CONDITIONAL_BRANCH",
     }
     assert isinstance(report["initializer_callee"]["nested_call_trace"]["x27_preserved_on_bounded_returns"], (bool, type(None)))
+    if report["initializer_callee"]["nested_call_trace"]["status"] == "DYNAMIC_IMPORT_SYMBOL_RESOLVED_STATIC_ONLY":
+        assert report["initializer_callee"]["nested_call_trace"]["symbol"]["name"]
+        assert report["initializer_callee"]["nested_call_trace"]["relocation"]["type_name"] in {
+            "R_AARCH64_JUMP_SLOT", "R_AARCH64_GLOB_DAT"
+        }
+        assert report["initializer_callee"]["nested_call_trace"]["plt"]["branches_through_x17"] is True
     assert isinstance(report["initializer_callee"]["x27_preserved_across_initializer"], bool)
     assert isinstance(report["guard_pair"]["branch_taken_path_bypasses_release_callsite_verified"], bool)
     assert isinstance(report["guard_pair"]["release_argument_same_guard_proven"], bool)
