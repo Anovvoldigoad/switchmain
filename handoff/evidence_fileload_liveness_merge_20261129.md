@@ -90,3 +90,26 @@ Expected exact-main acceptance: the same 13 authenticated parent seed signatures
 - New test Git blob (frontier positive uses a 7-state boundary to keep a live register in the pending row): 02599d5912e319106d6df57831b07eed9792c863.
 - New workflow Git blob: d6458b2000656657207b504b486a73f6b833513a.
 
+
+## 2026-11-29 — Unknown-bound FileLoad backedge widening (IMPLEMENTED_PENDING_CI)
+
+The exact-main liveness artifact from run 46266030067/job 141356084557 exposed a repeatable loop recurrence in only the two remaining exhausted groups. The original main is 27,701,509 bytes with SHA-256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
+
+- Frontier group 0xc1422c: two pending rows, at 0xc14240 (word LE 08050091, ADD X8,X8,#1) and 0xc14278; both preserve live X8 provenance with 408 identical ADD-immediate steps. Branch witness 0xc1424c has word LE 21ffff54, a backward B.NE edge to 0xc14230.
+- Frontier group 0xc14228: one pending row at 0xc1423c, with the same live X8 state and backedge witness at 0xc1424c.
+- The completed 0xcd6678 group remains untouched. The repeated X8 update and backward branch are sufficient to test an exact self-ADD recurrence; they do not prove X9's runtime value, loop bound, exact iteration count, function identity, or callee preservation.
+
+The bounded state-slice now reuses the existing exact-provenance _detect_backedge_induction recognizer. It widens only when a backward branch reaches a previously observed, non-ambiguous header state and the changed register's final provenance is an exact self-ADD or copy-back ADD with a nonzero stride. The widened term is explicitly LOOP_INDUCTION_UNKNOWN_BOUND; the counter remains unresolved for memory-address purposes, so the regression proves a direct first-iteration read and an unresolved indexed candidate on the widened iteration. Calls remain opaque barriers. No loop bound, iteration count, call preservation, runtime value, consumer ABI, ownership, or archive precedence is claimed.
+
+Synthetic regressions cover self-ADD, copy-back ADD, a reinitialized counter that must not widen, and a state budget reached before the first backedge. The existing exact-main workflow is reused because it already authenticates the three parent artifacts and the original main; the shared table-CFG analyzer change also triggers its existing pointer-table and budget-loop regressions.
+
+### Independent primary-source refresh
+
+- NSC-ModManager release 2.1.2.1 (2026-08-30), tag commit 502c38d3ee832509f9ee3951b7d3339826538fec, parser XfbinParser.cs Git blob faf79d588fd8beb3f5761faebedd2252853b2f2b: 0x44-byte header and original BIN2 section-size accessor.
+- NSC-Toolbox release 2.1.2.1 (2026-08-30), tag commit 789fe96f99cdaa77f952b90b563c6e3f49b6d697, parser blob 86c63708edf2698b5bc1c2a54c0480cce014b525: retains the same 0x44 header and adds a separate BIN2 size accessor reading BE32 at offset 0x3C and multiplying by four. This is a distinct parser path, not a reason to silently replace the ModManager accessor.
+- UltimateStormAPI commit a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc: MovesetPlus blob d7c5dbbebd60415f8d304321f083897658a86146 and ProjectileManager blob a7ebabb6cd0745d01883e772b106720d4ee405ac. The new projectile-target/deflect code uses Windows headers, PC-specific offsets/hooks, atomics, mutex-protected maps and timed tracking; it is not a Switch ABI specification.
+- PyCriCodecsEx commit e4e28137f3c9516272f2d0e34fdf83bb7e820a51, CPK parser blob b09c4ec36c47fd5c230b2336a4bfe28a9917470c: confirms 0x800-byte CPK header region, TOC/ITOC variants, and ITOC addressing through ContentOffset and Align. It is a format reference, not evidence of Switch runtime archive precedence.
+- REA current commit 4dafa3a58e0b7d023798bc669142be0b3f259b43, README blob d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b: general reverse-engineering tooling, not a CRI format specification.
+- Pinned Switch v1.70 main remains Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA-256 above; the parent workflow revalidates the byte hash before analysis.
+
+CI for this change is pending. Do not mark the slice verified until the exact-main workflow and all workflows triggered by the shared analyzer change complete successfully and their raw job logs are inspected.

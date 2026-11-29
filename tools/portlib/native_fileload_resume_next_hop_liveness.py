@@ -337,6 +337,8 @@ def inspect(main_bytes, deep_bytes, followup_bytes, table_bytes):
         "ambiguous_pointer_load_count": sum(len(s["ambiguous_pointer_loads"]) for s in slices),
         "call_barrier_count": sum(len(s["call_barriers"]) for s in slices),
         "out_of_window_edge_count": sum(len(s["out_of_window_edges"]) for s in slices),
+        "unknown_bound_loop_widening_count": sum(
+            s.get("unknown_bound_loop_widening_count", 0) for s in slices),
         "target_signature_counts": {r["target"]: r["seed_signature_count"] for r in results},
         "budget_frontier_state_count": sum(
             r["slice"]["budget_frontier"]["frontier_state_count"] for r in results),
@@ -373,6 +375,10 @@ def inspect(main_bytes, deep_bytes, followup_bytes, table_bytes):
             "budget_frontier_instruction_bytes_verified": True,
             "budget_frontier_register_provenance_digest_verified": True,
             "budget_frontier_branch_witnesses_exhaustive": False,
+            "unknown_bound_backedge_widening_enabled": True,
+            "loop_bounds_verified": False,
+            "loop_iteration_counts_verified": False,
+            "loop_call_preservation_verified": False,
             "calls_remain_barriers": True, "call_targets_followed": False,
             "function_extents_verified": False, "runtime_values_verified": False,
             "complete_writer_census_verified": False,

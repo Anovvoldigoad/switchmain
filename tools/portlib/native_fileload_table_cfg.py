@@ -1933,6 +1933,11 @@ def _bounded_branch_state_slice(
     malformed = {}
     budget_exceeded = False
     budget_frontier_pending = []
+    loop_entry_states = {}
+    loop_entry_signatures = {}
+    loop_entry_ambiguous = set()
+    loop_induction_by_update_site = {}
+    dynamic_loop_widenings = {}
 
     def add_outside(source_pc, kind, target, state, path, state_key):
         signature = _state_signature(state, bool(path))
@@ -1947,6 +1952,19 @@ def _bounded_branch_state_slice(
         current_pc, current_known, branch_sites = queue.popleft()
         if current_pc < site or current_pc >= window_end or (current_pc & 3):
             continue
+        has_unknown_induction = any(
+            term.get("extension") == "LOOP_INDUCTION_UNKNOWN_BOUND"
+            for info in current_known.values()
+            for term in info.get("dynamic_terms", [])
+        )
+        if not has_unknown_induction:
+            loop_signature = _state_signature(current_known, bool(branch_sites))
+            previous_loop_signature = loop_entry_signatures.get(current_pc)
+            if previous_loop_signature is None:
+                loop_entry_signatures[current_pc] = loop_signature
+                loop_entry_states[current_pc] = _clone_known(current_known)
+            elif previous_loop_signature != loop_signature:
+                loop_entry_ambiguous.add(current_pc)
         full_signature = _state_signature(current_known, bool(branch_sites))
         live_registers = (
             live_in_registers.get(current_pc, _ALL_TRACKED_REGISTERS)
@@ -2091,6 +2109,13 @@ def _bounded_branch_state_slice(
 
         if not _update_known(instruction, text, current_pc, next_known):
             next_known = _zero_register_state()
+        for summary in loop_induction_by_update_site.get(current_pc, []):
+            counter_register = summary["counter_register"]
+            current_counter = current_known.get(counter_register)
+            if (current_counter is not None
+                    and any(term.get("extension") == "LOOP_INDUCTION_UNKNOWN_BOUND"
+                            for term in current_counter.get("dynamic_terms", []))):
+                next_known[counter_register] = _unknown_loop_induction_state(summary)
         if alias_to_apply is not None:
             destination, value, cell, sources, base_info = alias_to_apply
             next_known[destination] = {
@@ -2146,7 +2171,38 @@ def _bounded_branch_state_slice(
                 here = _hex(current_pc)
                 next_branches = branch_sites if here in branch_sites else branch_sites + (here,)
             if site <= target < window_end and not (target & 3):
-                queue.append((target, _clone_known(next_known), next_branches))
+                state_for_target = _clone_known(next_known)
+                if kind in {"conditional", "unconditional"} and target < current_pc:
+                    header_state = loop_entry_states.get(target)
+                    if header_state is not None and target not in loop_entry_ambiguous:
+                        summaries = _detect_backedge_induction(
+                            header_state, state_for_target, target, current_pc
+                        )
+                        for summary in summaries:
+                            key = (
+                                summary["backedge_target"],
+                                summary["update_site"],
+                                summary["counter_register"],
+                            )
+                            existing = dynamic_loop_widenings.get(key)
+                            if existing is None:
+                                dynamic_loop_widenings[key] = summary
+                                loop_induction_by_update_site.setdefault(
+                                    int(summary["update_site"], 16), []
+                                ).append(summary)
+                                existing = summary
+                            state_for_target[existing["counter_register"]] = (
+                                _unknown_loop_induction_state(existing)
+                            )
+                    for existing in dynamic_loop_widenings.values():
+                        if existing["backedge_target"] != _hex(target):
+                            continue
+                        counter = existing["counter_register"]
+                        current_counter = state_for_target.get(counter)
+                        if (current_counter is not None
+                                and _matches_widened_backedge(existing, current_counter)):
+                            state_for_target[counter] = _unknown_loop_induction_state(existing)
+                queue.append((target, state_for_target, next_branches))
             elif target & 3:
                 malformed[(current_pc, kind, target)] = {
                     "from": _hex(current_pc), "kind": kind, "target": _hex(target),
@@ -2293,6 +2349,18 @@ def _bounded_branch_state_slice(
         "call_targets_followed": False,
         "function_extent_verified": False,
         "runtime_values_verified": False,
+        "unknown_bound_loop_widenings": sorted(
+            dynamic_loop_widenings.values(),
+            key=lambda row: (
+                int(row["backedge_target"], 16),
+                int(row["update_site"], 16),
+                row["counter_register"],
+            ),
+        ),
+        "unknown_bound_loop_widening_count": len(dynamic_loop_widenings),
+        "loop_bounds_verified": False,
+        "loop_iteration_counts_verified": False,
+        "loop_call_preservation_verified": False,
         **({"budget_frontier": budget_frontier} if capture_budget_frontier else {}),
         **(
             {

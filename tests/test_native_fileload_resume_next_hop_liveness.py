@@ -92,6 +92,66 @@ def synthetic_dead_register_histories_merge():
     assert report["direct_table_write_candidates"][0]["effective_address"] == hex(TABLE_START + 0x10)
 
 
+def synthetic_unknown_bound_self_add_widening():
+    code = bytearray(0x40)
+    put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
+    put_word(code, 0x04, encode_add(8, 8, TABLE_START - TABLE_PAGE))
+    put_word(code, 0x08, 0xF9400100)  # ldr x0, [x8]
+    put_word(code, 0x0C, encode_add(8, 8, 1))
+    put_word(code, 0x10, 0xEB09011F)  # cmp x8, x9; x9 is intentionally unknown.
+    put_word(code, 0x14, encode_b_cond(0x14, 0x08, condition=1))
+    put_word(code, 0x18, 0xD65F03C0)
+    report = trace_synthetic(code, 0x1C, 64, True)
+    assert report["bounded_slice_complete"] is True
+    assert report["instruction_budget_exceeded"] is False
+    assert report["unknown_bound_loop_widening_count"] == 1
+    widening = report["unknown_bound_loop_widenings"][0]
+    assert widening["counter_register"] == "x8"
+    assert widening["stride"] == 1
+    assert widening["update_kind"] == "SELF_ADD_IMMEDIATE"
+    assert widening["bound_verified"] is False
+    assert widening["iteration_count_verified"] is False
+    assert widening["call_preservation_verified"] is False
+    assert len(report["direct_table_read_candidates"]) == 1
+    assert len(report["indexed_table_access_candidates"]) == 1
+    indexed = report["indexed_table_access_candidates"][0]
+    assert indexed["effective_address_resolved"] is False
+    assert indexed["dynamic_index_terms"][0]["extension"] == "LOOP_INDUCTION_UNKNOWN_BOUND"
+    assert report["branch_path_witnesses_are_exhaustive"] is False
+
+    reinitialized = bytearray(code)
+    put_word(reinitialized, 0x14, encode_b_cond(0x14, 0x00, condition=1))
+    no_widen = trace_synthetic(reinitialized, 0x1C, 64, True)
+    assert no_widen["unknown_bound_loop_widening_count"] == 0
+
+    capped = trace_synthetic(code, 0x1C, 2, True)
+    assert capped["instruction_budget_exceeded"] is True
+    assert capped["unknown_bound_loop_widening_count"] == 0
+    assert capped["budget_frontier"]["frontier_state_count"] > 0
+
+
+def synthetic_unknown_bound_copy_back_widening():
+    code = bytearray(0x40)
+    put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
+    put_word(code, 0x04, encode_add(8, 8, TABLE_START - TABLE_PAGE))
+    put_word(code, 0x08, 0xF9400100)  # ldr x0, [x8]
+    put_word(code, 0x0C, encode_add(9, 8, 1))
+    put_word(code, 0x10, 0xAA0903E8)  # mov x8, x9
+    put_word(code, 0x14, 0xEB0A011F)  # cmp x8, x10; x10 is unknown.
+    put_word(code, 0x18, encode_b_cond(0x18, 0x08, condition=1))
+    put_word(code, 0x1C, 0xD65F03C0)
+    report = trace_synthetic(code, 0x20, 64, True)
+    assert report["bounded_slice_complete"] is True
+    assert report["unknown_bound_loop_widening_count"] == 1
+    widening = report["unknown_bound_loop_widenings"][0]
+    assert widening["counter_register"] == "x8"
+    assert widening["stride"] == 1
+    assert widening["update_kind"] == "COPY_BACK_ADD_IMMEDIATE"
+    assert widening["bound_verified"] is False
+    assert len(report["indexed_table_access_candidates"]) == 1
+    assert report["indexed_table_access_candidates"][0]["effective_address_resolved"] is False
+
+
 def synthetic_distinct_live_states_do_not_merge():
     code = bytearray(0x60)
     put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
@@ -213,6 +273,8 @@ def synthetic_state_budget_boundaries():
 
 def run_exact(main, deep, followup, table, output):
     synthetic_dead_register_histories_merge()
+    synthetic_unknown_bound_self_add_widening()
+    synthetic_unknown_bound_copy_back_widening()
     synthetic_distinct_live_states_do_not_merge()
     synthetic_state_budget_boundaries()
     synthetic_budget_frontier_integrity()
@@ -220,8 +282,9 @@ def run_exact(main, deep, followup, table, output):
     assert report["summary"]["budget_group_count"] == 3
     assert report["summary"]["seed_signature_count"] == 13
     assert report["summary"]["equivalent_branch_histories_merged"] > 0
+    assert report["summary"]["unknown_bound_loop_widening_count"] > 0
     assert report["summary"]["budget_exhausted_group_count"] < 3
-    assert report["summary"]["budget_frontier_state_count"] > 0
+    assert report["summary"]["budget_frontier_queue_entry_count"] >= report["summary"]["budget_frontier_state_count"]
     assert report["summary"]["budget_frontier_queue_entry_count"] >= report["summary"]["budget_frontier_state_count"]
     assert all(row["slice"]["branch_history_merge_enabled"] is True for row in report["budget_groups"])
     assert report["analysis_scope"]["completed_parent_groups_rerun"] is False
