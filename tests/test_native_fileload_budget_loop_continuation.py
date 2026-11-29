@@ -322,8 +322,13 @@ def synthetic_dead_register_liveness():
         merge_branch_histories=True,
     )
     assert live_slice["bounded_slice_complete"] is True
-    assert live_slice["liveness_state_merges"] == 0
-    assert len(live_slice["direct_table_write_candidates"]) == 2
+    # The live X9 value must stay distinct through the STR at 0x58.
+    # It becomes dead only after that use, so a merge at the following RET is valid.
+    assert live_slice["liveness_state_merges"] >= 1
+    assert {
+        row["effective_address"]
+        for row in live_slice["direct_table_write_candidates"]
+    } == {hex(TABLE_START + 4), hex(TABLE_START + 8)}
 
     call_code = bytearray(code)
     put_word(call_code, 0x58, 0xD63F0100)  # BLR X8

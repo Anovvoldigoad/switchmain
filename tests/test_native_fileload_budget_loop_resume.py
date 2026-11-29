@@ -165,7 +165,16 @@ def synthetic_branch_history_join():
     distinct_merged = resume_reference(
         different, 0, max_states=32, merge_branch_histories=True
     )
-    assert distinct_merged["reachable_state_count"] == distinct_unmerged["reachable_state_count"]
+    # X8 differs at the store and must preserve the same table-write evidence.
+    # The paths may merge after the store because X8 is dead at the RET.
+    assert distinct_merged["reachable_state_count"] < distinct_unmerged["reachable_state_count"]
+    assert {
+        row["effective_address"]
+        for row in distinct_merged["direct_table_write_candidates"]
+    } == {
+        row["effective_address"]
+        for row in distinct_unmerged["direct_table_write_candidates"]
+    }
     assert len(distinct_merged["direct_table_write_candidates"]) == 1
 
 
