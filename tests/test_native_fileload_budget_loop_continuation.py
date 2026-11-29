@@ -429,6 +429,62 @@ def synthetic_next_generation_budget_resume():
         "duplicate next-generation source signature",
     )
 
+
+def synthetic_next_generation_no_resume_required():
+    code = bytearray(0x100)
+    put_word(code, 0x40, 0xD65F03C0)  # RET: one complete, bounded window.
+    complete_slice = _bounded_branch_state_slice(
+        code, 0x40, state(TABLE_START),
+        target_start=TABLE_START,
+        target_end=TABLE_END,
+        pointer_cells={},
+        pointer_value_pages={TABLE_START & ~0xFFF},
+        window_bytes=0x100,
+        max_states=256,
+        merge_branch_histories=True,
+    )
+    assert complete_slice["bounded_slice_complete"] is True
+    assert complete_slice["instruction_budget_exceeded"] is False
+    row = {"target": "0x40", "slice": complete_slice}
+    report = resume_next_generation_budget_slices(
+        code, [row], {}, max_states=4096
+    )
+    assert report["no_resume_required"] is True
+    assert report["summary"]["input_window_count"] == 0
+    assert report["summary"]["complete_input_window_count"] == 1
+    assert report["summary"]["resumed_window_count"] == 0
+    assert report["summary"]["still_budget_exhausted_window_count"] == 0
+    assert report["stateful_slices"] == []
+
+    malformed = json.loads(json.dumps(row))
+    malformed["slice"]["bounded_slice_complete"] = False
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(
+            code, [malformed], {}, max_states=4096
+        ),
+        "incomplete non-budget slice was silently skipped",
+    )
+    malformed = json.loads(json.dumps(row))
+    malformed["slice"]["window_sha256"] = "0" * 64
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(
+            code, [malformed], {}, max_states=4096
+        ),
+        "completed no-resume window hash was not authenticated",
+    )
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(
+            code, [row], {}, max_states=256
+        ),
+        "no-resume path accepted the 256-state parent cap",
+    )
+    expect_reject(
+        lambda: resume_next_generation_budget_slices(
+            code, [row], {}, max_states=4097
+        ),
+        "no-resume path exceeded the 4096-state hard cap",
+    )
+
 def synthetic_rejections():
     code = synthetic_branch_diamond()
     row = budget_row(code)
@@ -508,6 +564,7 @@ def run(main, edgegen_report, table_report, output):
     synthetic_next_generation()
     synthetic_dead_register_liveness()
     synthetic_next_generation_budget_resume()
+    synthetic_next_generation_no_resume_required()
     synthetic_rejections()
 
     raw_main = main.read_bytes()

@@ -314,11 +314,34 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
     text_size = len(text)
     groups = {}
     signatures = set()
+    complete_window_count = 0
     for row in stateful_slices:
         if not isinstance(row, dict) or not isinstance(row.get("slice"), dict):
             raise ValueError("Next-generation parent slice is malformed")
         parent_slice = row["slice"]
         if parent_slice.get("instruction_budget_exceeded") is not True:
+            if (parent_slice.get("instruction_budget_exceeded") is not False
+                    or parent_slice.get("bounded_slice_complete") is not True):
+                raise ValueError("Non-budget next-generation slice is incomplete")
+            target = _address_in_text(
+                row.get("target"), "Completed next-generation target", text_size
+            )
+            if parent_slice.get("site") != hex(target):
+                raise ValueError("Completed next-generation site differs from its target")
+            expected_end = min(text_size, target + WINDOW_BYTES)
+            if parent_slice.get("window_end_exclusive") != hex(expected_end):
+                raise ValueError("Completed next-generation window extent changed")
+            window_digest = _digest(
+                parent_slice.get("window_sha256"),
+                "Completed next-generation window hash",
+            )
+            if hashlib.sha256(bytes(text[target:expected_end])).hexdigest() != window_digest:
+                raise ValueError("Completed next-generation window hash differs from original text")
+            reachable = parent_slice.get("reachable_state_count")
+            if (not isinstance(reachable, int) or isinstance(reachable, bool)
+                    or reachable <= 0 or reachable > PARENT_STATE_BUDGET):
+                raise ValueError("Completed next-generation state count exceeds its 256-state parent cap")
+            complete_window_count += 1
             continue
         if parent_slice.get("bounded_slice_complete") is not False:
             raise ValueError("Budget-exhausted next-generation slice was marked complete")
@@ -415,7 +438,36 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
         })
 
     if not groups:
-        raise ValueError("No 256-state next-generation windows require resumption")
+        return {
+            "status": "PINNED_FILELOAD_NEXT_GENERATION_NO_RESUME_REQUIRED_STATIC_ONLY",
+            "window_bytes": WINDOW_BYTES,
+            "parent_state_budget": PARENT_STATE_BUDGET,
+            "resume_state_budget": max_states,
+            "merge_only_identical_live_target_register_provenance": True,
+            "liveness_aware_state_merge_enabled": True,
+            "branch_history_merge_enabled": True,
+            "branch_path_witnesses_are_exhaustive": False,
+            "no_resume_required": True,
+            "summary": {
+                "input_window_count": 0,
+                "complete_input_window_count": complete_window_count,
+                "equivalence_group_count": 0,
+                "resumed_window_count": 0,
+                "merged_path_signature_count": 0,
+                "complete_window_count": 0,
+                "still_budget_exhausted_window_count": 0,
+                "total_resumed_states": 0,
+                "direct_table_write_candidate_count": 0,
+                "direct_table_read_candidate_count": 0,
+                "indexed_table_access_candidate_count": 0,
+                "call_barrier_count": 0,
+                "out_of_window_edge_count": 0,
+                "liveness_pruned_register_count": 0,
+                "liveness_state_merges": 0,
+                "equivalent_branch_histories_merged": 0,
+            },
+            "stateful_slices": [],
+        }
 
     resumed_groups = []
     for group in sorted(groups.values(), key=lambda item: (
@@ -460,6 +512,7 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
     slices = [item["resumed_slice"] for item in resumed_groups]
     summary = {
         "input_window_count": len(signatures),
+        "complete_input_window_count": complete_window_count,
         "equivalence_group_count": len(resumed_groups),
         "resumed_window_count": len(resumed_groups),
         "merged_path_signature_count": sum(
@@ -506,6 +559,7 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
         "liveness_aware_state_merge_enabled": True,
         "branch_history_merge_enabled": True,
         "branch_path_witnesses_are_exhaustive": False,
+        "no_resume_required": False,
         "summary": summary,
         "stateful_slices": resumed_groups,
     }
@@ -619,18 +673,29 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
     if (next_summary.get("parent_edge_count") != EXPECTED_NEXT_EDGES
             or next_summary.get("unique_target_state_path_signature_count") !=
             EXPECTED_NEXT_EDGES
-            or next_summary.get("stateful_slice_count") != EXPECTED_NEXT_EDGES):
-        raise ValueError("Pinned 39-edge next-generation signatures changed")
+            or next_summary.get("stateful_slice_count") != EXPECTED_NEXT_EDGES
+            or next_summary.get("incomplete_window_count") !=
+            next_summary.get("budget_exhausted_window_count")):
+        raise ValueError("Pinned 39-edge next-generation signatures or completion states changed")
+    next_generation_unknown_bound_loop_widenings = sum(
+        item["slice"].get("unknown_bound_loop_widening_count", 0)
+        for item in next_generation["stateful_slices"]
+    )
     next_budget_resume = resume_next_generation_budget_slices(
         text, next_generation["stateful_slices"], pointer_cells,
         max_states=MAX_RESUME_STATES,
     )
     next_budget_summary = next_budget_resume["summary"]
-    if (next_budget_summary.get("input_window_count") != 6
+    if next_budget_resume.get("no_resume_required") is True:
+        if (next_summary.get("complete_window_count") != EXPECTED_NEXT_EDGES
+                or next_summary.get("budget_exhausted_window_count") != 0
+                or next_budget_summary.get("complete_input_window_count") != EXPECTED_NEXT_EDGES):
+            raise ValueError("No-resume result is not backed by 39 complete 256-state windows")
+    elif (next_budget_summary.get("input_window_count") != 6
             or next_budget_summary.get("equivalence_group_count") != 1
             or next_budget_summary.get("merged_path_signature_count") != 6
             or next_budget_resume["stateful_slices"][0]["target"] != "0xc1422c"):
-        raise ValueError("Six next-generation branch-path variants did not retain one exact seed group")
+        raise ValueError("Six exhausted next-generation paths did not retain one exact seed group")
 
     return {
         "status": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_STATIC_ONLY",
@@ -662,8 +727,11 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "resumed_next_edges": resumed["summary"]["out_of_window_edge_count"],
             "next_generation_edges": next_summary["parent_edge_count"],
             "next_generation_complete_windows": next_summary["complete_window_count"],
+            "next_generation_incomplete_windows": next_summary["incomplete_window_count"],
             "next_generation_budget_exhausted_windows":
                 next_summary["budget_exhausted_window_count"],
+            "next_generation_unknown_bound_loop_widenings":
+                next_generation_unknown_bound_loop_widenings,
             "next_generation_table_writes":
                 next_summary["direct_table_write_candidate_count"],
             "next_generation_table_reads":
@@ -671,6 +739,9 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "next_generation_call_barriers": next_summary["call_barrier_count"],
             "next_generation_out_of_window_edges": next_summary["next_hop_edge_count"],
             "next_budget_input_windows": next_budget_summary["input_window_count"],
+            "next_budget_complete_input_windows":
+                next_budget_summary.get("complete_input_window_count", 0),
+            "next_budget_no_resume_required": next_budget_resume.get("no_resume_required") is True,
             "next_budget_equivalence_groups": next_budget_summary["equivalence_group_count"],
             "next_budget_resumed_windows": next_budget_summary["resumed_window_count"],
             "next_budget_merged_path_signatures": next_budget_summary["merged_path_signature_count"],
@@ -704,11 +775,15 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
             "canonical_parent_seed_signatures_reverified": True,
             "parent_seed_state_hash_reproduced_from_canonical_json": False,
             "recorded_39_next_edges_traced": True,
-            "six_budget_exhausted_next_generation_paths_resumed": True,
+            "next_generation_budget_windows_resumed_only_when_exhausted": True,
+            "next_generation_no_resume_required": next_budget_resume.get("no_resume_required") is True,
+            "all_39_next_generation_windows_complete_at_256":
+                next_summary.get("complete_window_count") == EXPECTED_NEXT_EDGES,
             "identical_target_register_provenance_groups_merged": True,
             "bounded_cfg_liveness_used_for_state_merging": True,
             "call_and_out_of_window_barriers_preserve_all_registers": True,
-            "all_six_next_generation_source_signatures_preserved": True,
+            "all_39_next_generation_source_signatures_preserved": True,
+            "unknown_bound_loop_widening_count": next_generation_unknown_bound_loop_widenings,
             "next_generation_branch_path_witnesses_exhaustive": False,
             "call_targets_followed": False,
             "function_extents_verified": False,
@@ -747,6 +822,9 @@ def run(main, edgegen_report_path, table_report_path, output):
     assert report["table_report_bytes"] == TABLE_REPORT_BYTES
     assert report["summary"]["parent_budget_exhausted_windows"] == 19
     assert report["summary"]["next_generation_edges"] == 39
+    assert report["summary"]["next_generation_complete_windows"] == 39
+    assert report["summary"]["next_generation_budget_exhausted_windows"] == 0
+    assert report["summary"]["next_budget_no_resume_required"] is True
     assert all(value is False for value in report["limits"].values())
     output.mkdir(parents=True, exist_ok=True)
     (output / "native_fileload_budget_loop_continuation.json").write_text(
@@ -766,6 +844,8 @@ def run(main, edgegen_report_path, table_report_path, output):
         report["summary"]["next_generation_budget_exhausted_windows"],
         "next_writes", report["summary"]["next_generation_table_writes"],
         "next_out_edges", report["summary"]["next_generation_out_of_window_edges"],
+        "next_widenings", report["summary"]["next_generation_unknown_bound_loop_widenings"],
+        "next_no_resume", report["summary"]["next_budget_no_resume_required"],
         "STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
     )
 

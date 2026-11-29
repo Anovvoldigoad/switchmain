@@ -7,6 +7,8 @@ on:
     paths:
       - 'tools/portlib/native_fileload_budget_loop_continuation.py'
       - 'tests/test_native_fileload_budget_loop_continuation.py'
+      - 'handoff/evidence_fileload_budget_loop_no_resume_20261130.md'
+      - 'tests/test_native_fileload_budget_loop_continuation.py'
       - '.github/workflows/verify-fileload-budget-loop-continuation.yml'
 
 permissions:
@@ -82,7 +84,7 @@ jobs:
             --output continuation-proof-work
       - name: Hash analyzer, tests, workflow, evidence, and authenticated inputs
         run: |
-          sha256sum tools/portlib/native_fileload_budget_loop_continuation.py tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_budget_loop_continuation.py .github/workflows/verify-fileload-budget-loop-continuation.yml handoff/evidence_fileload_budget_loop_continuation_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main edgegen-parent/native_fileload_budget_loop_edge_generation.json table-parent/native_fileload_table_cfg.json > continuation-proof-work/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_budget_loop_continuation.py tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_budget_loop_continuation.py .github/workflows/verify-fileload-budget-loop-continuation.yml handoff/evidence_fileload_budget_loop_continuation_20261129.md handoff/evidence_fileload_budget_loop_no_resume_20261130.md original/atmosphere/contents/0100FA10190A0000/exefs/main edgegen-parent/native_fileload_budget_loop_edge_generation.json table-parent/native_fileload_table_cfg.json > continuation-proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FILELOAD_BUDGET_LOOP_CONTINUATION_STATIC_EVIDENCE
