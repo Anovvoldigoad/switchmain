@@ -41,10 +41,11 @@ def _access(insn):
         reads, writes = insn.regs_access()
     except Exception as exc:
         raise ValueError(f"Register access unavailable at {_hex(insn.address)}") from exc
-    return (
-        {insn.reg_name(reg).lower() for reg in reads},
-        {insn.reg_name(reg).lower() for reg in writes},
-    )
+    read_names = {insn.reg_name(reg).lower() for reg in reads}
+    write_names = {insn.reg_name(reg).lower() for reg in writes}
+    if insn.mnemonic.lower() in {"cmp", "cmn", "tst", "ccmp", "ccmn"}:
+        write_names = {name for name in write_names if name == "nzcv"}
+    return read_names, write_names
 
 
 def _operands(insn):
@@ -170,9 +171,14 @@ def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
                         and branch.address == backedge_site
                         and not between
                     ),
+                    "forward_exit_candidate": (
+                        branch.address < backedge_site < (_target(branch) or -1)
+                    ),
                     "bound_verified": False,
                 })
-                break
+                if branch.address == backedge_site or _target(branch) == target:
+                    break
+                continue
             if _is_flag_writer(branch, branch_writes) or branch.mnemonic.lower() in {"b", "bl", "blr", "ret"}:
                 break
 
@@ -188,8 +194,31 @@ def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
             "targets_loop_header": _target(insn) == target,
             "is_reported_backedge": insn.address == backedge_site,
             "bound_candidate": _target(insn) == target and insn.address == backedge_site,
+            "forward_exit_candidate": (
+                insn.address < backedge_site < (_target(insn) or -1)
+            ),
             "bound_verified": False,
         })
+
+    backedge_index = next(i for i, insn in enumerate(insns) if insn.address == backedge_site)
+    flag_producer = None
+    flag_producer_index = None
+    for index in range(backedge_index - 1, -1, -1):
+        candidate = insns[index]
+        _, candidate_writes = _access(candidate)
+        if _is_flag_writer(candidate, candidate_writes):
+            flag_producer = _row(candidate, window, start)
+            flag_producer_index = index
+            break
+    branches_between_flags = []
+    if flag_producer_index is not None:
+        branches_between_flags = [
+            _row(candidate, window, start)
+            for candidate in insns[flag_producer_index + 1:backedge_index]
+            if candidate.mnemonic.lower() == "b"
+            or candidate.mnemonic.lower() in CONDITIONAL_BRANCHES
+            or candidate.mnemonic.lower() in DIRECT_COUNTER_BRANCHES
+        ]
 
     origin = None
     chain = widening.get("origin_chain", [])
@@ -227,10 +256,17 @@ def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
         ),
         "compare_branch_pairs": compare_pairs,
         "direct_counter_branches": direct_branches,
+        "backedge_flag_producer": flag_producer,
+        "branches_between_flag_producer_and_backedge": branches_between_flags,
+        "window_instructions": [_row(insn, window, start) for insn in insns],
         "call_barriers": calls,
         "bound_candidate_count": (
             sum(row["bound_candidate"] for row in compare_pairs)
             + sum(row["bound_candidate"] for row in direct_branches)
+        ),
+        "forward_exit_candidate_count": (
+            sum(row["forward_exit_candidate"] for row in compare_pairs)
+            + sum(row["forward_exit_candidate"] for row in direct_branches)
         ),
         "loop_bound_verified": False,
         "iteration_count_verified": False,
@@ -290,6 +326,12 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
             "compare_branch_pairs": sum(len(row["compare_branch_pairs"]) for row in loops),
             "direct_counter_branches": sum(len(row["direct_counter_branches"]) for row in loops),
             "bound_candidates": sum(row["bound_candidate_count"] for row in loops),
+            "unique_backedge_bound_candidates": len({
+                (pair["compare"]["address"], pair["branch"]["address"])
+                for loop in loops for pair in loop["compare_branch_pairs"]
+                if pair["bound_candidate"]
+            }),
+            "forward_exit_candidates": sum(row["forward_exit_candidate_count"] for row in loops),
             "call_barriers": sum(len(row["call_barriers"]) for row in loops),
         },
         "loops": loops,
@@ -328,6 +370,8 @@ def run_exact(main_path: Path, parent_path: Path, output: Path) -> dict:
         "backedges", report["summary"]["backedges_verified"],
         "compare_pairs", report["summary"]["compare_branch_pairs"],
         "bound_candidates", report["summary"]["bound_candidates"],
+        "unique_backedge_candidates", report["summary"]["unique_backedge_bound_candidates"],
+        "forward_exit_candidates", report["summary"]["forward_exit_candidates"],
         "STATIC_ONLY_NO_BOUND_NO_ABI_NO_OWNER_NO_UZUY",
     )
     return report

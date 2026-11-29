@@ -70,6 +70,7 @@ def synthetic_positive():
     assert row["update_verified"] and row["backedge_verified"]
     assert row["origin"]["matches_mov_counter_from_xzr"]
     assert row["update_site_is_counter_write"]
+    assert row["update_site_is_counter_write"]
     assert len(row["compare_branch_pairs"]) == 1
     pair = row["compare_branch_pairs"][0]
     assert pair["compare"]["instruction"].startswith("cmp x8")
@@ -77,6 +78,25 @@ def synthetic_positive():
     assert pair["targets_loop_header"] and pair["is_reported_backedge"]
     assert pair["bound_candidate"] and pair["bound_verified"] is False
     assert row["loop_bound_verified"] is False
+
+
+def synthetic_forward_exit_candidate():
+    main, loop, section = make_loop()
+    main = bytearray(main)
+    start = int(section["site"], 16)
+    put_word(main, 0x100C, encode_b_cond(0x100C, 0x1020, condition=2))  # B.HS forward exit
+    put_word(main, 0x1010, encode_b_cond(0x1010, start, condition=1))  # B.NE backedge
+    window = bytes(main[start:int(section["window_end_exclusive"], 16)])
+    section["window_sha256"] = hashlib.sha256(window).hexdigest()
+    loop["backedge_site"] = "0x1010"
+    row = analyze_widening(bytes(main), loop, section)
+    pair = row["compare_branch_pairs"][0]
+    assert pair["forward_exit_candidate"] is True
+    assert pair["bound_candidate"] is False
+    assert len(row["compare_branch_pairs"]) == 2
+    assert row["compare_branch_pairs"][1]["bound_candidate"] is True
+    assert row["backedge_flag_producer"]["address"] == "0x1008"
+    assert [item["address"] for item in row["branches_between_flag_producer_and_backedge"]] == ["0x100c"]
 
 
 def synthetic_negative_and_boundaries():
@@ -107,12 +127,15 @@ def synthetic_negative_and_boundaries():
 
 def run_exact(main_path: Path, parent_path: Path, output: Path):
     synthetic_positive()
+    synthetic_forward_exit_candidate()
     synthetic_negative_and_boundaries()
     report = inspect(main_path.read_bytes(), parent_path.read_bytes())
     assert report["summary"]["loop_windows"] == 3
     assert report["summary"]["updates_verified"] == 3
     assert report["summary"]["backedges_verified"] == 3
     assert report["summary"]["bound_candidates"] <= 3
+    assert report["summary"]["unique_backedge_bound_candidates"] <= 2
+    assert report["summary"]["forward_exit_candidates"] <= 3
     assert all(value is False for value in report["limits"].values())
     output.mkdir(parents=True, exist_ok=True)
     (output / "native_fileload_loop_control.json").write_text(
@@ -121,7 +144,7 @@ def run_exact(main_path: Path, parent_path: Path, output: Path):
     print(
         "PINNED_FILELOAD_LOOP_CONTROL_WITNESS_TEST_PASS",
         "synthetic_positive", 1,
-        "negative_boundary_cases", 5,
+        "negative_boundary_cases", 5,\n        "forward_exit_positive", 1,
         "exact_main_loops", report["summary"]["loop_windows"],
         "bound_candidates", report["summary"]["bound_candidates"],
         "STATIC_ONLY",
