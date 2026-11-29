@@ -1879,3 +1879,14 @@ Release-flag guard run [46254944498](https://github.com/Anovvoldigoad/switchmain
 - Metrics: 3 groups / 13 seed signatures; 8,260 visited states; 1,633 liveness-state merges; 825 equivalent branch histories merged; 867 dead-register facts pruned. One group completed (0xcd6678, 68 states); two remain capped at 4,096 (0xc14228 and 0xc1422c, six signatures each). Across these bounded windows: zero direct table reads/writes/indexed candidates, loaded aliases, ambiguous pointer loads or out-of-window edges. The completed 0xcd6678 group has two opaque barriers: direct BL 0xcd6694 -> 0xd53ed8 and indirect BLR at 0xcd66b8. No call target was followed.
 - This is host/static exact-main evidence only. It is not a complete table-writer census, function identity, native consumer ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No hook and no original-main modification.
 - Next: export and test deterministic state-budget frontiers for only 0xc14228 and 0xc1422c; do not rerun the completed 0xcd6678 group or previous PASS windows. Preserve all three release flags as false.
+
+
+## 2026-11-29 — Deterministic FileLoad budget-frontier export (PENDING_CI)
+
+- Parent branch HEAD: 24ceaf65c7bbc3c4b6c3b6462103d68442a50c7e; code change adds opt-in frontier capture to native_fileload_table_cfg.py and uses it only in the liveness-merged FileLoad continuation.
+- The two remaining 4,096-state windows (0xc14228 and 0xc1422c, six seed signatures each) now serialize pending unvisited states with PC, exact instruction bytes, live-register names/state, ordered branch-site byte witnesses, state/branch/row/frontier SHA-256 digests and a deterministic derived row bound (4 * state_budget). The completed 0xcd6678 group is expected to have no pending rows.
+- Tests cover deterministic replay, byte/state/branch/aggregate tampering, no-capture compatibility, capture-mode preconditions and exact-main parent lineage. The workflow preserves historical source authentication by hashing the helper from immutable deep/follow-up producer commits before checking the updated helper.
+- New Git blobs: helper 26116ebadec40689f053e2cd61fd40d042e8cbfc; analyzer 35345c58807ecce892992b137f38cfd09ff6874a; test 02599d5912e319106d6df57831b07eed9792c863; workflow d6458b2000656657207b504b486a73f6b833513a.
+- Research-first references and immutable upstream pins are recorded in handoff/evidence_fileload_liveness_merge_20261129.md. The upstream parser distinction at XFBIN offset 0x3C, the PC-only API command 29, and the independent CRI TOC-base disagreement are explicitly kept separate from Switch runtime claims.
+- Exact-main push CI is pending. No state-cap increase, call-target following, runtime hook, main mutation or release-flag promotion.
+

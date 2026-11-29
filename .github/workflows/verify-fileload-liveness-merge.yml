@@ -5,6 +5,7 @@ on:
     branches: [port/full-api-v170]
     paths:
       - 'tools/portlib/native_fileload_resume_next_hop_liveness.py'
+      - 'tools/portlib/native_fileload_table_cfg.py'
       - 'tests/test_native_fileload_resume_next_hop_liveness.py'
       - '.github/workflows/verify-fileload-liveness-merge.yml'
       - 'handoff/evidence_fileload_liveness_merge_20261129.md'
@@ -18,6 +19,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -53,8 +56,18 @@ jobs:
           test "$(wc -c < parent-followup/native_fileload_resume_next_hop_followup.json)" -eq 4297494
           printf '%s  %s\n' 'ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836' 'parent-table/native_fileload_table_cfg.json' | sha256sum -c -
           test "$(wc -c < parent-table/native_fileload_table_cfg.json)" -eq 202329303
-          grep -vE ' (parent-followup|parent-table)/' parent-deep/SOURCE_SHA256SUMS.txt | sha256sum -c -
-          grep -vE ' (resume-parent|table-parent|next-hop-parent)/' parent-followup/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          mkdir -p parent-source
+          git show dcd06a39abb304b58dccb81d17fee3e1bb4674e2:tools/portlib/native_fileload_table_cfg.py > parent-source/deep_native_fileload_table_cfg.py
+          git show 9e1de536a87ac5ecca409d745f6b91d05d197fce:tools/portlib/native_fileload_table_cfg.py > parent-source/followup_native_fileload_table_cfg.py
+          test "$(git rev-parse dcd06a39abb304b58dccb81d17fee3e1bb4674e2:tools/portlib/native_fileload_table_cfg.py)" = "8aa0a87c5c3eac67ab4bca0370f03956de8175cc"
+          test "$(git rev-parse 9e1de536a87ac5ecca409d745f6b91d05d197fce:tools/portlib/native_fileload_table_cfg.py)" = "8aa0a87c5c3eac67ab4bca0370f03956de8175cc"
+          deep_cfg_sha="$(awk '$2 == "tools/portlib/native_fileload_table_cfg.py" {print $1}' parent-deep/SOURCE_SHA256SUMS.txt)"
+          followup_cfg_sha="$(awk '$2 == "tools/portlib/native_fileload_table_cfg.py" {print $1}' parent-followup/SOURCE_SHA256SUMS.txt)"
+          test -n "$deep_cfg_sha" && test -n "$followup_cfg_sha"
+          printf '%s  %s\n' "$deep_cfg_sha" parent-source/deep_native_fileload_table_cfg.py | sha256sum -c -
+          printf '%s  %s\n' "$followup_cfg_sha" parent-source/followup_native_fileload_table_cfg.py | sha256sum -c -
+          awk '$2 != "tools/portlib/native_fileload_table_cfg.py" && $2 !~ /^(parent-followup|parent-table)\//' parent-deep/SOURCE_SHA256SUMS.txt | sha256sum -c -
+          awk '$2 != "tools/portlib/native_fileload_table_cfg.py" && $2 !~ /^(resume-parent|table-parent|next-hop-parent)\//' parent-followup/SOURCE_SHA256SUMS.txt | sha256sum -c -
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
       - name: Compile and run synthetic, negative and exact-main regressions
         run: |
@@ -67,7 +80,8 @@ jobs:
             --output liveness-proof
       - name: Hash analyzer, tests, workflow and authenticated inputs
         run: |
-          sha256sum tools/portlib/native_fileload_resume_next_hop_liveness.py tests/test_native_fileload_resume_next_hop_liveness.py .github/workflows/verify-fileload-liveness-merge.yml handoff/evidence_fileload_liveness_merge_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main parent-deep/native_fileload_resume_next_hop_deep.json parent-followup/native_fileload_resume_next_hop_followup.json parent-table/native_fileload_table_cfg.json > liveness-proof/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_resume_next_hop_liveness.py tools/portlib/native_fileload_table_cfg.py tests/test_native_fileload_resume_next_hop_liveness.py .github/workflows/verify-fileload-liveness-merge.yml handoff/evidence_fileload_liveness_merge_20261129.md original/atmosphere/contents/0100FA10190A0000/exefs/main parent-deep/native_fileload_resume_next_hop_deep.json parent-followup/native_fileload_resume_next_hop_followup.json parent-table/native_fileload_table_cfg.json > liveness-proof/SOURCE_SHA256SUMS.txt
+          cat liveness-proof/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FILELOAD_LIVENESS_MERGE_STATIC_EVIDENCE

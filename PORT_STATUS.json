@@ -6,8 +6,9 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Implemented and exact-main CI-verified liveness-aware merging for the three previously budget-exhausted FileLoad windows. The corrected synthetic proof uses a closed RET-terminated window, an exact 9-state positive cap, an 8-state negative cap, and a distinct-live-register non-merge regression. Exact original main produced 8,260 visited states, 1,633 liveness-state merges, 825 merged branch histories and 867 pruned register facts; 1/3 groups completed, while 0xc14228 and 0xc1422c remain capped at 4,096. The completed 0xcd6678 group has two opaque call barriers. Zero direct table accesses/aliases were found in these bounded windows. Run 46262349327/job 141344649711 SUCCESS; raw log inspected. Static evidence only.",
+  "implemented_this_change": "Implemented deterministic FileLoad budget-frontier export and byte/state validation for the two liveness-merged 4096-state windows. Exact-main push CI is pending; no native ABI, ownership/lifecycle or archive precedence is inferred.",
   "blocking_gaps": [
+    "Deterministic frontier export for the two 4096-state FileLoad windows is implemented but pending exact-main push CI; the frontier remains bounded static evidence and does not prove a complete writer census or native consumer ABI.",
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
     "compressed PRM repacking and full package integration still missing; legacy helper-specific character filters still require review",
@@ -3653,7 +3654,7 @@
     "repaired_run": 46100950488
   },
   "latest_pending_head_ci": null,
-  "next_action": "Inspect only the two liveness-merged FileLoad windows still capped at 4096 states: resume target 0xc14228 (six seed signatures) and next-hop target 0xc1422c (six seed signatures). First add a deterministic budget-frontier export (PC, live-register/provenance signature, branch-site witness) and test its byte/state integrity; use that evidence to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not rerun the completed 0xcd6678 window (68 states, two opaque call barriers), the 35 completed 256-state child windows, or earlier PASS scans. Do not increase the hard cap or follow calls without a falsifiable reason. Keep all runtime/ABI flags false.",
+  "next_action": "Verify the deterministic budget-frontier export on the exact pinned main through push CI. Inspect only frontier rows from the two still-exhausted groups (0xc14228 and 0xc1422c); choose a smaller subwindow split only if the byte/state witnesses justify it. Preserve the completed 0xcd6678 result, all 4096-state caps, and all false runtime flags.",
   "next_execution": {
     "date": "2026-11-29",
     "branch_head_before": "bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd",
@@ -6559,5 +6560,18 @@
       "cause": "Synthetic positive fixture budgeted eight states although nine PCs were reachable; final zero word left the bounded liveness window open and conservatively live."
     },
     "next": "Inspect only the two liveness-merged FileLoad windows still capped at 4096 states: resume target 0xc14228 (six seed signatures) and next-hop target 0xc1422c (six seed signatures). First add a deterministic budget-frontier export (PC, live-register/provenance signature, branch-site witness) and test its byte/state integrity; use that evidence to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not rerun the completed 0xcd6678 window (68 states, two opaque call barriers), the 35 completed 256-state child windows, or earlier PASS scans. Do not increase the hard cap or follow calls without a falsifiable reason. Keep all runtime/ABI flags false."
+  },
+  "fileload_budget_frontier": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "source_git_blob": "26116ebadec40689f053e2cd61fd40d042e8cbfc",
+    "analyzer_git_blob": "35345c58807ecce892992b137f38cfd09ff6874a",
+    "test_git_blob": "02599d5912e319106d6df57831b07eed9792c863",
+    "workflow_git_blob": "d6458b2000656657207b504b486a73f6b833513a",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "runtime_abi_verified": false,
+    "ownership_lifecycle_verified": false,
+    "archive_precedence_verified": false,
+    "emulator_tested": false,
+    "uzuy_verified": false
   }
 }

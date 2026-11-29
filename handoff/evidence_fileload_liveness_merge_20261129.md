@@ -50,3 +50,43 @@ Research pins rechecked for this correction: NSC-ModManager 2.1.2.1 commit `502c
 - Metrics: 3 groups / 13 seed signatures; 8,260 visited states; 1,633 liveness-state merges; 825 equivalent branch histories merged; 867 dead-register facts pruned. One group completed (0xcd6678, 68 states); two remain capped at 4,096 (0xc14228 and 0xc1422c, six signatures each). Across these bounded windows: zero direct table reads/writes/indexed candidates, loaded aliases, ambiguous pointer loads or out-of-window edges. The completed 0xcd6678 group has two opaque barriers: direct BL 0xcd6694 -> 0xd53ed8 and indirect BLR at 0xcd66b8. No call target was followed.
 - This is host/static exact-main evidence only. It is not a complete table-writer census, function identity, native consumer ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No hook and no original-main modification.
 - Next: export and test deterministic state-budget frontiers for only 0xc14228 and 0xc1422c; do not rerun the completed 0xcd6678 group or previous PASS windows. Preserve all three release flags as false.
+
+
+## 2026-11-29 — Deterministic FileLoad budget-frontier export (IMPLEMENTED_PENDING_CI)
+
+### Research-first source refresh
+
+The current public upstreams were queried directly before this change:
+
+- NSC-ModManager release 2.1.2.1, tag 502c38d3ee832509f9ee3951b7d3339826538fec, inspected main 276116ebf5ba398a867793cb02ee6c33c0927645. XfbinParser.cs Git blob faf79d588fd8beb3f5761faebedd2252853b2f2b, 6,937 bytes: GetBin2SectionSize = (BE32[0x24] - 1) * 0x10.
+- NSC-Toolbox release 2.1.2.1, tag 789fe96f99cdaa77f952b90b563c6e3f49b6d697, inspected main 6f780cb6814f07e03c16b3e78d97dde4e4368983. XfbinParser.cs Git blob 86c63708edf2698b5bc1c2a54c0480cce014b525, 7,480 bytes: retains the PathCount calculation and separately adds GetBin2SectionSize2 = BE32[0x3C] * 4 for first-chunk indexing. This is a distinct accessor, not a changed Switch contract.
+- UltimateStormAPI current a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc vs parent 1c3460573fa70b595e6bfa70e52f83f1c3f74f12; MovesetPlus.cpp blobs d7c5dbbebd60415f8d304321f083897658a86146 / e96af51210e96926a7bdaa70c44b6645f1a2b2b6 (113,877 / 110,453 bytes). The current source adds command 29 TakeOverEnemyProjectiles; commands 27/28 Start/Stop Deflect already exist in the parent. The new path uses Windows APIs, mutex-protected maps, GetTickCount64, PC object offsets and 250 ms tracking. No PC hook/offset/ownership model is imported into Switch.
+- PyCriCodecsEx cpk.py at commit e4e28137f3c9516272f2d0e34fdf83bb7e820a51, Git blob b09c4ec36c47fd5c230b2336a4bfe28a9917470c, 37,383 bytes: reads the 0x800-byte CPK header region, seeks TOC FileOffset from a 0x800 base and handles ITOC through ContentOffset/alignment.
+- cpk-runtime format reference at commit 82488818cd72f65c30328a4df6734708366d1ffe, C source blob 2c61775f377a3b20384566eb35b7a78293b7a939, format document blob 245e5696156c211025057e64885059bd1a79f3d1. It documents a 16-byte packet frame and a TOC base of min(TocOffset, ContentOffset), unlike the PyCriCodecsEx 0x800 TOC base. Neither reader proves the game’s archive winner or async ownership.
+- REA binary diagnostics at commit 4dafa3a58e0b7d023798bc669142be0b3f259b43, guide blob 76da9004df7abee2831a2b1d9bc32e99d0e03f1c, 38,277 bytes: supports offline ELF64 little-endian AArch64 diagnostics on x64; not a live Switch runtime tracer or object-lifetime oracle.
+- Pinned game evidence: original/atmosphere/contents/0100FA10190A0000/exefs/main, Git blob 8af900db0d7003255b4ddb3cbd1289cd5a15458e, 27,701,509 bytes, SHA-256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9. The targeted workflow re-hashes the exact tracked bytes before analysis.
+- Existing local CFG helper at the parent HEAD was Git blob 8aa0a87c5c3eac67ab4bca0370f03956de8175cc; the parent deep and follow-up commits both resolve to that exact blob. The new helper change is isolated to optional frontier capture; default callers retain their previous return shape and behavior.
+
+### Implementation and falsifiable output
+
+The two liveness-merged windows still capped at 4,096 states (0xc14228, six seed signatures; 0xc1422c, six seed signatures) now export their unvisited pending frontier instead of only reporting the budget exhaustion. The completed 0xcd6678 window remains a zero-row frontier and is not reinterpreted.
+
+Each deterministic frontier row records:
+- aligned PC and exact four instruction bytes from the pinned text segment;
+- conservative live-register set and the live address/provenance state;
+- ordered branch-site witnesses with the exact original instruction bytes;
+- SHA-256 for the state/provenance payload, branch witness, row and ordered frontier.
+
+The queue is filtered to pending unvisited states, duplicate (PC, state/provenance, branch-path) rows are collapsed, and output is sorted by PC, branch-path witness and state digest. The row bound is derived as 4 * state_budget; overflow fails closed rather than truncating. The validator rechecks PC/window bounds, original instruction bytes, branch-witness bytes, register schema, provenance digest, deterministic ordering and aggregate digest. The capture option is rejected unless liveness-aware merging is enabled.
+
+The new test adds deterministic replay, exact byte/state digests, tampered instruction/state/branch/aggregate rejection, no-capture compatibility and a fail-closed mode boundary. The workflow verifies the parent helper at both immutable producer commits before checking the new helper, so the source update does not weaken historical parent artifact authentication.
+
+Expected exact-main acceptance: the same 13 authenticated parent seed signatures are retained; only the two incomplete groups may contain frontier rows; the completed 0xcd6678 group has no pending frontier; all 4,096-state caps remain unchanged; original-main SHA-256 remains pinned. No call target is followed, no runtime hook is added, and all release flags remain false. Exact-main CI is pending; do not claim frontier results until its push job log is inspected.
+
+### Source object pins
+
+- New CFG helper Git blob: 26116ebadec40689f053e2cd61fd40d042e8cbfc.
+- New liveness analyzer Git blob: 35345c58807ecce892992b137f38cfd09ff6874a.
+- New test Git blob (frontier positive uses a 7-state boundary to keep a live register in the pending row): 02599d5912e319106d6df57831b07eed9792c863.
+- New workflow Git blob: d6458b2000656657207b504b486a73f6b833513a.
+

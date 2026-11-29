@@ -3,7 +3,7 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the live branch ref before every edit. Last verified code head: `bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd` (parent `215211642bbed1755e17d9aba52ad433a41b73db`). Exact-main liveness-merge CI passed on run 46262349327/job 141344649711; raw log inspected. The immediately previous commit `215211642bbed1755e17d9aba52ad433a41b73db` failed run 46261426104/job 141341781697 because the synthetic test budgeted eight states for nine reachable PCs; corrected by a closed RET-terminated fixture and exact 9/8-state positive/negative boundary checks. Resolve the live branch HEAD before every edit; documentation sync may add a child commit. Resolve the live branch HEAD before every edit, because documentation sync may add a child commit. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the live branch ref before every edit. Last verified branch HEAD before this slice: `24ceaf65c7bbc3c4b6c3b6462103d68442a50c7e` (code parent `bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd`). (parent `215211642bbed1755e17d9aba52ad433a41b73db`). Exact-main liveness-merge CI passed on run 46262349327/job 141344649711; raw log inspected. The immediately previous commit `215211642bbed1755e17d9aba52ad433a41b73db` failed run 46261426104/job 141341781697 because the synthetic test budgeted eight states for nine reachable PCs; corrected by a closed RET-terminated fixture and exact 9/8-state positive/negative boundary checks. Resolve the live branch HEAD before every edit; documentation sync may add a child commit. Resolve the live branch HEAD before every edit, because documentation sync may add a child commit. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Latest completed engineering slices — VERIFIED_STATIC_CI_ONLY
 
@@ -40,13 +40,11 @@ Resolve the live branch ref before every edit. Last verified code head: `bea7ce2
 
 ## Mandatory next engineering
 
-1. Inspect only the two liveness-merged FileLoad windows still capped at 4,096 states: resume target `0xc14228` (six seed signatures) and next-hop target `0xc1422c` (six seed signatures).
-2. Add a deterministic budget-frontier export containing PC, live-register/provenance signature, and branch-site witness; test that frontier rows are stable, bounded, and byte/state-integrity checked. Use the exported frontier to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not raise the hard state cap without a falsifiable bound.
-3. Do not rerun the completed `0xcd6678` group (68 states, two opaque call barriers), the 35 previously completed 256-state child windows, or earlier PASS scans. The 0xcd6678 direct BL at `0xcd6694 -> 0xd53ed8` and indirect BLR at `0xcd66b8` remain opaque; do not follow them without separate evidence.
-4. Keep the FileLoad writer census, function identity, native consumer ABI, object ownership/lifecycle, callback identity, lock/unlock, async, rollback/unbind/destructor, and CPK archive precedence unresolved until original Switch bytes prove them. Do not add a runtime hook.
-5. Preserve original main SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and Event236 without marker. Keep all release flags false.
-
-The broad foundation run [46216566620](https://github.com/Anovvoldigoad/switchmain/actions/runs/46216566620), job `141201927301`, remains the already-verified 97/97 step baseline; do not rerun it absent regression. The targeted workflows exclude their analyzer/test pairs from the broad foundation lane.
+1. Verify the deterministic budget-frontier code commit and its push workflow directly through the Actions runs API; read the original job log and download/inspect the frontier artifact.
+2. Validate the frontier rows for only the two still-exhausted groups (0xc14228, six seed signatures; 0xc1422c, six seed signatures). The completed 0xcd6678 group must remain empty and must not be re-run independently.
+3. Use the frontier PCs, exact words, live-register provenance and branch-site witnesses to decide whether a smaller subwindow split is justified. Do not increase the 4,096-state cap or infer loop induction without a falsifiable recurrence.
+4. Preserve parent artifact authentication: the deep producer commit is dcd06a39abb304b58dccb81d17fee3e1bb4674e2; the follow-up producer is 9e1de536a87ac5ecca409d745f6b91d05d197fce; both pin native_fileload_table_cfg.py blob 8aa0a87c5c3eac67ab4bca0370f03956de8175cc.
+5. Keep all calls opaque, no runtime hook, no original-main mutation, and all three release flags false. Do not claim writer census, native consumer ABI, ownership/lifecycle, callbacks, locks, async, rollback/unbind/destructor, archive precedence, ARM64 execution, Uzuy or gameplay from this frontier.
 
 ## Safety invariants
 

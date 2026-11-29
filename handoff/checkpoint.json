@@ -36,7 +36,7 @@
     "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
     "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
     "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-    "implemented_this_change": "Implemented and exact-main CI-verified liveness-aware merging for the three previously budget-exhausted FileLoad windows. The corrected synthetic proof uses a closed RET-terminated window, an exact 9-state positive cap, an 8-state negative cap, and a distinct-live-register non-merge regression. Exact original main produced 8,260 visited states, 1,633 liveness-state merges, 825 merged branch histories and 867 pruned register facts; 1/3 groups completed, while 0xc14228 and 0xc1422c remain capped at 4,096. The completed 0xcd6678 group has two opaque call barriers. Zero direct table accesses/aliases were found in these bounded windows. Run 46262349327/job 141344649711 SUCCESS; raw log inspected. Static evidence only.",
+    "implemented_this_change": "Implemented deterministic pending-frontier capture for the two liveness-merged FileLoad windows, with exact instruction/branch bytes, live-register provenance, per-row and aggregate SHA-256, derived row bounds, and fail-closed validation. Exact-main CI is pending.",
     "blocking_gaps": [
       "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
       "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -3583,7 +3583,7 @@
       "repaired_run": 46100950488
     },
     "latest_pending_head_ci": null,
-    "next_action": "Continue the incomplete BSS writer census for [0x4371800,0x4371A00): do not repeat the direct-write sweep proof. Resolve the 96 target-page out-of-window edges and the three state-budget-exhausted pointer-page references with targeted branch/basic-block slicing, not the previously failed 1,024-state retry. Preserve unknown-bound/copy-back widenings and keep the global writer census incomplete. Then resolve the opaque X0 value at the 0x116b82c memory return and X19 guard; do not repeat the already verified X8+0x58 -> BR X2 source chain.",
+    "next_action": "Verify the deterministic budget-frontier export on the exact pinned main through push CI. Inspect only frontier rows from the two still-exhausted groups (0xc14228 and 0xc1422c); choose a smaller subwindow split only if the byte/state witnesses justify it. Preserve the completed 0xcd6678 result, all 4096-state caps, and all false runtime flags.",
     "next_execution": {
       "date": "2026-11-29",
       "branch_head_before": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Inspect only the two liveness-merged FileLoad windows still capped at 4096 states: resume target 0xc14228 (six seed signatures) and next-hop target 0xc1422c (six seed signatures). First add a deterministic budget-frontier export (PC, live-register/provenance signature, branch-site witness) and test its byte/state integrity; use that evidence to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not rerun the completed 0xcd6678 window (68 states, two opaque call barriers), the 35 completed 256-state child windows, or earlier PASS scans. Do not increase the hard cap or follow calls without a falsifiable reason. Keep all runtime/ABI flags false.",
+  "next_action": "Verify the deterministic budget-frontier export on the exact pinned main through push CI. Inspect only frontier rows from the two still-exhausted groups (0xc14228 and 0xc1422c); choose a smaller subwindow split only if the byte/state witnesses justify it. Preserve the completed 0xcd6678 result, all 4096-state caps, and all false runtime flags.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -5874,7 +5874,7 @@
     "next": "Inspect real unique external target path summaries, choose semantically likely caller/callee provenance; no hook until ABI and lifecycle proven."
   },
   "pending_ci": null,
-  "last_parent_sha": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
+  "last_parent_sha": "24ceaf65c7bbc3c4b6c3b6462103d68442a50c7e",
   "native_fileopen_call_free_witness": {
     "status": "PENDING_CI",
     "parent_sha": "91325517c4ff7b4eedfef0ce55bfdbf18a66c8fb",
@@ -13251,5 +13251,36 @@
       "cause": "Synthetic positive fixture budgeted eight states although nine PCs were reachable; final zero word left the bounded liveness window open and conservatively live."
     },
     "next": "Inspect only the two liveness-merged FileLoad windows still capped at 4096 states: resume target 0xc14228 (six seed signatures) and next-hop target 0xc1422c (six seed signatures). First add a deterministic budget-frontier export (PC, live-register/provenance signature, branch-site witness) and test its byte/state integrity; use that evidence to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not rerun the completed 0xcd6678 window (68 states, two opaque call barriers), the 35 completed 256-state child windows, or earlier PASS scans. Do not increase the hard cap or follow calls without a falsifiable reason. Keep all runtime/ABI flags false."
+  },
+  "native_fileload_resume_next_hop_frontier_20261129": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "parent_head": "24ceaf65c7bbc3c4b6c3b6462103d68442a50c7e",
+    "source": "tools/portlib/native_fileload_table_cfg.py",
+    "source_git_blob": "26116ebadec40689f053e2cd61fd40d042e8cbfc",
+    "analyzer": "tools/portlib/native_fileload_resume_next_hop_liveness.py",
+    "analyzer_git_blob": "35345c58807ecce892992b137f38cfd09ff6874a",
+    "test": "tests/test_native_fileload_resume_next_hop_liveness.py",
+    "test_git_blob": "02599d5912e319106d6df57831b07eed9792c863",
+    "workflow": ".github/workflows/verify-fileload-liveness-merge.yml",
+    "workflow_git_blob": "d6458b2000656657207b504b486a73f6b833513a",
+    "evidence": "handoff/evidence_fileload_liveness_merge_20261129.md",
+    "exact_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "parent_deep_run": 46258750012,
+    "parent_deep_job": 141333334546,
+    "parent_followup_run": 46254944467,
+    "parent_followup_job": 141321361300,
+    "parent_table_run": 46212118154,
+    "parent_table_job": 141187929661,
+    "runtime_abi_verified": false,
+    "ownership_lifecycle_verified": false,
+    "archive_precedence_verified": false,
+    "uzuy_verified": false,
+    "ci": {
+      "status": "PENDING",
+      "run_id": null,
+      "job_id": null,
+      "raw_job_log_inspected": false
+    },
+    "next": "Run the targeted push workflow, inspect its raw job log and frontier artifact. Use the exported PCs and live-register provenance to decide whether a smaller deterministic subwindow split is justified; do not increase the 4096-state cap or infer loop induction without a falsifiable proof."
   }
 }

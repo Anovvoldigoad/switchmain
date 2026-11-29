@@ -1,7 +1,9 @@
 """Synthetic liveness-merge regressions plus exact-main exhausted-window continuation."""
-import argparse, json, struct
+import argparse, copy, hashlib, json, struct
 from pathlib import Path
-from portlib.native_fileload_resume_next_hop_liveness import inspect
+from portlib.native_fileload_resume_next_hop_liveness import (
+    _canonical_json_bytes, _validate_budget_frontier, inspect
+)
 from portlib.native_fileload_table_access import TABLE_END, TABLE_PAGE, TABLE_START, _zero_register_state
 from portlib.native_fileload_table_cfg import _bounded_branch_state_slice
 from portlib.native_fileload_resume_next_hop_followup import STATIC_POINTER_VALUE_PAGE
@@ -55,12 +57,13 @@ def encode_b_cond(pc, target, condition=0):
     return 0x54000000 | ((immediate & 0x7FFFF) << 5) | condition
 
 
-def trace_synthetic(code, window, max_states=64):
+def trace_synthetic(code, window, max_states=64, capture_frontier=False):
     return _bounded_branch_state_slice(
         bytes(code), 0, _zero_register_state(),
         target_start=TABLE_START, target_end=TABLE_END,
         pointer_cells={}, pointer_value_pages={STATIC_POINTER_VALUE_PAGE},
-        window_bytes=window, max_states=max_states, merge_branch_histories=True)
+        window_bytes=window, max_states=max_states, merge_branch_histories=True,
+        capture_budget_frontier=capture_frontier)
 
 
 def synthetic_dead_register_histories_merge():
@@ -109,6 +112,76 @@ def synthetic_distinct_live_states_do_not_merge():
     assert report["branch_path_witnesses_are_exhaustive"] is False
 
 
+
+
+def _rehash_frontier(frontier):
+    for row in frontier["rows"]:
+        body = {key: value for key, value in row.items() if key != "row_sha256"}
+        row["row_sha256"] = hashlib.sha256(_canonical_json_bytes(body)).hexdigest()
+    frontier["frontier_sha256"] = hashlib.sha256(
+        _canonical_json_bytes(frontier["rows"])
+    ).hexdigest()
+
+
+def synthetic_budget_frontier_integrity():
+    code = bytearray(0x60)
+    put_word(code, 0x00, encode_adrp(0x00, 8, TABLE_PAGE))
+    put_word(code, 0x04, encode_add(8, 8, TABLE_START - TABLE_PAGE))
+    put_word(code, 0x08, encode_b_cond(0x08, 0x20))
+    put_word(code, 0x0C, encode_adrp(0x0C, 9, 0x5000))
+    put_word(code, 0x10, encode_branch(0x10, 0x28))
+    put_word(code, 0x20, encode_adrp(0x20, 9, 0x6000))
+    put_word(code, 0x24, encode_branch(0x24, 0x28))
+    put_word(code, 0x28, encode_str64(0, 8, 0x10))
+    put_word(code, 0x2C, 0xD65F03C0)
+    first = trace_synthetic(code, 0x30, 7, True)
+    second = trace_synthetic(code, 0x30, 7, True)
+    frontier = first["budget_frontier"]
+    assert frontier == second["budget_frontier"]
+    assert frontier["budget_exceeded"] is True
+    assert frontier["complete"] is True and frontier["truncated"] is False
+    assert frontier["frontier_state_count"] > 0
+    assert frontier["frontier_state_count"] <= frontier["frontier_max_rows"]
+    assert frontier["queue_entries_at_budget"] >= frontier["frontier_state_count"]
+    assert _validate_budget_frontier(first, bytes(code))["state_count"] == frontier["frontier_state_count"]
+    row = frontier["rows"][0]
+    assert row["register_state"]
+    assert row["branch_witness"]
+    assert row["instruction_word_le"] == bytes(code[int(row["pc"], 16):int(row["pc"], 16) + 4]).hex()
+
+    bad_word = copy.deepcopy(first)
+    bad_word["budget_frontier"]["rows"][0]["instruction_word_le"] = "00000000"
+    _rehash_frontier(bad_word["budget_frontier"])
+    _expect_reject(lambda: _validate_budget_frontier(bad_word, bytes(code)),
+                   "tampered frontier instruction bytes")
+
+    bad_state = copy.deepcopy(first)
+    state_row = bad_state["budget_frontier"]["rows"][0]
+    register = next(iter(state_row["register_state"]))
+    state_row["register_state"][register]["address"] += 1
+    _rehash_frontier(bad_state["budget_frontier"])
+    _expect_reject(lambda: _validate_budget_frontier(bad_state, bytes(code)),
+                   "tampered frontier register provenance")
+
+    bad_branch = copy.deepcopy(first)
+    branch_row = bad_branch["budget_frontier"]["rows"][0]
+    branch_row["branch_witness"][0]["word_le"] = "00000000"
+    branch_row["branch_witness_sha256"] = hashlib.sha256(
+        _canonical_json_bytes(branch_row["branch_witness"])
+    ).hexdigest()
+    _rehash_frontier(bad_branch["budget_frontier"])
+    _expect_reject(lambda: _validate_budget_frontier(bad_branch, bytes(code)),
+                   "tampered frontier branch bytes")
+
+    bad_digest = copy.deepcopy(first)
+    bad_digest["budget_frontier"]["frontier_sha256"] = "0" * 64
+    _expect_reject(lambda: _validate_budget_frontier(bad_digest, bytes(code)),
+                   "tampered frontier aggregate digest")
+
+    no_capture = trace_synthetic(code, 0x30, 8, False)
+    assert "budget_frontier" not in no_capture
+
+
 def _expect_reject(fn, label):
     try:
         fn()
@@ -127,17 +200,29 @@ def synthetic_state_budget_boundaries():
     _expect_reject(lambda: trace_synthetic(code, 8, 4097), "state budget above hard cap")
     _expect_reject(lambda: trace_synthetic(code, 8, 0), "zero state budget")
     _expect_reject(lambda: trace_synthetic(code, 0x1004, 4096), "window above hard cap")
+    _expect_reject(
+        lambda: _bounded_branch_state_slice(
+            bytes(code), 0, _zero_register_state(),
+            target_start=TABLE_START, target_end=TABLE_END,
+            pointer_cells={}, pointer_value_pages={STATIC_POINTER_VALUE_PAGE},
+            window_bytes=8, max_states=2, capture_budget_frontier=True,
+        ),
+        "frontier capture without liveness merging",
+    )
 
 
 def run_exact(main, deep, followup, table, output):
     synthetic_dead_register_histories_merge()
     synthetic_distinct_live_states_do_not_merge()
     synthetic_state_budget_boundaries()
+    synthetic_budget_frontier_integrity()
     report = inspect(main.read_bytes(), deep.read_bytes(), followup.read_bytes(), table.read_bytes())
     assert report["summary"]["budget_group_count"] == 3
     assert report["summary"]["seed_signature_count"] == 13
     assert report["summary"]["equivalent_branch_histories_merged"] > 0
     assert report["summary"]["budget_exhausted_group_count"] < 3
+    assert report["summary"]["budget_frontier_state_count"] > 0
+    assert report["summary"]["budget_frontier_queue_entry_count"] >= report["summary"]["budget_frontier_state_count"]
     assert all(row["slice"]["branch_history_merge_enabled"] is True for row in report["budget_groups"])
     assert report["analysis_scope"]["completed_parent_groups_rerun"] is False
     assert all(value is False for value in report["limits"].values())

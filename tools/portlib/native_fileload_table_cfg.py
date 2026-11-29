@@ -7,6 +7,7 @@ not scan runtime BSS/heap values, infer function extents, or prove a consumer
 ABI, ownership, callback, lifecycle, or archive precedence.
 """
 import hashlib
+import json
 import struct
 from collections import deque
 
@@ -1868,7 +1869,7 @@ def _bounded_branch_state_slice(
         text, site, initial_known, target_start=TABLE_START, target_end=TABLE_END,
         pointer_cells=None, pointer_value_pages=None,
         window_bytes=DEFAULT_WINDOW_BYTES, max_states=256,
-        merge_branch_histories=False):
+        merge_branch_histories=False, capture_budget_frontier=False):
     """Propagate address provenance through one bounded edge window only.
 
     Optional branch-history merging deduplicates only identical register/provenance
@@ -1892,6 +1893,10 @@ def _bounded_branch_state_slice(
         raise ValueError("State-slice budget is invalid")
     if not isinstance(merge_branch_histories, bool):
         raise ValueError("Branch-history merge mode must be boolean")
+    if not isinstance(capture_budget_frontier, bool):
+        raise ValueError("Budget-frontier capture mode must be boolean")
+    if capture_budget_frontier and not merge_branch_histories:
+        raise ValueError("Budget-frontier capture requires liveness-aware merging")
     known_seed = _restore_known_state(initial_known)
     pointer_cells = {} if pointer_cells is None else pointer_cells
     if not isinstance(pointer_cells, dict):
@@ -1927,6 +1932,7 @@ def _bounded_branch_state_slice(
     undecodable = set()
     malformed = {}
     budget_exceeded = False
+    budget_frontier_pending = []
 
     def add_outside(source_pc, kind, target, state, path, state_key):
         signature = _state_signature(state, bool(path))
@@ -1965,6 +1971,10 @@ def _bounded_branch_state_slice(
             continue
         if len(visited) >= max_states:
             budget_exceeded = True
+            if capture_budget_frontier:
+                budget_frontier_pending = [
+                    (current_pc, current_known, branch_sites)
+                ] + list(queue)
             break
         visited[state_key] = {
             "full_signature": full_signature,
@@ -2144,6 +2154,101 @@ def _bounded_branch_state_slice(
             else:
                 add_outside(current_pc, kind, target, next_known, next_branches, state_key)
 
+
+    budget_frontier = None
+    if capture_budget_frontier:
+        def canonical_frontier_bytes(value):
+            return json.dumps(
+                value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+            ).encode("utf-8")
+
+        frontier_rows = {}
+        for frontier_pc, frontier_known, frontier_branches in budget_frontier_pending:
+            if (frontier_pc < site or frontier_pc + 4 > window_end
+                    or (frontier_pc & 3)):
+                continue
+            live = live_in_registers.get(frontier_pc, _ALL_TRACKED_REGISTERS)
+            live_names = sorted(live)
+            live_state = _clone_known({
+                name: value for name, value in frontier_known.items()
+                if name in live
+            })
+            branch_sites = list(frontier_branches)
+            branch_witness = []
+            for branch_pc in branch_sites:
+                if (branch_pc < site or branch_pc + 4 > window_end
+                        or (branch_pc & 3)):
+                    raise ValueError("Budget frontier branch witness is outside its window")
+                branch_witness.append({
+                    "site": _hex(branch_pc),
+                    "word_le": bytes(text[branch_pc:branch_pc + 4]).hex(),
+                })
+            state_signature = _state_signature(
+                frontier_known, bool(branch_sites), live
+            )
+            state_payload = {
+                "live_register_names": live_names,
+                "register_state": live_state,
+                "branch_reachable": bool(branch_sites),
+                "state_signature": state_signature,
+            }
+            state_digest = hashlib.sha256(
+                canonical_frontier_bytes(state_payload)
+            ).hexdigest()
+            branch_digest = hashlib.sha256(
+                canonical_frontier_bytes(branch_witness)
+            ).hexdigest()
+            row = {
+                "pc": _hex(frontier_pc),
+                "instruction_word_le": bytes(text[frontier_pc:frontier_pc + 4]).hex(),
+                "live_register_names": live_names,
+                "register_state": live_state,
+                "branch_reachable": bool(branch_sites),
+                "branch_sites": branch_sites,
+                "branch_witness": branch_witness,
+                "state_signature_sha256": state_digest,
+                "branch_witness_sha256": branch_digest,
+            }
+            row["row_sha256"] = hashlib.sha256(
+                canonical_frontier_bytes(row)
+            ).hexdigest()
+            state_key = (
+                frontier_pc, state_signature, ()
+            )
+            if state_key in visited:
+                continue
+            row_key = (frontier_pc, state_digest, tuple(branch_sites))
+            frontier_rows[row_key] = row
+
+        ordered_frontier_rows = sorted(
+            frontier_rows.values(),
+            key=lambda row: (
+                int(row["pc"], 16), tuple(row["branch_sites"]),
+                row["state_signature_sha256"],
+            ),
+        )
+        frontier_max_rows = max_states * 4
+        if len(ordered_frontier_rows) > frontier_max_rows:
+            raise ValueError("Budget frontier exceeded its derived row bound")
+        budget_frontier = {
+            "schema_version": 1,
+            "captured": True,
+            "complete": True,
+            "truncated": False,
+            "budget_exceeded": budget_exceeded,
+            "state_budget": max_states,
+            "frontier_max_rows": frontier_max_rows,
+            "queue_entries_at_budget": len(budget_frontier_pending),
+            "frontier_state_count": len(ordered_frontier_rows),
+            "filtered_queue_entries": (
+                len(budget_frontier_pending) - len(ordered_frontier_rows)
+            ),
+            "frontier_sha256": hashlib.sha256(
+                canonical_frontier_bytes(ordered_frontier_rows)
+            ).hexdigest(),
+            "rows": ordered_frontier_rows,
+        }
+
     direct_rows = sorted(direct.values(), key=lambda row: (
         int(row["site"], 16), row["operand_index"], row["direction"],
         row["effective_address"], tuple(row["branch_sites"]),
@@ -2182,6 +2287,7 @@ def _bounded_branch_state_slice(
         "call_targets_followed": False,
         "function_extent_verified": False,
         "runtime_values_verified": False,
+        **({"budget_frontier": budget_frontier} if capture_budget_frontier else {}),
         **(
             {
                 "branch_history_merge_enabled": True,

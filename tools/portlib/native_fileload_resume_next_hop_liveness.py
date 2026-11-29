@@ -30,6 +30,129 @@ def _expect(condition, message):
         raise ValueError(message)
 
 
+
+
+def _canonical_json_bytes(value):
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+
+
+def _validate_budget_frontier(slice_report, text):
+    frontier = slice_report.get("budget_frontier")
+    _expect(isinstance(frontier, dict)
+            and frontier.get("schema_version") == 1
+            and frontier.get("captured") is True
+            and frontier.get("complete") is True
+            and frontier.get("truncated") is False,
+            "Budget frontier is missing or incomplete")
+    state_budget = frontier.get("state_budget")
+    max_rows = frontier.get("frontier_max_rows")
+    rows = frontier.get("rows")
+    queue_entries = frontier.get("queue_entries_at_budget")
+    state_count = frontier.get("frontier_state_count")
+    filtered = frontier.get("filtered_queue_entries")
+    _expect(isinstance(state_budget, int) and not isinstance(state_budget, bool)
+            and state_budget > 0 and state_budget <= LIVENESS_MAX_STATES
+            and max_rows == state_budget * 4
+            and isinstance(rows, list) and len(rows) <= max_rows
+            and isinstance(queue_entries, int) and not isinstance(queue_entries, bool)
+            and queue_entries >= 0
+            and isinstance(state_count, int) and not isinstance(state_count, bool)
+            and state_count == len(rows)
+            and isinstance(filtered, int) and not isinstance(filtered, bool)
+            and filtered == queue_entries - len(rows),
+            "Budget frontier counts or bounds are inconsistent")
+    budget_exceeded = slice_report.get("instruction_budget_exceeded") is True
+    _expect(frontier.get("budget_exceeded") is budget_exceeded,
+            "Budget frontier completion state differs from its CFG slice")
+    if budget_exceeded:
+        _expect(queue_entries > 0 and rows,
+                "Budget-exhausted slice has no pending frontier state")
+    else:
+        _expect(queue_entries == 0 and not rows,
+                "Completed slice unexpectedly contains a pending frontier")
+
+    site = _parse_hex(slice_report.get("site"), "Frontier window start")
+    window_end = _parse_hex(
+        slice_report.get("window_end_exclusive"), "Frontier window end"
+    )
+    valid_registers = {"sp", "xzr"} | {
+        "x%d" % index for index in range(31)
+    }
+    sort_keys = []
+    unique_keys = set()
+    for row in rows:
+        _expect(isinstance(row, dict), "Budget frontier row is malformed")
+        pc = _parse_hex(row.get("pc"), "Frontier PC")
+        _expect(site <= pc and pc + 4 <= window_end and not (pc & 3),
+                "Budget frontier PC is outside its aligned window")
+        _expect(row.get("instruction_word_le") ==
+                bytes(text[pc:pc + 4]).hex(),
+                "Budget frontier instruction bytes differ from original text")
+        live_names = row.get("live_register_names")
+        register_state = row.get("register_state")
+        branch_reachable = row.get("branch_reachable")
+        branch_sites = row.get("branch_sites")
+        branch_witness = row.get("branch_witness")
+        _expect(isinstance(live_names, list)
+                and live_names == sorted(set(live_names))
+                and set(live_names) <= valid_registers
+                and isinstance(register_state, dict)
+                and set(register_state) <= set(live_names)
+                and isinstance(branch_reachable, bool)
+                and isinstance(branch_sites, list)
+                and len(branch_sites) == len(set(branch_sites))
+                and branch_reachable is bool(branch_sites)
+                and isinstance(branch_witness, list)
+                and len(branch_witness) == len(branch_sites),
+                "Budget frontier register or branch witness is malformed")
+        restored = _restore_known_state(register_state)
+        for witness, branch_site in zip(branch_witness, branch_sites):
+            branch_pc = _parse_hex(branch_site, "Frontier branch site")
+            _expect(site <= branch_pc and branch_pc + 4 <= window_end
+                    and not (branch_pc & 3)
+                    and isinstance(witness, dict)
+                    and witness.get("site") == branch_site
+                    and witness.get("word_le") ==
+                    bytes(text[branch_pc:branch_pc + 4]).hex(),
+                    "Budget frontier branch witness differs from original bytes")
+        state_payload = {
+            "live_register_names": live_names,
+            "register_state": register_state,
+            "branch_reachable": branch_reachable,
+            "state_signature": _state_signature(
+                restored, branch_reachable, set(live_names)
+            ),
+        }
+        _expect(row.get("state_signature_sha256") == hashlib.sha256(
+            _canonical_json_bytes(state_payload)
+        ).hexdigest(), "Budget frontier live-register provenance digest mismatch")
+        _expect(row.get("branch_witness_sha256") == hashlib.sha256(
+            _canonical_json_bytes(branch_witness)
+        ).hexdigest(), "Budget frontier branch witness digest mismatch")
+        row_body = {key: value for key, value in row.items() if key != "row_sha256"}
+        _expect(row.get("row_sha256") == hashlib.sha256(
+            _canonical_json_bytes(row_body)
+        ).hexdigest(), "Budget frontier row digest mismatch")
+        unique_key = (pc, row["state_signature_sha256"], tuple(branch_sites))
+        _expect(unique_key not in unique_keys,
+                "Budget frontier contains a duplicate state/path row")
+        unique_keys.add(unique_key)
+        sort_keys.append((
+            pc, tuple(branch_sites), row["state_signature_sha256"]
+        ))
+    _expect(sort_keys == sorted(sort_keys),
+            "Budget frontier rows are not deterministically ordered")
+    _expect(frontier.get("frontier_sha256") == hashlib.sha256(
+        _canonical_json_bytes(rows)
+    ).hexdigest(), "Budget frontier aggregate digest mismatch")
+    return {
+        "state_count": state_count,
+        "queue_entries": queue_entries,
+        "sha256": frontier["frontier_sha256"],
+    }
+
 def _validate_deep_report(report, followup_digest, table_digest, text_digest):
     _expect(isinstance(report, dict) and report.get("status") ==
             "PINNED_FILELOAD_RESUME_NEXT_HOP_DEEP_STATIC_ONLY",
@@ -171,8 +294,9 @@ def inspect(main_bytes, deep_bytes, followup_bytes, table_bytes):
             pointer_cells=pointer_cells,
             pointer_value_pages={STATIC_POINTER_VALUE_PAGE},
             window_bytes=CHILD_WINDOW_BYTES, max_states=LIVENESS_MAX_STATES,
-            merge_branch_histories=True,
+            merge_branch_histories=True, capture_budget_frontier=True,
         )
+        frontier_summary = _validate_budget_frontier(traced, text)
         if (traced.get("window_sha256") != parent_slice.get("window_sha256")
                 or traced.get("seed_state_sha256") != parent_slice.get("seed_state_sha256")
                 or traced.get("window_end_exclusive") != parent_slice.get("window_end_exclusive")):
@@ -214,6 +338,14 @@ def inspect(main_bytes, deep_bytes, followup_bytes, table_bytes):
         "call_barrier_count": sum(len(s["call_barriers"]) for s in slices),
         "out_of_window_edge_count": sum(len(s["out_of_window_edges"]) for s in slices),
         "target_signature_counts": {r["target"]: r["seed_signature_count"] for r in results},
+        "budget_frontier_state_count": sum(
+            r["slice"]["budget_frontier"]["frontier_state_count"] for r in results),
+        "budget_frontier_queue_entry_count": sum(
+            r["slice"]["budget_frontier"]["queue_entries_at_budget"] for r in results),
+        "budget_frontier_sha256_by_target": {
+            r["target"]: r["slice"]["budget_frontier"]["frontier_sha256"]
+            for r in results
+        },
     }
     return {
         "status": "PINNED_FILELOAD_LIVENESS_MERGE_STATIC_ONLY",
@@ -237,6 +369,10 @@ def inspect(main_bytes, deep_bytes, followup_bytes, table_bytes):
             "branch_history_merge_enabled": True,
             "liveness_aware_register_state_merge_enabled": True,
             "branch_path_witnesses_exhaustive": False,
+            "budget_frontier_captured": True,
+            "budget_frontier_instruction_bytes_verified": True,
+            "budget_frontier_register_provenance_digest_verified": True,
+            "budget_frontier_branch_witnesses_exhaustive": False,
             "calls_remain_barriers": True, "call_targets_followed": False,
             "function_extents_verified": False, "runtime_values_verified": False,
             "complete_writer_census_verified": False,
@@ -261,6 +397,8 @@ def run(main, deep, followup, table, output):
         raise AssertionError("Liveness merge did not collapse equivalent path histories")
     if report["summary"]["budget_exhausted_group_count"] >= 3:
         raise AssertionError("Liveness merge did not complete any exhausted parent group")
+    if report["summary"]["budget_frontier_state_count"] <= 0:
+        raise AssertionError("No deterministic budget frontier was exported")
     if any(row["slice"]["branch_history_merge_enabled"] is not True for row in report["budget_groups"]):
         raise AssertionError("A budget group did not use liveness-aware merging")
     if any(value is not False for value in report["limits"].values()):
@@ -274,6 +412,7 @@ def run(main, deep, followup, table, output):
           "complete", report["summary"]["complete_group_count"],
           "budget", report["summary"]["budget_exhausted_group_count"],
           "merged_paths", report["summary"]["equivalent_branch_histories_merged"],
+          "frontier_states", report["summary"]["budget_frontier_state_count"],
           "STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY")
 
 
