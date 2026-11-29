@@ -300,7 +300,7 @@ def read_static_c_string(rows, address, max_bytes=4096):
     available = len(data) - offset
     sample_bytes = min(available, max_bytes)
     sample = bytes(data[offset:offset + sample_bytes])
-    terminator = sample.find(b"\\x00")
+    terminator = sample.find(b"\x00")
     if terminator < 0:
         raise ValueError("Static string has no NUL terminator within the bounded segment window")
 
