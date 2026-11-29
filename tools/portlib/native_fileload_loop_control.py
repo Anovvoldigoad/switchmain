@@ -94,7 +94,7 @@ def _is_flag_writer(insn, writes) -> bool:
     )
 
 
-def _analyze_loop(main: bytes, widening: dict, loop_slice: dict) -> dict:
+def analyze_widening(main: bytes, widening: dict, loop_slice: dict) -> dict:
     start = int(loop_slice["site"], 16)
     end = int(loop_slice["window_end_exclusive"], 16)
     if start & 3 or end - start != WINDOW_BYTES or end > len(main):
@@ -263,7 +263,7 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
         widenings = loop_slice.get("unknown_bound_loop_widenings", [])
         if len(widenings) != 1:
             raise ValueError("Each parent group must contain exactly one widening")
-        loops.append(_analyze_loop(main, widenings[0], loop_slice))
+        loops.append(analyze_widening(main, widenings[0], loop_slice))
     if len(loops) != 3:
         raise ValueError("Expected three authenticated loop windows")
 
