@@ -128,6 +128,20 @@ def synthetic_call_barrier_deduplication():
     )
 
 
+def synthetic_call_barrier_lineage():
+    row = barrier("0x10", "call", "0x40", {}, "0x100")
+    del row["source_edges"]
+    parent_edges = [{"parent_reference_site": "0xab42e8", "from": "0xab43ec"}]
+    slices = [{
+        "target": "0x100",
+        "source_edges": parent_edges,
+        "slice": {"call_barriers": [{"site": "0x10", "kind": "call", "target": "0x40"}]},
+    }]
+    grouped = group_call_barriers([row], slices)
+    assert grouped["callsite_lineage_complete"] is True
+    assert grouped["call_sites"][0]["source_edges"] == parent_edges
+
+
 def synthetic_expected_inventory():
     grouped = group_call_barriers([
         barrier("0x10", "call", "0x40", {}, "0x100"),
@@ -148,6 +162,7 @@ def run(main, table_report_path, output):
     synthetic_callsite_decode()
     synthetic_fde_mapping()
     synthetic_call_barrier_deduplication()
+    synthetic_call_barrier_lineage()
     synthetic_expected_inventory()
 
     raw = main.read_bytes()
@@ -161,6 +176,7 @@ def run(main, table_report_path, output):
         "direct_callsite_count": 3,
         "indirect_callsite_count": 1,
         "expected_sites_verified_against_instruction_bytes": True,
+        "callsite_lineage_complete": True,
     }
     assert report["summary"]["direct_target_count"] == 3
     assert report["summary"]["indirect_target_register_trace_available"] is (

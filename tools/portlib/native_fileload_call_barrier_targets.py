@@ -165,10 +165,27 @@ def map_fde_coverage(address, fdes):
     }
 
 
-def group_call_barriers(rows):
-    """Deduplicate repeated CFG observations while preserving every state lineage."""
+def group_call_barriers(rows, stateful_slices=None):
+    """Deduplicate CFG observations and restore parent lineage from their seed slices."""
     if not isinstance(rows, list):
         raise ValueError("Call-barrier rows must be a list")
+    if stateful_slices is not None and not isinstance(stateful_slices, list):
+        raise ValueError("Call-barrier stateful slices must be a list")
+    lineage = {}
+    for item in stateful_slices or []:
+        if (not isinstance(item, dict) or not isinstance(item.get("target"), str)
+                or not isinstance(item.get("source_edges"), list)
+                or not isinstance(item.get("slice"), dict)
+                or not isinstance(item["slice"].get("call_barriers"), list)):
+            raise ValueError("Malformed call-barrier parent slice")
+        for call in item["slice"]["call_barriers"]:
+            if not isinstance(call, dict):
+                raise ValueError("Malformed call-barrier parent observation")
+            key = (item["target"], call.get("site"), call.get("kind"), call.get("target"))
+            lineage.setdefault(key, [])
+            for edge in item["source_edges"]:
+                if edge not in lineage[key]:
+                    lineage[key].append(edge)
     groups = {}
     for row in rows:
         if (not isinstance(row, dict) or not isinstance(row.get("site"), str)
@@ -177,7 +194,8 @@ def group_call_barriers(rows):
                 or not isinstance(row.get("caller_address_state"), dict)
                 or not isinstance(row.get("register_reads"), list)
                 or not isinstance(row.get("register_writes"), list)
-                or not isinstance(row.get("source_edges"), list)):
+                or (row.get("source_edges") is not None
+                    and not isinstance(row.get("source_edges"), list))):
             raise ValueError("Malformed call-barrier row")
         try:
             site = int(row["site"], 16)
@@ -186,6 +204,12 @@ def group_call_barriers(rows):
             raise ValueError("Malformed call-barrier address") from exc
         if site < 0 or (site & 3) or (target is not None and (target < 0 or (target & 3))):
             raise ValueError("Call-barrier addresses must be aligned")
+        followup = row.get("followup_target")
+        source_edges = row.get("source_edges")
+        if source_edges is None:
+            source_edges = lineage.get((followup, row["site"], row["kind"], row.get("target")), [])
+        if not isinstance(source_edges, list):
+            raise ValueError("Call-barrier source lineage is malformed")
         state = row["caller_address_state"]
         state_hash = hashlib.sha256(
             json.dumps(state, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -204,12 +228,11 @@ def group_call_barriers(rows):
         })
         group["observation_count"] += 1
         group["state_variants"].setdefault(state_hash, state)
-        for edge in row["source_edges"]:
+        for edge in source_edges:
             if not isinstance(edge, dict):
                 raise ValueError("Call-barrier source edge is malformed")
             if edge not in group["source_edges"]:
                 group["source_edges"].append(edge)
-        followup = row.get("followup_target")
         if followup is not None:
             if not isinstance(followup, str):
                 raise ValueError("Call-barrier follow-up target is malformed")
@@ -240,6 +263,7 @@ def group_call_barriers(rows):
             "register_writes": sorted(row["register_writes"]),
         })
     return {"observation_count": len(rows), "unique_callsite_count": len(result),
+            "callsite_lineage_complete": all(row["source_edges"] for row in result),
             "call_sites": result}
 
 
@@ -344,7 +368,9 @@ def inspect(nso, table_report):
     followups = table_report.get("pointer_page_budget_edge_followups")
     if not isinstance(followups, dict):
         raise ValueError("Pointer-page call-barrier inventory is missing")
-    inventory = group_call_barriers(followups.get("call_barriers"))
+    inventory = group_call_barriers(
+        followups.get("call_barriers"), followups.get("stateful_slices")
+    )
     actual = {
         row["site"]: (row["kind"], row["target"])
         for row in inventory["call_sites"]
@@ -463,6 +489,7 @@ def inspect(nso, table_report):
             "direct_callsite_count": len(direct),
             "indirect_callsite_count": len(indirect),
             "expected_sites_verified_against_instruction_bytes": True,
+            "callsite_lineage_complete": inventory["callsite_lineage_complete"],
         },
         "summary": {
             "caller_unique_fde_count": caller_unique,
