@@ -67,6 +67,223 @@ def _target(insn):
     return None
 
 
+def _physical_register(name: str) -> str:
+    if name in {"wzr", "xzr"}:
+        return "xzr"
+    if name in {"wsp", "sp"}:
+        return "sp"
+    if name.startswith("w") and name[1:].isdigit():
+        return "x" + name[1:]
+    return name
+
+
+def _backedge_census(insns, target, counter, update_site, compare_pairs, window, start):
+    by_address = {insn.address: insn for insn in insns}
+    counter_name = _physical_register(counter)
+    calls = [
+        insn for insn in insns
+        if insn.mnemonic.lower() in {"bl", "blr"}
+    ]
+    results = []
+    for backedge in insns:
+        mnemonic = backedge.mnemonic.lower()
+        branch_target = _target(backedge)
+        if (backedge.address <= target or branch_target != target
+                or mnemonic not in CONDITIONAL_BRANCHES | DIRECT_COUNTER_BRANCHES | {"b"}):
+            continue
+
+        candidates = []
+        for pair in compare_pairs:
+            compare_site = int(pair["compare"]["address"], 16)
+            branch_site = int(pair["branch"]["address"], 16)
+            branch_insn = by_address.get(branch_site)
+            compare_insn = by_address.get(compare_site)
+            if (compare_insn is None or branch_insn is None
+                    or compare_site < target or branch_site < compare_site
+                    or branch_site > backedge.address):
+                continue
+            branch_target_for_guard = _target(branch_insn)
+            if branch_site == backedge.address:
+                if branch_target_for_guard != target:
+                    continue
+                guard_kind = "COUNTER_COMPARE_BACKEDGE"
+            else:
+                if (branch_target_for_guard is None
+                        or branch_target_for_guard <= backedge.address):
+                    continue
+                guard_kind = "COUNTER_FORWARD_EXIT_GUARD"
+
+            register_operands = [
+                value for kind, value in _operands(compare_insn) if kind == "reg"
+            ]
+            physical_operands = [_physical_register(value) for value in register_operands]
+            if counter_name not in physical_operands:
+                continue
+            bound_operands = [
+                original for original, physical in zip(register_operands, physical_operands)
+                if physical != counter_name
+            ]
+            bound_registers = sorted({
+                _physical_register(value) for value in bound_operands
+            })
+            if not bound_registers:
+                continue
+            candidates.append({
+                "guard_kind": guard_kind,
+                "compare_site": compare_site,
+                "branch_site": branch_site,
+                "compare_insn": compare_insn,
+                "branch_insn": branch_insn,
+                "register_operands": register_operands,
+                "counter_operand_positions": [
+                    index for index, value in enumerate(physical_operands)
+                    if value == counter_name
+                ],
+                "bound_register_operands": bound_operands,
+                "bound_registers": bound_registers,
+            })
+
+        backedge_row = _row(backedge, window, start)
+        if not candidates:
+            results.append({
+                "loop_header": _hex(target),
+                "counter_register": counter,
+                "backedge_site": _hex(backedge.address),
+                "backedge": backedge_row,
+                "backedge_kind": (
+                    "conditional" if mnemonic in CONDITIONAL_BRANCHES
+                    else "direct_counter" if mnemonic in DIRECT_COUNTER_BRANCHES
+                    else "unconditional"
+                ),
+                "guard_candidate": False,
+                "window_local_guard_verified": False,
+                "finite_loop_bound_verified": False,
+                "reason": "no_counter_compare_with_register_bound_before_backedge",
+            })
+            continue
+
+        guard = max(candidates, key=lambda row: (row["branch_site"], row["compare_site"]))
+        compare_site = guard["compare_site"]
+        branch_site = guard["branch_site"]
+        bound_registers = set(guard["bound_registers"])
+
+        def writes_any(insn, names):
+            _reads, writes = _access(insn)
+            return bool({_physical_register(value) for value in writes} & names)
+
+        def rows_in(start_pc, end_pc, predicate):
+            return [
+                _row(insn, window, start) for insn in insns
+                if start_pc < insn.address < end_pc and predicate(insn)
+            ]
+
+        bound_writes_header_to_compare = rows_in(
+            target - 1, compare_site,
+            lambda insn: writes_any(insn, bound_registers),
+        )
+        bound_writes_compare_to_branch = rows_in(
+            compare_site, branch_site,
+            lambda insn: writes_any(insn, bound_registers),
+        )
+        bound_writes_branch_to_backedge = rows_in(
+            branch_site, backedge.address,
+            lambda insn: writes_any(insn, bound_registers),
+        )
+        counter_writes_update_to_compare = rows_in(
+            update_site, compare_site,
+            lambda insn: writes_any(insn, {counter_name}),
+        )
+        counter_writes_compare_to_branch = rows_in(
+            compare_site, branch_site,
+            lambda insn: writes_any(insn, {counter_name}),
+        )
+        counter_writes_branch_to_backedge = rows_in(
+            branch_site, backedge.address,
+            lambda insn: writes_any(insn, {counter_name}),
+        )
+        calls_header_to_branch = [
+            _row(insn, window, start) for insn in calls
+            if target <= insn.address < branch_site
+        ]
+        calls_branch_to_backedge = [
+            _row(insn, window, start) for insn in calls
+            if branch_site < insn.address < backedge.address
+        ]
+        preserved = not (
+            bound_writes_branch_to_backedge
+            or counter_writes_branch_to_backedge
+            or calls_branch_to_backedge
+        )
+        local_verified = (
+            len(bound_registers) == 1
+            and not bound_writes_header_to_compare
+            and not bound_writes_compare_to_branch
+            and not counter_writes_update_to_compare
+            and not counter_writes_compare_to_branch
+            and not calls_header_to_branch
+            and preserved
+        )
+        branch_mnemonic = guard["branch_insn"].mnemonic.lower()
+        counter_position = guard["counter_operand_positions"][0]
+        if (guard["guard_kind"] == "COUNTER_FORWARD_EXIT_GUARD"
+                and branch_mnemonic in {"b.hs", "b.cs"}
+                and counter_position == 0):
+            semantics = "UNSIGNED_COUNTER_GE_BOUND_EXIT"
+        elif (guard["guard_kind"] == "COUNTER_COMPARE_BACKEDGE"
+                and branch_mnemonic == "b.ne"):
+            semantics = "COUNTER_NOT_EQUAL_BOUND_BACKEDGE"
+        else:
+            semantics = "COUNTER_COMPARE_BRANCH_CANDIDATE"
+
+        reason = (
+            "window_local_guard_verified_finite_bound_unverified"
+            if local_verified else
+            "call_or_counter_or_bound_register_clobber_before_backedge"
+            if (bound_writes_header_to_compare or bound_writes_compare_to_branch
+                or counter_writes_update_to_compare or counter_writes_compare_to_branch
+                or calls_header_to_branch or not preserved) else
+            "ambiguous_bound_registers"
+        )
+        results.append({
+            "loop_header": _hex(target),
+            "counter_register": counter,
+            "backedge_site": _hex(backedge.address),
+            "backedge": backedge_row,
+            "backedge_kind": (
+                "conditional" if mnemonic in CONDITIONAL_BRANCHES
+                else "direct_counter" if mnemonic in DIRECT_COUNTER_BRANCHES
+                else "unconditional"
+            ),
+            "guard_candidate": True,
+            "guard_kind": guard["guard_kind"],
+            "guard_compare": _row(guard["compare_insn"], window, start),
+            "guard_branch": _row(guard["branch_insn"], window, start),
+            "guard_branch_target": (
+                _hex(_target(guard["branch_insn"]))
+                if _target(guard["branch_insn"]) is not None else None
+            ),
+            "guard_semantics": semantics,
+            "compare_register_operands": guard["register_operands"],
+            "counter_operand_positions": guard["counter_operand_positions"],
+            "bound_register_operands": guard["bound_register_operands"],
+            "bound_registers": sorted(bound_registers),
+            "bound_register_writes_header_to_compare": bound_writes_header_to_compare,
+            "bound_register_writes_compare_to_branch": bound_writes_compare_to_branch,
+            "bound_register_writes_branch_to_backedge": bound_writes_branch_to_backedge,
+            "counter_writes_update_to_compare": counter_writes_update_to_compare,
+            "counter_writes_compare_to_branch": counter_writes_compare_to_branch,
+            "counter_writes_branch_to_backedge": counter_writes_branch_to_backedge,
+            "calls_header_to_branch": calls_header_to_branch,
+            "calls_branch_to_backedge": calls_branch_to_backedge,
+            "guard_preserved_to_backedge": preserved,
+            "window_local_guard_verified": local_verified,
+            "finite_loop_bound_verified": False,
+            "reason": reason,
+        })
+
+    return sorted(results, key=lambda row: int(row["backedge_site"], 16))
+
+
 def _row(insn, window: bytes, start: int):
     offset = insn.address - start
     reads, writes = _access(insn)
@@ -200,6 +417,10 @@ def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
             "bound_verified": False,
         })
 
+    backedge_census = _backedge_census(
+        insns, target, counter, update_site, compare_pairs, window, start
+    )
+
     backedge_index = next(i for i, insn in enumerate(insns) if insn.address == backedge_site)
     flag_producer = None
     flag_producer_index = None
@@ -256,6 +477,8 @@ def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
         ),
         "compare_branch_pairs": compare_pairs,
         "direct_counter_branches": direct_branches,
+        "backedge_census": backedge_census,
+        "backedge_census_complete_within_window": True,
         "backedge_flag_producer": flag_producer,
         "branches_between_flag_producer_and_backedge": branches_between_flags,
         "window_instructions": [_row(insn, window, start) for insn in insns],
@@ -311,7 +534,7 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
         raise ValueError("Expected three authenticated loop windows")
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "STATIC_CONTROL_WITNESS_ONLY",
         "original_main_bytes": len(main),
         "original_main_sha256": MAIN_SHA256,
@@ -332,6 +555,28 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
                 if pair["bound_candidate"]
             }),
             "forward_exit_candidates": sum(row["forward_exit_candidate_count"] for row in loops),
+            "direct_backedge_count": sum(len(row["backedge_census"]) for row in loops),
+            "unique_direct_backedge_count": len({
+                (row["loop_header"], row["backedge_site"])
+                for loop in loops for row in loop["backedge_census"]
+            }),
+            "window_local_guard_verified_backedge_count": sum(
+                row["window_local_guard_verified"]
+                for loop in loops for row in loop["backedge_census"]
+            ),
+            "unique_window_local_guard_verified_backedge_count": len({
+                (row["loop_header"], row["backedge_site"])
+                for loop in loops for row in loop["backedge_census"]
+                if row["window_local_guard_verified"]
+            }),
+            "unpreserved_guard_backedge_count": sum(
+                row["guard_candidate"] and not row["guard_preserved_to_backedge"]
+                for loop in loops for row in loop["backedge_census"]
+            ),
+            "finite_loop_bound_verified_count": sum(
+                row["finite_loop_bound_verified"]
+                for loop in loops for row in loop["backedge_census"]
+            ),
             "call_barriers": sum(len(row["call_barriers"]) for row in loops),
         },
         "loops": loops,
