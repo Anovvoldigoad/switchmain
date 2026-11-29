@@ -1,0 +1,61 @@
+name: Verify pinned FileLoad loop-control witnesses
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_loop_control.py'
+      - 'tests/test_native_fileload_loop_control.py'
+      - '.github/workflows/verify-fileload-loop-control.yml'
+      - 'handoff/evidence_fileload_loop_control_20261130.md'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned AArch64 decoder
+        run: python -m pip install capstone==5.0.6
+      - name: Authenticate exact-main liveness parent run and job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46307987353 --jq 'select(.head_sha == "6afed9e15551badfd60a9a1cfc89a8cfccd54df2" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46307987353"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46307987353/jobs --jq '.jobs[] | select(.id == 141487640934 and .status == "completed" and .conclusion == "success") | .id')" = "141487640934"
+      - name: Download authenticated liveness parent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 46307987353 --repo Anovvoldigoad/switchmain --name FILELOAD_LIVENESS_MERGE_STATIC_EVIDENCE --dir liveness-parent
+      - name: Verify parent report, producer manifest and original-main bytes
+        run: |
+          printf '%s  %s\n' '2ce1d3336061e5725c42ac82f1079f2375cee3c5445c029c62c86ff4691e4e14' 'liveness-parent/native_fileload_resume_next_hop_liveness.json' | sha256sum -c -
+          test "$(wc -c < liveness-parent/native_fileload_resume_next_hop_liveness.json)" -eq 16298
+          grep -Fx 'e71eaa1350b1253c4e6c26f2fd0f7d47c56f730ad08f822dd7da43610aa9d288  tools/portlib/native_fileload_resume_next_hop_liveness.py' liveness-parent/SOURCE_SHA256SUMS.txt
+          grep -Fx 'c2bd01a67068cf1f01415e9ab92b4dc5e04173067e4b5ad59e3c2cc397a488ec  tests/test_native_fileload_resume_next_hop_liveness.py' liveness-parent/SOURCE_SHA256SUMS.txt
+          grep -Fx '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  original/atmosphere/contents/0100FA10190A0000/exefs/main' liveness-parent/SOURCE_SHA256SUMS.txt
+          printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
+      - name: Compile and run synthetic, negative, boundary and exact-main tests
+        run: |
+          python -m py_compile tools/portlib/native_fileload_loop_control.py tests/test_native_fileload_loop_control.py
+          PYTHONPATH=tools python tests/test_native_fileload_loop_control.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --liveness-report liveness-parent/native_fileload_resume_next_hop_liveness.json \
+            --output loop-control-proof
+      - name: Hash analyzer, tests, workflow and authenticated inputs
+        run: |
+          sha256sum tools/portlib/native_fileload_loop_control.py tests/test_native_fileload_loop_control.py .github/workflows/verify-fileload-loop-control.yml handoff/evidence_fileload_loop_control_20261130.md original/atmosphere/contents/0100FA10190A0000/exefs/main liveness-parent/native_fileload_resume_next_hop_liveness.json > loop-control-proof/SOURCE_SHA256SUMS.txt
+          cat loop-control-proof/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_LOOP_CONTROL_STATIC_EVIDENCE
+          path: loop-control-proof/
+          if-no-files-found: error
