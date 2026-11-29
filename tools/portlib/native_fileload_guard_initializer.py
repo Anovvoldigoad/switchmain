@@ -608,6 +608,37 @@ def validate_guard_payload_sequence(text, window_start, guard_address,
         branch = direct_branch(int.from_bytes(text[site:site + 4], "little"), site)
         if branch != ("BL", expected_target):
             raise ValueError("Guard payload direct BL target changed at " + _hex(site))
+
+    # The post-initializer caller copies X27 to X0, then performs two stores
+    # before BL. Pin all four words: this proves the release argument's
+    # register source without claiming X27 still contains the original guard.
+    release_x0_transfer = {
+        "status": "PINNED_RELEASE_X0_FROM_POST_INITIALIZER_X27_STATIC_ONLY",
+        "transfer_site": _hex(window_start + 0x3C),
+        "transfer_word_le": expected_words[0x3C],
+        "destination_register": "x0",
+        "source_register": "x27",
+        "intervening_instructions": [
+            {
+                "site": _hex(window_start + 0x40),
+                "word_le": expected_words[0x40],
+                "operation": "STRB W8, [X27, #0xC]",
+                "writes_x0": False,
+            },
+            {
+                "site": _hex(window_start + 0x44),
+                "word_le": expected_words[0x44],
+                "operation": "STR X23, [X27, #0x10]",
+                "writes_x0": False,
+            },
+        ],
+        "release_callsite": _hex(release_site),
+        "release_target": _hex(release_target),
+        "x0_clobber_free_to_release_call_verified": True,
+        "x0_source_at_release_call": "x27_at_transfer_site",
+        "x27_same_as_pre_initializer_guard_verified": False,
+        "same_guard_value_proven": False,
+    }
     return {
         "status": "PINNED_GUARD_PAYLOAD_STORE_SEQUENCE_STATIC_ONLY",
         "base_register": "x27",
@@ -637,6 +668,7 @@ def validate_guard_payload_sequence(text, window_start, guard_address,
         "release_callsite": _hex(release_site),
         "release_target": _hex(release_target),
         "release_x0_source_register": "x27",
+        "release_x0_transfer": release_x0_transfer,
         "release_argument_same_guard_proven": False,
         "post_call_absolute_field_addresses_unresolved": True,
         "function_or_object_type_verified": False,
@@ -1368,9 +1400,14 @@ def inspect(nso, third_hop_report_bytes, import_report_bytes):
             "branch_taken_path_bypasses_release_callsite_verified": (
                 branch_taken_path_bypasses_release_callsite_verified
             ),
+            "release_x0_from_post_initializer_x27_proven": (
+                guard_payload_sequence["release_x0_transfer"]["x0_clobber_free_to_release_call_verified"]
+            ),
             "release_argument_same_guard_proven": release_argument_same_guard,
             "release_argument_proof_scope": (
-                "static register flow only; dynamic symbol names do not prove runtime binding"
+                "X0 is byte-proven to copy post-initializer X27 at 0x117d24c and no "
+                "intervening instruction writes X0 before BL 0x117d258; whether X27 "
+                "still equals the pre-initializer guard remains unresolved"
             ),
             "release_argument_unresolved_if_false": not release_argument_same_guard,
         },

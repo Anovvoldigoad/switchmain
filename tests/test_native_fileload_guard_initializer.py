@@ -444,6 +444,40 @@ def synthetic_tests():
     assert [row["offset"] for row in guard_sequence["post_call_writes"]] == ["0x8", "0xc", "0x10"]
     assert guard_sequence["post_call_x27_value_preserved_verified"] is False
     assert guard_sequence["post_call_x23_value_preserved_verified"] is False
+    release_transfer = guard_sequence["release_x0_transfer"]
+    assert release_transfer["status"] == "PINNED_RELEASE_X0_FROM_POST_INITIALIZER_X27_STATIC_ONLY"
+    assert release_transfer["transfer_site"] == hex(guard_start + 0x3C)
+    assert release_transfer["source_register"] == "x27"
+    assert release_transfer["destination_register"] == "x0"
+    assert release_transfer["x0_clobber_free_to_release_call_verified"] is True
+    assert release_transfer["same_guard_value_proven"] is False
+    assert [row["writes_x0"] for row in release_transfer["intervening_instructions"]] == [False, False]
+
+    bad_guard_text = bytearray(guard_text)
+    bad_guard_text[guard_start + 0x3C:guard_start + 0x40] = bytes.fromhex("e00317aa")
+    try:
+        validate_guard_payload_sequence(bytes(bad_guard_text), guard_start, 0x5000, 0x180, 0x190)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("release X0 source-register mutation was accepted")
+
+    bad_guard_text = bytearray(guard_text)
+    bad_guard_text[guard_start + 0x40:guard_start + 0x44] = bytes.fromhex("e00317aa")
+    try:
+        validate_guard_payload_sequence(bytes(bad_guard_text), guard_start, 0x5000, 0x180, 0x190)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("intervening X0 clobber was accepted")
+
+    try:
+        validate_guard_payload_sequence(bytes(guard_text[:guard_start + 0x4B]), guard_start, 0x5000, 0x180, 0x190)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("truncated release BL was accepted")
+
     bad_guard_text = bytearray(guard_text)
     bad_guard_text[guard_start + 0x34:guard_start + 0x38] = bytes.fromhex("600f00b9")
     try:
@@ -578,6 +612,15 @@ def run_exact(main_path, third_hop_path, import_path, output_dir):
     assert payload["post_call_x27_value_preserved_verified"] is False
     assert payload["post_call_x23_value_preserved_verified"] is False
     assert payload["release_argument_same_guard_proven"] is False
+    transfer = payload["release_x0_transfer"]
+    assert transfer["status"] == "PINNED_RELEASE_X0_FROM_POST_INITIALIZER_X27_STATIC_ONLY"
+    assert transfer["transfer_site"] == "0x117d24c"
+    assert transfer["release_callsite"] == "0x117d258"
+    assert transfer["release_target"] == "0x12f36a0"
+    assert transfer["x0_clobber_free_to_release_call_verified"] is True
+    assert transfer["same_guard_value_proven"] is False
+    assert report["guard_pair"]["release_x0_from_post_initializer_x27_proven"] is True
+    assert report["guard_pair"]["release_argument_same_guard_proven"] is False
     instruction_witnesses = report["initializer_callee"]["reachable_instruction_witnesses"]
     assert len(instruction_witnesses) == report["initializer_callee"]["reachable_instruction_count"] == 22
     assert instruction_witnesses[0]["pc"] == "0x12154d0"
