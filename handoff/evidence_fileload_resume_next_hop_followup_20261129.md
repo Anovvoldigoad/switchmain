@@ -69,3 +69,16 @@ The latest branch head before repair was `10c3cd0679e90f8bf15620013f1127ae12ed1e
 Repair: import `TABLE_END` from the same pinned `native_fileload_table_cfg` module and add a direct regression that imports `TABLE_END` through the follow-up analyzer and compares it to the canonical table bound. Existing synthetic write-overlap boundary tests remain in place. The corrected exact-main run must still determine the 42 child-window metrics; no outcome is predeclared.
 
 Falsifiable next result: the exact-main test either completes all 42 deduplicated target/register/path windows while retaining all 6,053 source edges, or fails with a new concrete trace/test error. This remains bounded host/static analysis only; it does not prove ABI, ownership, callbacks, lifecycle, archive winner, Uzuy or gameplay.
+
+
+## 2026-11-29 — Corrected exact-main run completed
+
+The repair commit is `9e1de536a87ac5ecca409d745f6b91d05d197fce`, parent `10c3cd0679e90f8bf15620013f1127ae12ed1e40`. Targeted run [46254944467](https://github.com/Anovvoldigoad/switchmain/actions/runs/46254944467), job `141321361300`, completed SUCCESS and its raw log was inspected. The log confirms all parent run/job checks, authenticated downloads, report SHA/size checks, source manifest, helper blob pins and original-main SHA passed, then the exact-main test emitted `PINNED_FILELOAD_RESUME_NEXT_HOP_FOLLOWUP_TEST_PASS synthetic_groups 4 edges 6053 seeds 42 STATIC_ONLY`.
+
+Artifact ID `15307476876`, name `FILELOAD_RESUME_NEXT_HOP_FOLLOWUP_STATIC_EVIDENCE`; ZIP 57,142 bytes / SHA-256 `4643509029b1082d7ab90f47558debce01706fd2b12d3cf429df320c39a74960`. Report `native_fileload_resume_next_hop_followup.json`: 4,297,494 bytes / SHA-256 `5dbf019d72b713df2afc5ee6f88c8d4e04293f7c3ff739550476dad10352dedb`. `SOURCE_SHA256SUMS.txt` pins analyzer `be303d9755804d3ba277b42c8232b0fe317d16edf6eaf850db1b9bfe82585186`, test `8cb0736bfccd4352e514500b532084ff7584fa0c784a84152ae16b2a72e21c7b`, workflow `ea5a895f68a684dddfba81065e253a7d3b011ea2c8d2a0e890339ee7732b275e`, and original main `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+
+Measured summary: 6,053 parent edges; 42 unique target/register/path signatures; 6,011 duplicate records preserved; 35 complete child windows; 7 state-budget-exhausted windows; 39 next-hop edges; zero direct table reads/writes/indexed accesses, zero memory-loaded aliases, zero ambiguous pointer loads, six call barriers and zero undecodable words. The 7 incomplete windows are six distinct branch paths at `0xc14228` and one at `0xcd6678`. The 39 edges target `0xc1422c` (6), `0xc14254` (3), `0xc1425c` (3), `0xc14268` (6), and `0xc1427c` (21).
+
+The separate release-flag guard [46254944498](https://github.com/Anovvoldigoad/switchmain/actions/runs/46254944498), job `141321361495`, also completed SUCCESS; raw log inspected; all three release flags remain false. Static results do not prove runtime values, function identity, native consumer ABI, object ownership/lifecycle, archive precedence, ARM64 execution or Uzuy.
+
+Next: resume the 7 exhausted windows with a 4096-state cap and trace the 39 outgoing edges; do not repeat the 35 completed windows.
