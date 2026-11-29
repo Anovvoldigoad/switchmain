@@ -2175,12 +2175,18 @@ def _bounded_branch_state_slice(
             })
             branch_sites = list(frontier_branches)
             branch_witness = []
-            for branch_pc in branch_sites:
+            for branch_site in branch_sites:
+                if not isinstance(branch_site, str):
+                    raise ValueError("Budget frontier branch site is malformed")
+                try:
+                    branch_pc = int(branch_site, 16)
+                except ValueError as error:
+                    raise ValueError("Budget frontier branch site is malformed") from error
                 if (branch_pc < site or branch_pc + 4 > window_end
                         or (branch_pc & 3)):
                     raise ValueError("Budget frontier branch witness is outside its window")
                 branch_witness.append({
-                    "site": _hex(branch_pc),
+                    "site": branch_site,
                     "word_le": bytes(text[branch_pc:branch_pc + 4]).hex(),
                 })
             state_signature = _state_signature(
