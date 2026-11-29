@@ -3,7 +3,7 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the branch ref directly before every edit. Latest code head at this checkpoint: `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Third-hop implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`; parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`. Test-fixture repair commit is `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. A documentation-only sync commit is a child of the code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the branch ref directly before every edit. Latest code head at this checkpoint: `2aff8893a7004e76c78c2909ce4081a278a26c18`. Third-hop implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`; parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`. Test-fixture repair commit is `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`; stable SECOND/THIRD status-label fix is `2aff8893a7004e76c78c2909ce4081a278a26c18`. A documentation-only sync commit is a child of the code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Verified work already complete
 
@@ -22,9 +22,9 @@ It follows only nine second-hop edges retaining X27=`0x4371480`, deduplicated to
 
 ### Mandatory next action
 
-Inspect direct push run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`.
+Inspect direct push run [46207328855](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207328855), job `141172912168`.
 - First attempt [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed with `NameError: name 'code' is not defined` because a synthetic fixture was inserted in `run()`; raw log inspected and corrected in commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`.
-- Current run 46207020893 is IN_PROGRESS; raw log/artifact not available yet.
+- Run 46207020893/job 141171945540 failed because the helper emitted numeric `2_HOP` instead of `SECOND_HOP`; raw log inspected and fixed in `2aff8893a7004e76c78c2909ce4081a278a26c18`. Current run 46207328855/job 141172912168 is IN_PROGRESS; raw log/artifact not available yet.
 - If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. Continue only from actual report rows.
 - If it fails, inspect the raw log and repair the root cause.
 

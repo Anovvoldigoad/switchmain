@@ -1,6 +1,6 @@
 # FileLoad table pointer-state third-hop trace — 2026-11-29
 
-**State:** IMPLEMENTED_PENDING_CI at code head `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`, parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`; test-fixture repair commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Exact-main run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`, is in progress; no pass claim is made.
+**State:** IMPLEMENTED_PENDING_CI at code head `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`, parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`; test-fixture repair commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. Exact-main run [46207328855](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207328855), job `141172912168`, is in progress; no pass claim is made. The test fixture fix is `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`; stable SECOND/THIRD label fix is `2aff8893a7004e76c78c2909ce4081a278a26c18`.
 
 ## Research sources and immutable pins
 
@@ -38,3 +38,6 @@ No native hook, runtime write, function identity, callback identity, ownership/l
 ## Current CI checkpoint
 
 The first run [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed with `NameError: name 'code' is not defined`: the synthetic third-hop block had been inserted in `run()` instead of its own fixture. The raw job log was inspected; commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb` moved the block into `synthetic_pointer_state_third_hop()`. Follow-up run 46207020893/job 141171945540 is in progress and has not yet produced a raw log/artifact.
+
+
+The first run [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed on fixture scope (`code` undefined in `run()`); raw log inspected and fixed by `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`. The second run [46207020893](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207020893), job `141171945540`, failed because status label formatting emitted `2_HOP`; raw log inspected and fixed in `2aff8893a7004e76c78c2909ce4081a278a26c18`. The follow-up run 46207328855/job 141172912168 is in progress.

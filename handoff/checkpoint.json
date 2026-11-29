@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Inspect pending exact-main multi-hop run 46207020893/job 141171945540; raw log is not yet available. If failed, read it and repair the root cause. If success, inspect the third-hop artifact and continue from actual candidates only. Do not rerun already verified first/second-hop slices. Keep all release flags false.",
+  "next_action": "Inspect pending exact-main multi-hop run 46207328855/job 141172912168; raw log is not yet available. If failed, read it and repair the root cause. If success, inspect the third-hop artifact and continue from actual candidates only. Do not rerun already verified first/second-hop slices. Keep all release flags false.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -5765,26 +5765,36 @@
     "ci": "PENDING"
   },
   "latest_pending_code_commit": {
-    "head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "parent": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
+    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+    "parent": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
     "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
-    "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "fixture_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "status_label_fix_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "state": "PENDING_CI"
   },
   "latest_pending_ci": {
-    "head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "state": "IN_PROGRESS",
-    "run_id": 46207020893,
-    "job_id": 141171945540,
+    "run_id": 46207328855,
+    "job_id": 141172912168,
     "raw_job_log_inspected": false,
     "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-    "previous_failed_attempt": {
-      "run_id": 46206976318,
-      "job_id": 141171799029,
-      "raw_job_log_inspected": true,
-      "failure": "NameError: name 'code' is not defined; third-hop synthetic test was placed in run()",
-      "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
-    },
+    "previous_failed_attempts": [
+      {
+        "run_id": 46206976318,
+        "job_id": 141171799029,
+        "raw_job_log_inspected": true,
+        "failure": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
+        "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
+      },
+      {
+        "run_id": 46207020893,
+        "job_id": 141171945540,
+        "raw_job_log_inspected": true,
+        "failure": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
+        "fixed_by": "2aff8893a7004e76c78c2909ce4081a278a26c18"
+      }
+    ],
     "previous_verified_slice": {
       "run_id": 46206193997,
       "job_id": 141169331077,
@@ -6747,19 +6757,28 @@
     "next": "Inspect HEAD Foundation job log and resolve failures; trace original consumer lifecycle before hooks."
   },
   "latest_pending_head_ci": {
-    "head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "state": "IN_PROGRESS",
-    "run_id": 46207020893,
-    "job_id": 141171945540,
+    "run_id": 46207328855,
+    "job_id": 141172912168,
     "raw_job_log_inspected": false,
     "workflow": "Verify pinned FileLoad table pointer-state multi-hop slices",
-    "previous_failed_attempt": {
-      "run_id": 46206976318,
-      "job_id": 141171799029,
-      "raw_job_log_inspected": true,
-      "failure": "NameError: name 'code' is not defined; third-hop synthetic test was placed in run()",
-      "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
-    },
+    "previous_failed_attempts": [
+      {
+        "run_id": 46206976318,
+        "job_id": 141171799029,
+        "raw_job_log_inspected": true,
+        "failure": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
+        "fixed_by": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
+      },
+      {
+        "run_id": 46207020893,
+        "job_id": 141171945540,
+        "raw_job_log_inspected": true,
+        "failure": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
+        "fixed_by": "2aff8893a7004e76c78c2909ce4081a278a26c18"
+      }
+    ],
     "previous_verified_slice": {
       "run_id": 46206193997,
       "job_id": 141169331077,
@@ -10490,10 +10509,10 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "branch_head_before": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "slice": "FileLoad table pointer-state third-hop trace",
     "state": "PENDING_CI",
-    "next": "Inspect direct push run 46207020893/job 141171945540. If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. If it fails, inspect the raw job log and fix the root cause. Do not repeat first-hop run 46204810030 or second-hop run 46206193997. Keep global writer census, native ABI, ownership/lifecycle and emulator flags false.",
+    "next": "Inspect direct push run 46207328855/job 141172912168. If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. If it fails, inspect the raw job log and fix the root cause. Do not repeat first-hop run 46204810030 or second-hop run 46206193997. Keep global writer census, native ABI, ownership/lifecycle and emulator flags false.",
     "do_not_repeat": [
       "First-hop exact-main scan run 46204810030/job 141164926488; artifact 15286954446.",
       "Second-hop exact-main scan run 46206193997/job 141169331077; artifact 15287364905.",
@@ -11216,6 +11235,7 @@
     "FileLoad 26 direct caller-context inventory to 0x116b82c: do not repeat unless analyzer, tests, dependencies or pinned main bytes change.",
     "FileLoad direct table write sweep footprint summary verified on original main; run 46197217086/job 141141030843. Do not rerun unless analyzer, regression, workflow or pinned main bytes change.",
     "Do not repeat the 89 target-page ADRP / 96 first-hop edge scan on exact main (run 46204810030/job 141164926488) or direct 512-byte sweep proof (run 46197217086/job 141141030843) unless analyzer/test/main bytes change.",
+    "Do not repeat the verified second-hop exact-main trace run 46206193997/job 141169331077 unless source/test/pinned bytes change.",
     "Do not repeat the verified second-hop exact-main trace run 46206193997/job 141169331077 unless source/test/pinned bytes change."
   ],
   "primary_unresolved": [
@@ -11226,7 +11246,7 @@
     "Prove callback/function identity, object type, native consumer ABI, owner/lifetime, lock/unlock, async completion, rollback/unbind/destructor and archive precedence from original v1.70 bytes before any runtime hook.",
     "Nine PC raw parser families remain offline reader/validated-payload work; zero of nine is proven bound to native Switch factories/actors.",
     "No emulated ARM64 analyzer execution, installable artifact tested in Uzuy, or gameplay test exists.",
-    "FileLoad third-hop pointer-state trace is committed but exact-main CI is pending (run 46207020893/job 141171945540). The prior second-hop result is verified static-only and found zero table accesses in five windows, while leaving 64 edges, 23 call barriers and nine X27 table-page edges. Global writer census remains incomplete."
+    "FileLoad third-hop pointer-state trace is committed at code head 2aff8893a7004e76c78c2909ce4081a278a26c18; exact-main CI is pending (run 46207328855/job 141172912168). First two attempts exposed and fixed test-only fixture-scope and hop-label errors; both raw logs were inspected. Second-hop remains verified static-only, global writer census unresolved."
   ],
   "native_fileload_x22_bss_field_anchor_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -11513,12 +11533,12 @@
     }
   },
   "current_head_ci": {
-    "head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
     "state": "PENDING_CI",
     "previous_verified_head": "db7e14875ed0c25d695ba719c9b8cdcb1608ce07",
     "previous_verified_run": 46206193997,
-    "current_run": 46207020893,
-    "current_job": 141171945540,
+    "current_run": 46207328855,
+    "current_job": 141172912168,
     "raw_job_log_inspected": false
   },
   "foundation_ci": {
@@ -11536,8 +11556,8 @@
     ],
     "scope": "Existing 97-step foundation regression on code head; no emulator/gameplay claim."
   },
-  "latest_documentation_sync_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-  "last_checkpoint_parent_sha": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+  "latest_documentation_sync_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+  "last_checkpoint_parent_sha": "2aff8893a7004e76c78c2909ce4081a278a26c18",
   "final_release_guard_ci": {
     "run_id": 46182328543,
     "job_id": 141094454743,
@@ -11557,7 +11577,7 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+  "latest_documentation_sync_parent": "2aff8893a7004e76c78c2909ce4081a278a26c18",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
@@ -11668,8 +11688,8 @@
       }
     }
   },
-  "current_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-  "latest_evidence_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+  "current_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+  "latest_evidence_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -11804,15 +11824,14 @@
   },
   "native_fileload_pointer_state_third_hop_20261129": {
     "state": "IMPLEMENTED_PENDING_CI",
-    "code_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "parent_head": "e6d29f2ac5dca554315b921baaadde26b6473ff9",
+    "code_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+    "parent_head": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
     "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
-    "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "analyzer_blob": "32cfda8785f6e58bb0f0d914c452cc6a0721b5d8",
-    "test_blob_before_fix": "96b6dbcf1f9854c42a07a54bdc4ef6992e83279d",
-    "test_blob_after_fix": "14e951f8d2b37d3da2a55a11c2e614ba80da6caf",
+    "fixture_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "status_label_fix_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+    "analyzer_blob": "cf2830e4548bdb349dec0aa59f217d44c08975e0",
+    "test_blob": "52fcfe3d10eb8b7aa25a729b1cd81e32222bd4d4",
     "workflow_blob": "47d91b6f9edb7592f90d51bbf0d04b31c03a5eef",
-    "evidence_blob": "b243f62bdd196b6d019c4abdedd622ab472f85b9",
     "input": {
       "parent_edges": 64,
       "pointer_page_edges": 9,
@@ -11829,12 +11848,20 @@
         "job_id": 141171799029,
         "conclusion": "failure",
         "raw_job_log_inspected": true,
-        "error": "NameError: name 'code' is not defined; synthetic third-hop block was inserted into run() instead of its own fixture",
+        "error": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
         "fixed_by_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
       },
-      "current_attempt": {
+      "second_attempt": {
         "run_id": 46207020893,
         "job_id": 141171945540,
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "error": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
+        "fixed_by_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18"
+      },
+      "current_attempt": {
+        "run_id": 46207328855,
+        "job_id": 141172912168,
         "state": "IN_PROGRESS",
         "conclusion": null,
         "raw_job_log_inspected": false,

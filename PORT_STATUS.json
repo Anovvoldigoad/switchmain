@@ -6,7 +6,7 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Verified a bounded second-hop FileLoad table pointer-state trace on the pinned original main (run 46206193997/job 141169331077, raw log inspected): 24 edge-state variants / five seeds, zero table accesses in those windows, 23 call barriers and 64 outgoing edges. A third-hop follow-up for nine X27 table-page edges / six seeds is committed at code head b05c5f65121a3e33ab54fada6aa34cf460ec8afb; its first test attempt exposed a fixture-placement NameError, fixed in b05c. Exact-main CI run 46207020893/job 141171945540 is still in progress; no third-hop result is promoted.",
+  "implemented_this_change": "Second-hop FileLoad pointer-state analysis is verified static-only (run 46206193997/job 141169331077): 24 first-hop pointer-state edges into five windows, zero direct table accesses in those windows, 23 call barriers and 64 outgoing edges. Third-hop code follows nine X27 table-page edges into six bounded windows. Two test-only CI failures were inspected and fixed (fixture scope in b05c; stable hop label in 2aff). Exact-main run 46207328855/job 141172912168 is currently in progress; third-hop results remain pending.",
   "blocking_gaps": [
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
@@ -50,7 +50,7 @@
     "Upstream source comparison confirms the repository pins NSC-ModManager 2.1.2.1 and NSC-Toolbox 2.1.2.1 (each one commit ahead of its release tag); PC API 2.1.2.1 command 29 TakeOverEnemyProjectiles is present in Windows source but has no proven Switch consumer ABI and is not ported.",
     "Five X20 memory-load address-base registers now have bounded static source-chain tracing pending CI; loaded memory values, object identity, producer ownership, native consumer ABI, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "Five X20 source-load address operands are now traced through bounded GPR definitions: three X0 bases remain entry-unknown; X22 at 0x45b690 reaches ADRP 0x2143000 plus LDR #0x488 (address expression 0x2143488); X19 at 0x1194114 merges MOV X19,X0 with an opaque call. Loaded values, producer/writer identity, BR X2 target, native consumer ABI, ownership/lifecycle and archive precedence remain unresolved.",
-    "Third-hop FileLoad pointer-state trace is committed at code head b05c5f65121a3e33ab54fada6aa34cf460ec8afb; exact-main CI run 46207020893/job 141171945540 is in progress after a fixture-placement fix. Second-hop is verified static-only but found no direct table access in five windows; it left 64 edges and 23 call barriers, including nine X27 table-page edges. Global writer census remains incomplete."
+    "Third-hop FileLoad pointer-state trace is committed at code head 2aff8893a7004e76c78c2909ce4081a278a26c18; exact-main CI run 46207328855/job 141172912168 is in progress after two test-only failures were fixed and raw logs inspected. Second-hop is verified static-only but found no direct table accesses in five windows; it left 64 outgoing edges and 23 call barriers, including nine X27 table-page edges. Global writer census remains incomplete."
   ],
   "proofs": [
     "reports/port_foundation/bootstrap.json",
@@ -183,12 +183,12 @@
     {
       "id": "native_fileload_pointer_state_third_hop_20261129",
       "state": "IMPLEMENTED_PENDING_CI",
-      "code_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+      "code_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
       "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
       "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-      "pending_run": 46207020893,
-      "pending_job": 141171945540,
-      "first_attempt_failure": "NameError: name 'code' is not defined; fixed by moving the third-hop synthetic test into its own fixture",
+      "pending_run": 46207328855,
+      "pending_job": 141172912168,
+      "first_attempt_failure": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
       "input": {
         "parent_edges": 64,
         "pointer_page_edges": 9,
@@ -211,7 +211,9 @@
         "global_writer_census_complete": false,
         "native_hook_added": false,
         "original_main_modified": false
-      }
+      },
+      "status_label_fix_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+      "second_attempt_failure": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label"
     }
   ],
   "parameter_family_coverage": {
@@ -5409,15 +5411,14 @@
   },
   "native_fileload_pointer_state_third_hop_20261129": {
     "state": "IMPLEMENTED_PENDING_CI",
-    "code_head": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "parent_head": "e6d29f2ac5dca554315b921baaadde26b6473ff9",
+    "code_head": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+    "parent_head": "1a2653d9ac9fffcaa0a8b7c24d34445c5d1155ac",
     "implementation_commit": "7a317a67dfafa9fd175fcebbd1678af8429ec18b",
-    "test_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
-    "analyzer_blob": "32cfda8785f6e58bb0f0d914c452cc6a0721b5d8",
-    "test_blob_before_fix": "96b6dbcf1f9854c42a07a54bdc4ef6992e83279d",
-    "test_blob_after_fix": "14e951f8d2b37d3da2a55a11c2e614ba80da6caf",
+    "fixture_fix_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb",
+    "status_label_fix_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18",
+    "analyzer_blob": "cf2830e4548bdb349dec0aa59f217d44c08975e0",
+    "test_blob": "52fcfe3d10eb8b7aa25a729b1cd81e32222bd4d4",
     "workflow_blob": "47d91b6f9edb7592f90d51bbf0d04b31c03a5eef",
-    "evidence_blob": "b243f62bdd196b6d019c4abdedd622ab472f85b9",
     "input": {
       "parent_edges": 64,
       "pointer_page_edges": 9,
@@ -5434,12 +5435,20 @@
         "job_id": 141171799029,
         "conclusion": "failure",
         "raw_job_log_inspected": true,
-        "error": "NameError: name 'code' is not defined; synthetic third-hop block was inserted into run() instead of its own fixture",
+        "error": "NameError: name 'code' is not defined; synthetic fixture block was in run()",
         "fixed_by_commit": "b05c5f65121a3e33ab54fada6aa34cf460ec8afb"
       },
-      "current_attempt": {
+      "second_attempt": {
         "run_id": 46207020893,
         "job_id": 141171945540,
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "error": "AssertionError: second_hop status expected SECOND_HOP but helper emitted numeric 2_HOP label",
+        "fixed_by_commit": "2aff8893a7004e76c78c2909ce4081a278a26c18"
+      },
+      "current_attempt": {
+        "run_id": 46207328855,
+        "job_id": 141172912168,
         "state": "IN_PROGRESS",
         "conclusion": null,
         "raw_job_log_inspected": false,
