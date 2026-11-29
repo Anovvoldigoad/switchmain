@@ -144,7 +144,8 @@ def run_exact(main_path: Path, parent_path: Path, output: Path):
     print(
         "PINNED_FILELOAD_LOOP_CONTROL_WITNESS_TEST_PASS",
         "synthetic_positive", 1,
-        "negative_boundary_cases", 5,\n        "forward_exit_positive", 1,
+        "negative_boundary_cases", 5,
+        "forward_exit_positive", 1,
         "exact_main_loops", report["summary"]["loop_windows"],
         "bound_candidates", report["summary"]["bound_candidates"],
         "STATIC_ONLY",
