@@ -20,7 +20,6 @@ from .native_fileload_table_cfg import (
     TABLE_START,
     _bounded_branch_state_slice,
     _read_image,
-    _restore_known_state,
 )
 
 ORIGINAL_MAIN_BYTES = 27701509
@@ -155,7 +154,9 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
             _address_in_text(site, "Budget-window parent branch site", text_size)
         _validate_ancestor_rows(row.get("ancestor_edges"),
                                 row.get("root_reference_sites"), text_size)
-        known = _restore_known_state(row.get("register_state"))
+        known = row.get("register_state")
+        if not isinstance(known, dict):
+            raise ValueError("Budget-window register state is malformed")
 
         resumed = _bounded_branch_state_slice(
             text,
@@ -169,9 +170,18 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
             max_states=max_states,
             merge_branch_histories=True,
         )
-        if (resumed.get("window_sha256") != parent_slice["window_sha256"]
-                or resumed.get("seed_state_sha256") != parent_slice["seed_state_sha256"]):
-            raise ValueError("Resumed window or reconstructed seed differs from its parent")
+        if resumed.get("window_sha256") != parent_slice["window_sha256"]:
+            raise ValueError(
+                "Resumed window hash differs at " + row["target"] + ": "
+                + str(resumed.get("window_sha256")) + " != "
+                + str(parent_slice["window_sha256"])
+            )
+        if resumed.get("seed_state_sha256") != parent_slice["seed_state_sha256"]:
+            raise ValueError(
+                "Resumed seed hash differs at " + row["target"] + ": "
+                + str(resumed.get("seed_state_sha256")) + " != "
+                + str(parent_slice["seed_state_sha256"])
+            )
         if (resumed.get("branch_history_merge_enabled") is not True
                 or resumed.get("branch_path_witnesses_are_exhaustive") is not False):
             raise ValueError("Resume branch-history boundary changed")
