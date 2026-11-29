@@ -420,7 +420,7 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
     resumed_groups = []
     for group in sorted(groups.values(), key=lambda item: (
             item["target"], item["window_sha256"],
-            item["parent_seed_state_sha256"],
+            tuple(sorted(item["parent_seed_state_sha256s"])),
             json.dumps(item["register_state"], sort_keys=True, separators=(",", ":")),
     )):
         resumed = _bounded_branch_state_slice(
