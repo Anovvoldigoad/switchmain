@@ -393,19 +393,21 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
                 raise ValueError("Incoming witness lineage is absent from its parent summary")
 
         state_json = json.dumps(known, sort_keys=True, separators=(",", ":"))
-        group_key = (target, state_json, window_digest, parent_seed_digest)
+        group_key = (target, state_json, window_digest)
         group = groups.get(group_key)
         if group is None:
             group = {
                 "target": target,
                 "register_state": json.loads(state_json),
                 "window_sha256": window_digest,
-                "parent_seed_state_sha256": parent_seed_digest,
+                "parent_seed_state_sha256s": set(),
                 "paths": [],
             }
             groups[group_key] = group
+        group["parent_seed_state_sha256s"].add(parent_seed_digest)
         group["paths"].append({
             "source_signature_sha256": signature,
+            "parent_seed_state_sha256": parent_seed_digest,
             "branch_sites": list(branch_sites),
             "root_reference_sites": list(row["root_reference_sites"]),
             "ancestor_edges": [dict(item) for item in ancestors],
@@ -435,8 +437,6 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
         )
         if resumed.get("window_sha256") != group["window_sha256"]:
             raise ValueError("Resumed next-generation window hash changed")
-        if resumed.get("seed_state_sha256") != group["parent_seed_state_sha256"]:
-            raise ValueError("Resumed next-generation seed-state hash changed")
         if (resumed.get("branch_history_merge_enabled") is not True
                 or resumed.get("branch_path_witnesses_are_exhaustive") is not False):
             raise ValueError("Next-generation branch-history merge boundary changed")
@@ -444,7 +444,12 @@ def resume_next_generation_budget_slices(text, stateful_slices, pointer_cells,
         resumed_groups.append({
             "target": hex(group["target"]),
             "parent_window_sha256": group["window_sha256"],
-            "parent_seed_state_sha256": group["parent_seed_state_sha256"],
+            "parent_seed_state_sha256s": sorted(group["parent_seed_state_sha256s"]),
+            "rehydrated_seed_state_sha256": resumed["seed_state_sha256"],
+            "parent_seed_state_hash_reproduced_from_serialized_json": (
+                len(group["parent_seed_state_sha256s"]) == 1
+                and resumed["seed_state_sha256"] in group["parent_seed_state_sha256s"]
+            ),
             "source_signature_sha256s": [
                 item["source_signature_sha256"] for item in paths
             ],
