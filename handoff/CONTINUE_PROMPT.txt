@@ -1,56 +1,51 @@
 # Continue: FULL PC ModdingAPI -> Naruto Storm Connections Switch v1.70
 
-Repository: `Anovvoldigoad/switchmain`
-Branch: `port/full-api-v170`
+Repository: \`Anovvoldigoad/switchmain\`
+Branch: \`port/full-api-v170\`
 
-Resolve the branch ref directly before every edit. Latest code head at this checkpoint: `2aff8893a7004e76c78c2909ce4081a278a26c18`. Third-hop implementation commit `7a317a67dfafa9fd175fcebbd1678af8429ec18b`; parent `e6d29f2ac5dca554315b921baaadde26b6473ff9`. Test-fixture repair commit is `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`; stable SECOND/THIRD status-label fix is `2aff8893a7004e76c78c2909ce4081a278a26c18`. A documentation-only sync commit is a child of the code head. Never overwrite a moved HEAD; use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the branch ref before every edit. Last verified code head: \`c9042ac17769bccd3339e6126ceadaa06b43f8af\`, parent \`166308aeb4cd0c1daf2fabb84fab1eba7e432bda\`. A documentation/evidence sync is being committed as a child of that code head; resolve the actual branch head on the next run. Never force-push. Use \`create_tree\`, \`create_commit\`, and \`update_ref(expected_sha=HEAD, force=false)\`.
 
-## Verified work already complete
+## Latest completed engineering slice
 
-- Direct table write sweeps and first-hop edge slices are verified in earlier runs; do not repeat unless source/test/original-main bytes change.
-- Second-hop pointer-state trace: code head `db7e14875ed0c25d695ba719c9b8cdcb1608ce07`, run [46206193997](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206193997), job `141169331077`, success, raw log inspected. Artifact `15287364905`; report SHA-256 `2f3f8a56bd1b4704db46c3cbb2a740561be3a5bbe70ef4154682a7293e61bb22`. It followed 24 first-hop pointer-state edges into five windows. No direct table read/write/indexed access/alias appeared; four windows completed, one hit 256 states; 23 call barriers and 64 next edges remained.
+New read-only FileLoad call-barrier analyzer:
+- \`tools/portlib/native_fileload_call_barrier_targets.py\`
+- \`tests/test_native_fileload_call_barrier_targets.py\`
+- \`.github/workflows/verify-fileload-table-direct-writes.yml\`
+- Evidence: \`handoff/evidence_fileload_call_barrier_targets_20261129.md\`
 
-## Current engineering slice — PENDING_CI
+It consumes the existing exact-main table-CFG report, reconstructs source-edge lineage, deduplicates 33 call-barrier observations into four sites, re-decodes each callsite from original bytes, maps caller sites to unique unwind-FDE coverage, traces caller X0-X8 without an ABI assumption, and analyzes three direct targets with FDE-bounded or fixed 0x100-byte CFG windows. Caller state is never propagated into callees.
 
-Third-hop code is in:
-- `tools/portlib/native_fileload_table_cfg.py`, blob `32cfda8785f6e58bb0f0d914c452cc6a0721b5d8`.
-- `tests/test_native_fileload_table_cfg.py`, final blob `14e951f8d2b37d3da2a55a11c2e614ba80da6caf`.
-- `.github/workflows/verify-fileload-table-direct-writes.yml`, blob `47d91b6f9edb7592f90d51bbf0d04b31c03a5eef`.
-- Evidence: `handoff/evidence_fileload_pointer_state_third_hop_20261129.md`.
+### Verified call graph findings
 
-It follows only nine second-hop edges retaining X27=`0x4371480`, deduplicated to six target/state/path seeds: five target `0x117d2b0` from incomplete parent `0x117cc54`, four target `0x117d194` from complete `0x117d078`. The incomplete parent must remain marked; no exhaustive-path claim is permitted. One 0x100-byte window/seed, 256 states/window, 128-seed cap, no call-target following.
+- \`0xc1413c BL 0xc16e88\`: 10 observations / 7 caller-state variants. Target has unique unwind coverage \`[0xc16e88,0xc16fe8)\`, 88 reachable words, return \`0xc16fe4\`, four unresolved indirect calls \`0xc16f48\`, \`0xc16f6c\`, \`0xc16f90\`, \`0xc16fc4\`, and seven SP-relative save/restore operations. Function identity/extent and CFG completeness remain unverified.
+- \`0xc1415c BL 0x12f37d0\`: 10 observations / 1 variant. Target has no unique FDE; fixed 0x100-byte window decodes a PLT-style thunk: ADRP X16, LDR X17,[X16,#0xf98], ADD X16,#0xf98, BR X17. Candidate GOT slot: \`0x2141f98\`. Next add this exact PLT to \`native_fileload_imports.py\` and resolve its RELA symbol, failing closed on missing/duplicate relocations.
+- \`0xcd6694 BL 0xd53ed8\`: 4 observations / 2 variants. Unique unwind coverage \`[0xd53ed8,0xd53f08)\`, 12 reachable words, return \`0xd53f04\`, no nested calls or SP-relative accesses in that bounded range.
+- \`0xcd66b8 BLR X8\`: 9 observations / 5 variants. X8's last reaching definition is \`LDR X8,[X8]\` at \`0xcd66b4\`; loaded memory value and branch target remain unresolved. Next trace X8 immediately before the load, then bounded memory-load base provenance.
 
-### Mandatory next action
+All four caller sites have unique unwind-FDE coverage and bounded GPR traces. FDE coverage is not function identity. The 33 observations originate from three incomplete parent state slices; preserve their incomplete status.
 
-Inspect direct push run [46207328855](https://github.com/Anovvoldigoad/switchmain/actions/runs/46207328855), job `141172912168`.
-- First attempt [46206976318](https://github.com/Anovvoldigoad/switchmain/actions/runs/46206976318), job `141171799029`, failed with `NameError: name 'code' is not defined` because a synthetic fixture was inserted in `run()`; raw log inspected and corrected in commit `b05c5f65121a3e33ab54fada6aa34cf460ec8afb`.
-- Run 46207020893/job 141171945540 failed because the helper emitted numeric `2_HOP` instead of `SECOND_HOP`; raw log inspected and fixed in `2aff8893a7004e76c78c2909ce4081a278a26c18`. Current run 46207328855/job 141172912168 is IN_PROGRESS; raw log/artifact not available yet.
-- If it succeeds, inspect the raw log and artifact, record exact third-hop reads/writes/indexed accesses, state-budget status and remaining edges. Continue only from actual report rows.
-- If it fails, inspect the raw log and repair the root cause.
+## CI already verified — do not repeat absent regression
 
-Do not repeat first-hop run 46204810030/job 141164926488, second-hop run 46206193997/job 141169331077, or direct sweep run 46197217086/job 141141030843 unless a source/test/original-main regression requires it.
+- Call-barrier exact-main run [46216566565](https://github.com/Anovvoldigoad/switchmain/actions/runs/46216566565), job \`141201927092\`, SUCCESS; raw log inspected. Marker: \`PINNED_FILELOAD_CALL_BARRIERS_PASS observations 33 sites 4 direct 3 indirect 1 caller_fde 4 caller_traced 4 direct_fde 2 direct_cfg 2 NO_ABI_NO_ARGS_NO_OWNER_NO_ASYNC_NO_ARCHIVE_PRECEDENCE_NO_UZUY\`. Artifact \`15291739745\`, ZIP SHA-256 \`5841f9d42c8604ae5f69ee70877a48e1cea3b5bc219d1b415948a20fd0d9a06a\`; report SHA-256 \`600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e\`.
+- Full foundation run [46216566620](https://github.com/Anovvoldigoad/switchmain/actions/runs/46216566620), job \`141201927301\`, 97/97 steps SUCCESS; raw log inspected. Artifact \`15292635651\`, ZIP SHA-256 \`b8d469c290c85dee37c0a441a1ed1c673f7c4e77304b222c7fc768bb99ef5f26\`. Includes the stack census marker and release-flags false guard.
+- The two earlier call-barrier attempts \`46216272435\` and \`46216510692\` failed because the analyzer incorrectly expected a nonexistent \`original_main_bytes\` field in the parent report. Both raw logs were inspected; final code binds the report by exact main SHA and status, and the final run passed.
+- No CI pending for the verified code head.
+
+## Mandatory next implementation
+
+1. Extend \`tools/portlib/native_fileload_imports.py\` and its test with PLT spec for callsite \`0xc1415c\` -> \`0x12f37d0\`, exact words \`0xd0007270, 0xf947ce11, 0x913e6210, 0xd61f0220\`, candidate GOT slot \`0x2141f98\`. Use existing RELA/dynsym parser. Verify one relocation and symbol; do not assume runtime binding.
+2. Trace the four indirect branches inside \`0xc16e88\` and the base chain for \`LDR X8,[X8]\` at \`0xcd66b4\`.
+3. Continue the 399 next-hop edges (43 signatures / seven PCs) and 96 out-of-window edges. Preserve the three incomplete parent loops. Do not rerun the global 1,024-state scan.
+4. Only after byte-level consumer evidence is sufficient, investigate ownership/lifecycle, callback, lock/unlock, async, rollback, unbind, destructor and archive precedence. No speculative hook.
 
 ## Research pins
 
-- NSC-ModManager 2.1.2.1 tag `502c38d3ee832509f9ee3951b7d3339826538fec`; parser blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`.
-- NSC-Toolbox 2.1.2.1 tag `789fe96f99cdaa77f952b90b563c6e3f49b6d697`; parser blob `86c63708edf2698b5bc1c2a54c0480cce014b525`.
-- UltimateStormAPI 2.1.2.1 commit `a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc`; command 29 is PC/Windows-specific and not Switch ABI.
-- PyCriCodecs `755055ee7b056c9c1aefc6505a3daa3e45e2e111`; cpk-runtime `82488818cd72f65c30328a4df6734708366d1ffe`; REA `8ff3570430ad682061b7932b9953d45b904cb487`.
-- Original main Git blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`, 27,701,509 bytes, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- NSC-ModManager 2.1.2.1 tag \`502c38d3ee832509f9ee3951b7d3339826538fec\`; current main \`276116ebf5ba398a867793cb02ee6c33c0927645\`; parser blob \`faf79d588fd8beb3f5761faebedd2252853b2f2b\`.
+- NSC-Toolbox 2.1.2.1 tag \`789fe96f99cdaa77f952b90b563c6e3f49b6d697\`; current main \`6f780cb6814f07e03c16b3e78d97dde4e4368983\`; parser blob \`86c63708edf2698b5bc1c2a54c0480cce014b525\`.
+- UltimateStormAPI 2.1.2.1 commit \`a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc\`; PC-only command 29 is not Switch ABI.
+- PyCriCodecs \`755055ee7b056c9c1aefc6505a3daa3e45e2e111\`; cpk-runtime \`82488818cd72f65c30328a4df6734708366d1ffe\`. REA commit checked was a PCAP change, not CPK evidence.
+- Original main Git blob \`8af900db0d7003255b4ddb3cbd1289cd5a15458e\`, 27,701,509 bytes, SHA-256 \`2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9\`.
 
 ## Safety invariants
 
-Preserve original main SHA above, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and unmarked Event236. Do not install runtime hooks before ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`. Host/static CI is not emulated ARM64, Uzuy or gameplay proof.
-
-
-## Current verified engineering head — 2026-11-29
-
-Code head: `93cb4efe8185d1d526d8c07d8f3f8d5540be24b0` (parent `e0b1c786165790dbb3479377adb9f01ba6863e19`). Exact-main workflow run [46212118154](https://github.com/Anovvoldigoad/switchmain/actions/runs/46212118154), job `141187929661`, SUCCESS; raw job log inspected. Artifact `15290381538`, ZIP SHA-256 `f03d2be3c6efbad37a88014ad7d60bc6d0d7f8d4ea0ee23fcf14a7a3eae3d8b6`, report SHA-256 `ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836`.
-
-The pointer-page follow-up now traces 37 exact edge-state seeds (all 37 windows complete), with zero direct table accesses or aliases. It exposes 399 next edges and 33 call barriers; callsite address-state snapshots are recorded but are not ABI/argument/stack proof. See `handoff/evidence_fileload_pointer_page_budget_followups_20261129.md` for source pins, hashes and exact metrics.
-
-### Next mandatory engineering slice
-
-Analyze the 33 call barriers, prioritizing indirect call `0xcd66b8` and direct targets `0xc16e88`, `0x12f37d0`, `0xd53ed8`, using bounded read-only windows. Do not pass caller snapshots into callees or infer function extent/ABI. Then continue the 399 next edges and 96 table-page out-of-window edges, preserving the three incomplete parent loops. Do not repeat first/second/third-hop or direct-sweep CI unless source/test/original-main changes.
-
-No native consumer ABI, ownership/lifetime, callback, lock/unlock, async teardown, rollback/unbind/destructor or archive precedence is verified. No emulated ARM64, Uzuy or gameplay test. No runtime hook. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`.
+Preserve original main SHA above, Sakura aura107, Event236 marker \`0x4E53 + 0x2A\`, and unmarked Event236. No runtime hook before ABI, ownership/lifecycle, callback, lock/unlock, async, rollback, unbind/destructor and archive precedence are proven from pinned Switch evidence. Keep \`full_moddingapi=false\`, \`ready_for_gameplay_test=false\`, \`emulator_tested=false\`. Host/static CI and the foundation's ARM64 packaging tests are not Uzuy/gameplay proof.
