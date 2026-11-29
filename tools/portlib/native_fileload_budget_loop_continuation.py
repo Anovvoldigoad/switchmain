@@ -354,7 +354,7 @@ def inspect(original_main, edgegen_report_bytes, table_report_bytes):
     if (not isinstance(static_cells, dict)
             or static_cells.get("candidate_cell_count") != 214
             or len(static_cells.get("cells", [])) != 214
-            or static_cells.get("target_page") != hex(POINTER_PAGE)):
+            or static_cells.get("target_page") != hex(TABLE_START & ~0xFFF)):
         raise ValueError("Pinned 214-cell static-pointer inventory changed")
     pointer_cells = build_pointer_cells(static_cells)
     if len(pointer_cells) != 214:

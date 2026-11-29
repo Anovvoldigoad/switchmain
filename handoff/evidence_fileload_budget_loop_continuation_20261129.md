@@ -30,7 +30,7 @@ A "complete" bounded slice means its queue drained without a decode/malformed/bu
 
 ## Byte layout and falsifiable hypotheses
 
-- Original NSO text is segment 0 at offset 0. The selected FileLoad table remains the BSS range `[0x4371800, 0x4371A00)`; the pointer-value page is `0x2143000`.
+- Original NSO text is segment 0 at offset 0. The selected FileLoad table remains the BSS range `[0x4371800, 0x4371A00)`. The ancestor-edge target page is `0x2143000`; the static pointer-cell value page is `0x4371000` (`TABLE_START & ~0xFFF`). The two pages serve different roles.
 - Parent generation used fixed `0x100`-byte windows and a 256-state cap. This continuation keeps the window unchanged and raises only the 19 exhausted windows to a hard 4096-state cap with equal-state branch-history merging.
 - Hypothesis A: some of the 19 partial windows will drain under 4096 states; falsified for any row that still reaches the cap or contains undecodable/malformed successors.
 - Hypothesis B: their resumed states may expose direct table reads/writes, indexed accesses, unique static aliases, call barriers, or additional out-of-window edges. Every candidate is still a static instruction/provenance observation.
