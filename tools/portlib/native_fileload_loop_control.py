@@ -7,6 +7,7 @@ from pathlib import Path
 
 from capstone import CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN, Cs
 from capstone.arm64_const import ARM64_OP_IMM, ARM64_OP_REG
+from portlib.native_fileload_table_cfg import _read_image
 
 MAIN_BYTES = 27_701_509
 MAIN_SHA256 = "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
@@ -94,12 +95,12 @@ def _is_flag_writer(insn, writes) -> bool:
     )
 
 
-def analyze_widening(main: bytes, widening: dict, loop_slice: dict) -> dict:
+def analyze_widening(text: bytes, widening: dict, loop_slice: dict) -> dict:
     start = int(loop_slice["site"], 16)
     end = int(loop_slice["window_end_exclusive"], 16)
-    if start & 3 or end - start != WINDOW_BYTES or end > len(main):
+    if start & 3 or end - start != WINDOW_BYTES or end > len(text):
         raise ValueError("Loop window is not an aligned 0x100-byte main range")
-    window = main[start:end]
+    window = text[start:end]
     window_sha = hashlib.sha256(window).hexdigest()
     if window_sha != loop_slice["window_sha256"]:
         raise ValueError("Loop-window bytes differ from the parent digest")
@@ -194,13 +195,13 @@ def analyze_widening(main: bytes, widening: dict, loop_slice: dict) -> dict:
     chain = widening.get("origin_chain", [])
     if chain and chain[-1].get("kind") == "MOV_REGISTER":
         origin_site = int(chain[-1]["site"], 16)
-        if origin_site < 0 or origin_site + 4 > len(main):
+        if origin_site < 0 or origin_site + 4 > len(text):
             raise ValueError("Loop origin instruction lies outside original main")
-        origin_insn = _decode(main[origin_site:origin_site + 4], origin_site)[0]
+        origin_insn = _decode(text[origin_site:origin_site + 4], origin_site)[0]
         origin_ops = _operands(origin_insn)
         origin = {
             "site": _hex(origin_site),
-            "word_le": main[origin_site:origin_site + 4].hex(),
+            "word_le": text[origin_site:origin_site + 4].hex(),
             "instruction": f"{origin_insn.mnemonic.lower()} {origin_insn.op_str}".strip(),
             "matches_mov_counter_from_xzr": (
                 origin_insn.mnemonic.lower() == "mov"
@@ -245,6 +246,13 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
     if len(parent_bytes) != PARENT_BYTES or hashlib.sha256(parent_bytes).hexdigest() != PARENT_SHA256:
         raise ValueError("Liveness parent report does not match its pinned size/SHA-256")
     parent = json.loads(parent_bytes)
+    segments, _memory = _read_image(main)
+    if len(segments) != 3 or segments[0][0] != 0:
+        raise ValueError("Original NSO segment layout differs from the authenticated parent")
+    text = segments[0][1]
+    text_sha = hashlib.sha256(text).hexdigest()
+    if parent.get("text_sha256") != text_sha:
+        raise ValueError("Decompressed original text differs from the liveness parent")
     summary = parent.get("summary", {})
     if (
         parent.get("original_main_sha256") != MAIN_SHA256
@@ -262,7 +270,7 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
         widenings = loop_slice.get("unknown_bound_loop_widenings", [])
         if len(widenings) != 1:
             raise ValueError("Each parent group must contain exactly one widening")
-        loops.append(analyze_widening(main, widenings[0], loop_slice))
+        loops.append(analyze_widening(text, widenings[0], loop_slice))
     if len(loops) != 3:
         raise ValueError("Expected three authenticated loop windows")
 
@@ -271,6 +279,8 @@ def inspect(main: bytes, parent_bytes: bytes) -> dict:
         "status": "STATIC_CONTROL_WITNESS_ONLY",
         "original_main_bytes": len(main),
         "original_main_sha256": MAIN_SHA256,
+        "text_bytes": len(text),
+        "text_sha256": text_sha,
         "liveness_parent_report_bytes": len(parent_bytes),
         "liveness_parent_report_sha256": PARENT_SHA256,
         "summary": {

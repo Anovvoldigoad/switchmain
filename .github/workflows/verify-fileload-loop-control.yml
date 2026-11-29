@@ -41,6 +41,9 @@ jobs:
           test "$(wc -c < liveness-parent/native_fileload_resume_next_hop_liveness.json)" -eq 16298
           grep -Fx 'e71eaa1350b1253c4e6c26f2fd0f7d47c56f730ad08f822dd7da43610aa9d288  tools/portlib/native_fileload_resume_next_hop_liveness.py' liveness-parent/SOURCE_SHA256SUMS.txt
           grep -Fx 'c2bd01a67068cf1f01415e9ab92b4dc5e04173067e4b5ad59e3c2cc397a488ec  tests/test_native_fileload_resume_next_hop_liveness.py' liveness-parent/SOURCE_SHA256SUMS.txt
+          grep -Fx 'd3d98b057596fbd512e93e3a3e071f01cd3b5a5b7ff7562a378e28688b0bc51b  tools/portlib/native_fileload_table_cfg.py' liveness-parent/SOURCE_SHA256SUMS.txt
+          test "$(git rev-parse 6afed9e15551badfd60a9a1cfc89a8cfccd54df2:tools/portlib/native_fileload_table_cfg.py)" = "dd7a800b28b670b376ff7ddbdd39c19cfcec73d9"
+          test "$(git rev-parse HEAD:tools/portlib/native_fileload_table_cfg.py)" = "dd7a800b28b670b376ff7ddbdd39c19cfcec73d9"
           grep -Fx '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  original/atmosphere/contents/0100FA10190A0000/exefs/main' liveness-parent/SOURCE_SHA256SUMS.txt
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
       - name: Compile and run synthetic, negative, boundary and exact-main tests
