@@ -67,3 +67,15 @@ Preserve original main SHA-256 above, Sakura aura107, Event236 marker `0x4E53 + 
 - The canonical branch-path digest now reads validated `branch_sites` and `register_state` before hashing. Regression covers a valid non-empty path and missing, malformed, out-of-window and tampered paths.
 - Exact-main run 46236219624/job 141262728863 passed; raw log inspected. Metrics: 19 resumed windows still capped at 4096; 39 next-generation edges, 33 complete and six capped; zero table writes/reads/indexed accesses. Artifact 15299667451, ZIP SHA-256 `e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1`.
 - Foundation run 46236219572/job 141262727726 passed; raw log inspected; release flags remain false. No consumer ABI, ownership/lifecycle, archive precedence, Uzuy or gameplay proof.
+
+
+## Latest engineering slice — resumed-loop next-hop (PENDING_CI)
+
+- Parent branch HEAD: `015319f1fde5916303239da2ce0903fdc575ca33`.
+- Source/test: `tools/portlib/native_fileload_budget_loop_resume_next_hop.py` and `tests/test_native_fileload_budget_loop_resume_next_hop.py`.
+- Resume input: run [46242979043](https://github.com/Anovvoldigoad/switchmain/actions/runs/46242979043), job `141283731909`, artifact `15302353884`, report 2,667,003 bytes / SHA-256 `d31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218`.
+- Table parent: run [46212118154](https://github.com/Anovvoldigoad/switchmain/actions/runs/46212118154), job `141187929661`, report 202,329,303 bytes / SHA-256 `ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836`.
+- Three 4096-state parent loops remain incomplete and expose 281 unique outgoing signatures (3/153/125). Child analysis uses a 0x100-byte window, 256-state cap, 214 pointer cells and preserves root lineage; no call target is followed.
+- State: PENDING_CI. Mark verified only after exact-main workflow success and raw log inspection.
+- Next: inspect child direct accesses/completeness/new edges; then continue the separate 399 pointer-page edges and 96 out-of-window edges. Do not repeat the 19-loop 4096-state scan or three-loop resume absent a new falsifiable strategy.
+- Safety: no hook; ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence and Uzuy remain unverified. All release flags remain false.

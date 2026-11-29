@@ -1828,3 +1828,14 @@ Code commit `682ca6d8f4f080d633305e13891f28957fb12ffb` (parent `fa03759a15ef6029
 
 
 **REA source refresh:** latest `morluto/rea` head is `4dafa3a58e0b7d023798bc669142be0b3f259b43`; inspected README blob `d6f1a30cb05a07fbfd1d923f44f7ca569e000b1b` at the pinned REA commit `21cfc809bc9465b4c39d0f14874bdbbd58159f44`. It identifies REA as a general reverse-engineering agent, not a CRI CPK parser/specification; CPK byte-layout claims remain grounded in PyCriCodecs and cpk-runtime source pins.
+
+
+## 2026-11-29 — Next-hop from the three resumed FileLoad loops (PENDING_CI)
+
+Research was refreshed from immutable upstream sources before implementation: NSC-ModManager 2.1.2.1 (`XfbinParser.cs` blob `faf79d588fd8beb3f5761faebedd2252853b2f2b`), NSC-Toolbox 2.1.2.1 (`XfbinParser.cs` blob `86c63708edf2698b5bc1c2a54c0480cce014b525`), UltimateStormAPI 2.1.2.1 versus parent (`MovesetPlus.cpp` blobs `d7c5dbbebd60415f8d304321f083897658a86146` / `e96af51210e96926a7bdaa70c44b6645f1a2b2b6`), PyCriCodecs (`cpk.py` blob `2ed2cbb2c6112124013ab52755dba8a443e91306`), cpk-runtime (`cpk.c` blob `2c61775f377a3b20384566eb35b7a78293b7a939`), and latest REA guide (`76da9004df7abee2831a2b1d9bc32e99d0e03f1c`). The XFBIN parsers differ at offset `0x3C`; independent CPK readers differ on TOC offset bases; neither PC API nor REA supplies a Switch consumer ABI.
+
+The exact-main resume artifact from run [46242979043](https://github.com/Anovvoldigoad/switchmain/actions/runs/46242979043), job `141283731909`, is pinned at 2,667,003 bytes / SHA-256 `d31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218`. It authenticates original main SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9` and the 202,329,303-byte table-pointer report SHA-256 `ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836`.
+
+The three resumed loops (`0xab42e8`, `0xc14000`, `0xcd6574`) reached 4096 states each and remained incomplete, but emitted 281 unique target/register/path signatures (3, 153 and 125 per root). The new analyzer validates root, seed/window hashes, edge addresses, branch paths and register-state mappings, then traces each signature through a 0x100-byte child window capped at 256 states using the existing 214-cell pointer inventory. Calls remain barriers; branch witnesses are non-exhaustive.
+
+Regressions cover positive/boundary writes, malformed root/edge lineage and byte-tampering rejection for original main and both parent reports. Exact-main CI is pending. The foundation workflow excludes this new analyzer/test pair because the targeted workflow owns their coverage; the 97-step baseline is not replayed.

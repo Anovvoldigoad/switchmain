@@ -5751,7 +5751,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy.",
+  "next_action": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -6722,56 +6722,44 @@
   "latest_pending_head_ci": null,
   "latest_execution": {
     "date": "2026-11-29",
-    "slice": "FileLoad return-to-CBZ-X0 branch partition",
-    "status": "VERIFIED_STATIC_CI_ONLY",
-    "parent_sha": "bb4b9a825ffcf006955968c47ef68c29d42ae50e",
-    "implementation_commit": "985b189beef1306b413dced9263d0bd88733d5ab",
-    "verification_head": "985b189beef1306b413dced9263d0bd88733d5ab",
-    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
-    "source": "tools/portlib/native_fileload_nested_call.py",
-    "test": "tests/test_native_fileload_nested_call.py",
-    "workflow": ".github/workflows/verify-fileload-nested-call.yml",
-    "evidence": "handoff/evidence_fileload_return_branch_partition_20261129.md",
-    "scope": "Exact pinned-main host/static correlation of two outer callee return X0 sources with the caller CBZ X0 branch, plus the nested 0x12155a0 CFG and both dispatch guards.",
-    "no_runtime_hook": true,
-    "no_game_byte_change": true,
-    "native_consumer_abi_verified": false,
-    "ownership_lifecycle_verified": false,
-    "archive_precedence_verified": false,
-    "emulated_arm64_analyzer_test": false,
-    "emulator_tested": false,
-    "uzuy_runtime_tested": false,
-    "gameplay_tested": false,
-    "ci": {
-      "workflow": "Verify pinned FileLoad nested callee and conditional edges",
-      "run_id": 46191683169,
-      "job_id": 141123666493,
-      "head": "985b189beef1306b413dced9263d0bd88733d5ab",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_NESTED_CALL_PASS",
-      "marker_metrics": {
-        "nested_target": "0x12155a0",
-        "nested_reachable_instructions": 11,
-        "nested_returns": 1,
-        "outer_target": "0x116b82c",
-        "outer_reachable_returns": 2,
-        "x0_zero_return": "0x116b870",
-        "x0_memory_return": "0x116b858",
-        "cbz_x0_site": "0x116b3b8",
-        "zero_target": "0x116b3e0",
-        "x19_guard_status": "OPAQUE_CALL_BARRIER_REACHES_QUERY"
-      },
-      "artifact_id": 15282266507,
-      "artifact_zip_sha256": "c79f2744b77096eb2d2a551ee060b79588b0f02e367a08f410917ce7d76e50c7",
-      "report_json_sha256": "3f3f37657fee9af2115b9556e685529acffef110e4a678952ea059b3cb9b7773",
-      "report_json_bytes": 886212,
-      "source_sha256sums_sha256": "908ae662ac77e4c4924002bcd82ef6669171e26aecdfd8e06bcf58f81a268ec5",
-      "source_sha256": {
-        "analyzer": "28853087064bf3ed1460d8a62f262c80f2f5b462b20798f0f5fa75b3150e6ba6",
-        "test": "86b713069442aef18e8a32852f7289e3707af34009eb88afb2ccffb99a9d9a8e",
-        "workflow": "49caf3590240d508b4c43e3b879743b31cde45a38a4108cd5248ea81306ccc9e"
-      }
+    "branch_head_before": "015319f1fde5916303239da2ce0903fdc575ca33",
+    "slice": "FileLoad resumed-loop next-hop trace",
+    "state": "PENDING_CI",
+    "parent": "015319f1fde5916303239da2ce0903fdc575ca33",
+    "source": "tools/portlib/native_fileload_budget_loop_resume_next_hop.py",
+    "test": "tests/test_native_fileload_budget_loop_resume_next_hop.py",
+    "workflow": ".github/workflows/verify-fileload-budget-loop-resume-next-hop.yml",
+    "parent_resume_run": 46242979043,
+    "parent_resume_job": 141283731909,
+    "parent_resume_artifact": 15302353884,
+    "parent_resume_report_sha256": "d31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218",
+    "parent_table_run": 46212118154,
+    "parent_table_job": 141187929661,
+    "parent_table_report_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+    "pending_metrics": {
+      "parent_edges": 281,
+      "unique_signatures": 281,
+      "child_window_bytes": 256,
+      "child_max_states": 256
+    },
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "function_identity_or_extent_verified": false,
+      "runtime_pointer_values_verified": false,
+      "object_type_verified": false,
+      "callback_identity_or_invocation_verified": false,
+      "ownership_lifecycle_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
     }
   },
   "latest_slice": {
@@ -10559,64 +10547,28 @@
   },
   "next_execution": {
     "date": "2026-11-29",
-    "branch_head_before": "682ca6d8f4f080d633305e13891f28957fb12ffb",
-    "slice": "FileLoad canonical resume seed validation and bounded continuation",
-    "state": "VERIFIED_STATIC_CI_ONLY",
-    "code_commit": "682ca6d8f4f080d633305e13891f28957fb12ffb",
-    "parent": "fa03759a15ef602946b652b87f2c1b9895745b0a",
-    "code_ci": {
-      "workflow": "Verify pinned FileLoad budget-loop continuation",
-      "run_id": 46236219624,
-      "job_id": 141262728863,
-      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_marker": "PINNED_FILELOAD_BUDGET_LOOP_CONTINUATION_PASS resumed 19 resume_complete 0 resume_budget_exhausted 19 resume_writes 0 resume_edges 0 next_edges 39 next_complete 33 next_budget_exhausted 6 next_writes 0 next_out_edges 0 STATIC_ONLY_NO_ABI_NO_OWNER_NO_ARCHIVE_PRECEDENCE_NO_UZUY",
-      "artifact_id": 15299667451,
-      "artifact_zip_sha256": "e5a3bca34dd4a6d30bed3962162ef767c062a9529606cb5f723ae2a2fe4dcfd1",
-      "report_json_sha256": "112e2682686be512e7ebf4cfb5fb3ab9515b6b31c77811902f05d4897ac1e32b",
-      "report_json_bytes": 1840067
-    },
-    "foundation_ci": {
-      "workflow": "Verify Switch port foundation (not a gameplay release)",
-      "run_id": 46236219572,
-      "job_id": 141262727726,
-      "head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-      "fileload_stack_marker": "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI"
-    },
-    "failed_attempt": {
-      "workflow": "Verify pinned FileLoad budget-loop continuation",
-      "run_id": 46235315178,
-      "job_id": 141259926231,
-      "head": "fa03759a15ef602946b652b87f2c1b9895745b0a",
-      "conclusion": "failure",
-      "raw_job_log_inspected": true,
-      "error": "UnboundLocalError: branch_sites referenced in canonical seed JSON before row['branch_sites'] was assigned; fixed by validating branch_sites and register_state before digest construction."
-    },
-    "do_not_repeat": [
-      "Current continuation run 46236219624/job 141262728863 succeeded; raw log inspected.",
-      "Foundation run 46236219572/job 141262727726 succeeded; raw log inspected.",
-      "Do not rerun the failed fa03759 attempt except as historical evidence.",
-      "Do not repeat the earlier PLT import, indirect-register, call-barrier, direct-write sweep, or 37-window pointer-page follow-up proofs absent regression."
-    ],
-    "next": "Resume only the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve all six branch-path signatures. Then continue the remaining 399 pointer-page edges, 96 out-of-window edges and three incomplete parent loops. Do not repeat the 19 exhausted 4096-state windows or global 1024-state scan without a new falsifiable strategy.",
+    "branch_head_before": "015319f1fde5916303239da2ce0903fdc575ca33",
+    "slice": "Trace all 281 outgoing edges from the three resumed FileLoad budget loops",
+    "state": "PENDING_CI",
+    "code_commit": null,
+    "parent": "015319f1fde5916303239da2ce0903fdc575ca33",
+    "code_ci": null,
+    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges.",
     "limits": {
       "native_consumer_abi_verified": false,
+      "function_identity_or_extent_verified": false,
+      "runtime_pointer_values_verified": false,
       "object_type_verified": false,
+      "callback_identity_or_invocation_verified": false,
       "ownership_lifecycle_verified": false,
-      "callback_verified": false,
-      "lock_unlock_verified": false,
+      "lock_unlock_semantics_verified": false,
       "async_completion_verified": false,
       "rollback_unbind_destructor_verified": false,
       "archive_precedence_verified": false,
-      "emulated_arm64_analyzer": false,
-      "uzuy": false,
-      "gameplay": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
       "native_hook_added": false,
-      "original_main_modified": false,
       "full_moddingapi": false,
       "ready_for_gameplay_test": false,
       "emulator_tested": false
@@ -11333,7 +11285,11 @@
     "FileLoad PLT import: runs 46220506011/job 141213867024 and 46221391195/job 141216663652 SUCCESS; raw logs inspected.",
     "FileLoad indirect register provenance: runs 46220938056/job 141215251146 and 46221391205/job 141216663894 SUCCESS; raw logs inspected.",
     "Release flags guard: run 46221391197/job 141216663696 SUCCESS; raw log inspected.",
-    "Final status-head release guard: run 46221587588/job 141217271484 SUCCESS; raw log inspected; 26 invalid states rejected. Final checkpoint-only closeout does not change status/code/workflows."
+    "Final status-head release guard: run 46221587588/job 141217271484 SUCCESS; raw log inspected; 26 invalid states rejected. Final checkpoint-only closeout does not change status/code/workflows.",
+    "Resume run 46242979043/job 141283731909 succeeded; raw log inspected; three original loops remain capped at 4096 with 281 outgoing edges.",
+    "Budget-loop continuation run 46242979038/job 141283731851 succeeded; raw log inspected; 13/19 resumed windows complete, six same-seed paths merge into one capped group.",
+    "Foundation run 46242979047/job 141283732127 succeeded; raw log inspected; release flags remain false.",
+    "Do not repeat the exact-main 4096-state resume of the same three loops or the 19-window liveness continuation absent a new regression."
   ],
   "primary_unresolved": [
     "The exact-main caller-context slice is VERIFIED_STATIC_CI_ONLY: 26/26 direct BL candidates have unique FDE coverage, 26/26 CFI decode, and 26/26 X0/X1/X8 bounded traces. Still unresolved: caller reachability/function identity, semantic arguments, native ABI, object ownership, callbacks, lock/unlock, async teardown, rollback/unbind/destructor and archive precedence.",
@@ -11833,7 +11789,7 @@
       }
     }
   },
-  "current_head": "682ca6d8f4f080d633305e13891f28957fb12ffb",
+  "current_head": "015319f1fde5916303239da2ce0903fdc575ca33",
   "latest_evidence_head": "b5d02d5742928aebcb836380c7d54eb3ff0a5939",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
@@ -12735,5 +12691,70 @@
         "sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9"
       }
     }
+  },
+  "native_fileload_budget_loop_resume_next_hop_20261129": {
+    "state": "PENDING_CI",
+    "parent_head": "015319f1fde5916303239da2ce0903fdc575ca33",
+    "source": "tools/portlib/native_fileload_budget_loop_resume_next_hop.py",
+    "test": "tests/test_native_fileload_budget_loop_resume_next_hop.py",
+    "workflow": ".github/workflows/verify-fileload-budget-loop-resume-next-hop.yml",
+    "inputs": {
+      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+      "resume_report_sha256": "d31f5c5f10ca865b6234d1e31b2570ceacbc260b908965312c86740e3ce89218",
+      "resume_report_bytes": 2667003,
+      "table_report_sha256": "ae1a379dd051ea163ce91f206f686365b50b07b38997bf2ca39f1a451dc89836",
+      "table_report_bytes": 202329303,
+      "pointer_cells": 214
+    },
+    "parent_metrics": {
+      "resumed_loops": 3,
+      "resumed_states": 12288,
+      "parent_edges": 281,
+      "unique_signatures": 281,
+      "edge_counts": {
+        "0xab42e8": 3,
+        "0xc14000": 153,
+        "0xcd6574": 125
+      },
+      "target_counts": {
+        "0xab42e8": {
+          "0xab43ec": 3
+        },
+        "0xc14000": {
+          "0xc14128": 152,
+          "0xc142a0": 1
+        },
+        "0xcd6574": {
+          "0xcd6684": 62,
+          "0xcd66a0": 63
+        }
+      }
+    },
+    "child_scope": {
+      "window_bytes": 256,
+      "max_states": 256,
+      "batch_seeds": 128,
+      "call_targets_followed": false
+    },
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "function_identity_or_extent_verified": false,
+      "runtime_pointer_values_verified": false,
+      "object_type_verified": false,
+      "callback_identity_or_invocation_verified": false,
+      "ownership_lifecycle_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Await exact-main next-hop CI. If it passes, inspect child-window access/edge metrics and continue only newly exposed target/state/path signatures plus the separate 399 pointer-page edges and 96 out-of-window edges."
   }
 }
