@@ -363,7 +363,8 @@ def inspect(nso, table_report):
     if not isinstance(table_report, dict):
         raise ValueError("Pinned table-CFG report must be an object")
     if (table_report.get("original_main_sha256") != MAIN_SHA256
-            or table_report.get("original_main_bytes") != len(nso)):
+            or table_report.get("status") !=
+            "PINNED_FILELOAD_TABLE_CFG_BRANCH_AND_STATIC_ALIAS_CENSUS_STATIC_ONLY"):
         raise ValueError("Table-CFG report is not bound to the exact original main")
     followups = table_report.get("pointer_page_budget_edge_followups")
     if not isinstance(followups, dict):
