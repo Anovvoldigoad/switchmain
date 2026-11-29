@@ -3,7 +3,7 @@
 Repository: `Anovvoldigoad/switchmain`
 Branch: `port/full-api-v170`
 
-Resolve the live branch ref before every edit. Last verified code head: `682ca6d8f4f080d633305e13891f28957fb12ffb` (parent `fa03759a15ef602946b652b87f2c1b9895745b0a`). Dedicated exact-main continuation CI passed on run 46236219624/job 141262728863; the broad foundation run passed on 46236219572/job 141262727726. The previous head `fa03759a15ef602946b652b87f2c1b9895745b0a` failed run 46235315178/job 141259926231 due to branch_sites being referenced before assignment; fixed in `682ca6d8f4f080d633305e13891f28957fb12ffb`. Resolve the live branch HEAD before every edit, because documentation sync may add a child commit. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
+Resolve the live branch ref before every edit. Last verified code head: `bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd` (parent `215211642bbed1755e17d9aba52ad433a41b73db`). Exact-main liveness-merge CI passed on run 46262349327/job 141344649711; raw log inspected. The immediately previous commit `215211642bbed1755e17d9aba52ad433a41b73db` failed run 46261426104/job 141341781697 because the synthetic test budgeted eight states for nine reachable PCs; corrected by a closed RET-terminated fixture and exact 9/8-state positive/negative boundary checks. Resolve the live branch HEAD before every edit; documentation sync may add a child commit. Resolve the live branch HEAD before every edit, because documentation sync may add a child commit. Never force-push. Use `create_tree`, `create_commit`, and `update_ref(expected_sha=HEAD, force=false)`.
 
 ## Latest completed engineering slices — VERIFIED_STATIC_CI_ONLY
 
@@ -40,11 +40,11 @@ Resolve the live branch ref before every edit. Last verified code head: `682ca6d
 
 ## Mandatory next engineering
 
-1. Resume the six budget-exhausted next-generation windows (all target 0xc1422c) using the same 0x100-byte window and a bounded 4096-state cap; preserve their distinct branch-path signatures. The 19 earlier windows all remained capped at 4096 and produced no direct table access.
-2. Then continue the remaining 399 pointer-page next-hop edges (43 target/state/path signatures across seven PCs), 96 out-of-window edges and three incomplete parent loops. Do not rerun the global 1,024-state scan.
-2. Use the new BLR target-register chains as constraints for bounded memory provenance; do not infer object type, callback, ABI or function identity.
-3. Investigate runtime import binding, object allocation/destruction, ownership, lock/unlock, async completion, rollback/unbind/destructor, and CPK archive precedence only from reproducible original Switch evidence.
-4. Do not add a runtime hook until ABI, ownership/lifecycle, callback, lock/unlock, async, rollback, unbind, destructor, and archive precedence are all proven. If proof is not available, keep the path read-only.
+1. Inspect only the two liveness-merged FileLoad windows still capped at 4,096 states: resume target `0xc14228` (six seed signatures) and next-hop target `0xc1422c` (six seed signatures).
+2. Add a deterministic budget-frontier export containing PC, live-register/provenance signature, and branch-site witness; test that frontier rows are stable, bounded, and byte/state-integrity checked. Use the exported frontier to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not raise the hard state cap without a falsifiable bound.
+3. Do not rerun the completed `0xcd6678` group (68 states, two opaque call barriers), the 35 previously completed 256-state child windows, or earlier PASS scans. The 0xcd6678 direct BL at `0xcd6694 -> 0xd53ed8` and indirect BLR at `0xcd66b8` remain opaque; do not follow them without separate evidence.
+4. Keep the FileLoad writer census, function identity, native consumer ABI, object ownership/lifecycle, callback identity, lock/unlock, async, rollback/unbind/destructor, and CPK archive precedence unresolved until original Switch bytes prove them. Do not add a runtime hook.
+5. Preserve original main SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and Event236 without marker. Keep all release flags false.
 
 The broad foundation run [46216566620](https://github.com/Anovvoldigoad/switchmain/actions/runs/46216566620), job `141201927301`, remains the already-verified 97/97 step baseline; do not rerun it absent regression. The targeted workflows exclude their analyzer/test pairs from the broad foundation lane.
 
@@ -95,3 +95,15 @@ The first targeted run `46249049375` / job `141302800117` failed at the static p
 - Release-flag guard run `46254944498`, job `141321361495`: COMPLETED SUCCESS; raw log inspected; all three release flags remain false.
 - Next: resume only the 7 exhausted windows (six at `0xc14228`, one at `0xcd6678`) with 4096 states and trace the 39 outgoing edges to `0xc1422c`, `0xc14254`, `0xc1425c`, `0xc14268`, `0xc1427c`. Do not rerun the 35 complete windows or previous PASS scans.
 - Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`; no hook, Uzuy or gameplay test.
+
+
+## 2026-11-29 — FileLoad liveness-aware exhausted-window merge (VERIFIED_STATIC_CI_ONLY)
+
+- Code commit `bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd`, parent `215211642bbed1755e17d9aba52ad433a41b73db`; analyzer source blob `c63d77336cbb50bd7396e26ecad8318cd05105ec`; corrected regression test blob `4fcb114d73357f7a54a802f9403167e7288dd62b`. Existing workflow blob `32368fe9ecbcfc7038cf8dbff993a4416e691150` already compiles/runs the tests and authenticates parent artifacts; no workflow change was needed.
+- The first push `215211642bbed1755e17d9aba52ad433a41b73db` failed before exact-main analysis because its synthetic positive fixture used an 8-state cap for 9 reachable PCs and ended with an open zero-word boundary. Raw log from run `46261426104`/job `141341781697` was inspected. The regression now closes the CFG with RET at 0x2c, uses the exact 9-state positive cap, requires the 8-state negative cap to fail closed, and asserts distinct live-register states are not merged.
+- Exact-main push run [46262349327](https://github.com/Anovvoldigoad/switchmain/actions/runs/46262349327), job `141344649711`, COMPLETED SUCCESS; raw job log inspected. Marker: `PINNED_FILELOAD_LIVENESS_MERGE_TEST_PASS synthetic_dead_merge 1 synthetic_live_states 2 budget_groups 3 seed_signatures 13 merged_paths 825 STATIC_ONLY`.
+- Artifact [15311130326](https://github.com/Anovvoldigoad/switchmain/actions/runs/46262349327/artifacts/15311130326): ZIP 3,478 bytes, SHA-256 `d98d80c8fa1d27fa0b2ee05df85877a7b11406cc140d8f2178df41710c838712`; JSON 10,077 bytes, SHA-256 `ebe23e1610798e508f47c7c8f0134830fe78ecba80325674e73633831cb3d9cc`.
+- Source SHA-256s: analyzer `44e70c61cb4b751737fa827a8f3bf78e0cdd5092d6c1ddd9ce142489e99521c2`; test `bbc80ec695ae1c6f56451e71973d8a2b1fcdc0592f34ae3a3119cb5ab2ce461a`; workflow `c39c44441ab726ec2fcdc44bee9aab5ffaa5da3ac660daa7afa1455ffbcf701d`; original main `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Metrics: 3 groups / 13 seed signatures; 8,260 visited states; 1,633 liveness-state merges; 825 equivalent branch histories merged; 867 dead-register facts pruned. One group completed (0xcd6678, 68 states); two remain capped at 4,096 (0xc14228 and 0xc1422c, six signatures each). Across these bounded windows: zero direct table reads/writes/indexed candidates, loaded aliases, ambiguous pointer loads or out-of-window edges. The completed 0xcd6678 group has two opaque barriers: direct BL 0xcd6694 -> 0xd53ed8 and indirect BLR at 0xcd66b8. No call target was followed.
+- This is host/static exact-main evidence only. It is not a complete table-writer census, function identity, native consumer ABI, ownership/lifecycle, callback, lock/unlock, async, rollback/unbind/destructor, archive precedence, emulated ARM64, Uzuy or gameplay proof. No hook and no original-main modification.
+- Next: export and test deterministic state-budget frontiers for only 0xc14228 and 0xc1422c; do not rerun the completed 0xcd6678 group or previous PASS windows. Preserve all three release flags as false.
