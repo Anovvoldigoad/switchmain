@@ -142,9 +142,19 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
         _digest(parent_slice.get("window_sha256"), "Parent window hash")
         _digest(parent_slice.get("seed_state_sha256"), "Parent seed-state hash")
         signature = _digest(row.get("source_signature_sha256"), "Parent source signature")
+        branch_sites = row.get("branch_sites")
+        if (not isinstance(branch_sites, list)
+                or any(not isinstance(site, str) for site in branch_sites)):
+            raise ValueError("Budget-window parent branch path is malformed")
+        for site in branch_sites:
+            _address_in_text(site, "Budget-window parent branch site", text_size)
+        known = row.get("register_state")
+        if not isinstance(known, dict):
+            raise ValueError("Budget-window register state is malformed")
+
         canonical_seed = json.dumps({
             "target": hex(target),
-            "register_state": row.get("register_state"),
+            "register_state": known,
             "branch_sites": branch_sites,
         }, sort_keys=True, separators=(",", ":")).encode("utf-8")
         if hashlib.sha256(canonical_seed).hexdigest() != signature:
@@ -153,17 +163,8 @@ def resume_budget_exhausted_slices(text, stateful_slices, pointer_cells,
             raise ValueError("Duplicate budget-window source signature")
         signatures.add(signature)
 
-        branch_sites = row.get("branch_sites")
-        if (not isinstance(branch_sites, list)
-                or any(not isinstance(site, str) for site in branch_sites)):
-            raise ValueError("Budget-window parent branch path is malformed")
-        for site in branch_sites:
-            _address_in_text(site, "Budget-window parent branch site", text_size)
         _validate_ancestor_rows(row.get("ancestor_edges"),
                                 row.get("root_reference_sites"), text_size)
-        known = row.get("register_state")
-        if not isinstance(known, dict):
-            raise ValueError("Budget-window register state is malformed")
 
         resumed = _bounded_branch_state_slice(
             text,

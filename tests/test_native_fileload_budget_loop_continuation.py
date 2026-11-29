@@ -167,6 +167,48 @@ def synthetic_next_generation():
     assert len(report["stateful_slices"][0]["ancestor_edges"]) == 1
 
 
+def synthetic_branch_path_signature():
+    code = synthetic_branch_diamond()
+    row = budget_row(code)
+    row["branch_sites"] = ["0x4", "0x8"]
+    row["source_signature_sha256"] = hashlib.sha256(json.dumps({
+        "target": row["target"],
+        "register_state": row["register_state"],
+        "branch_sites": row["branch_sites"],
+    }, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    report = resume_budget_exhausted_slices(code, [row], {}, max_states=4096)
+    selected = report["windows"][0]
+    assert selected["serialized_source_signature_verified"] is True
+    assert selected["source_signature_sha256"] == row["source_signature_sha256"]
+
+    malformed = dict(row)
+    malformed["branch_sites"] = "0x4"
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "non-list serialized branch path",
+    )
+    malformed = dict(row)
+    del malformed["branch_sites"]
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "missing serialized branch path",
+    )
+    malformed = dict(row)
+    malformed["branch_sites"] = ["0x1000"]
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "out-of-window serialized branch site",
+    )
+    malformed = dict(row)
+    malformed["branch_sites"] = ["0x4"]
+    malformed["source_signature_sha256"] = hashlib.sha256(b"wrong branch history").hexdigest()
+    expect_reject(
+        lambda: resume_budget_exhausted_slices(code, [malformed], {}, max_states=4096),
+        "branch path not covered by canonical source signature",
+    )
+
+
 def synthetic_rejections():
     code = synthetic_branch_diamond()
     row = budget_row(code)
@@ -242,6 +284,7 @@ def synthetic_rejections():
 
 def run(main, edgegen_report, table_report, output):
     synthetic_budget_resume()
+    synthetic_branch_path_signature()
     synthetic_next_generation()
     synthetic_rejections()
 
