@@ -2057,6 +2057,9 @@ def _bounded_branch_state_slice(
                     calls[(current_pc, kind, target)] = {
                         "site": _hex(current_pc), "kind": kind,
                         "target": _hex(target) if target is not None else None,
+                        "caller_address_state": _clone_known(current_known),
+                        "register_reads": read_names,
+                        "register_writes": written_names,
                     }
                 elif kind.startswith("fallthrough_after"):
                     if target is not None and site <= target < window_end and not (target & 3):
@@ -2071,6 +2074,9 @@ def _bounded_branch_state_slice(
                     calls[(current_pc, kind, target)] = {
                         "site": _hex(current_pc), "kind": kind,
                         "target": _hex(target) if target is not None else None,
+                        "caller_address_state": _clone_known(current_known),
+                        "register_reads": read_names,
+                        "register_writes": written_names,
                     }
                 continue
             if target is None:
@@ -3403,6 +3409,7 @@ def inspect(nso):
             "pointer_page_budget_edge_followups_paths_exhaustive": (
                 pointer_page_budget_edge_followups["selected_seed_paths_exhaustive"]
             ),
+            "pointer_page_budget_callsite_address_state_captured": True,
             "pointer_page_state_budget_resolved": False,
             "direct_and_authenticated_calls_are_clobber_barriers": True,
             "non_text_file_backed_8_byte_pointer_literals_scanned": True,

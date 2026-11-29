@@ -1450,6 +1450,37 @@ def synthetic_pointer_state_third_hop():
 
 
 
+def synthetic_callsite_address_state():
+    code = bytearray(0x100)
+    put_word(code, 0x20, 0x94000010)  # BL 0x60; callee is not followed
+    put_word(code, 0x24, 0xD65F03C0)  # RET
+    initial = {
+        "x0": {
+            "address": 0x1000, "dynamic_terms": [],
+            "chain": [{"site": "0x10", "kind": "SYNTHETIC_ARGUMENT_POINTER"}],
+        },
+        "x19": {
+            "address": 0x2000, "dynamic_terms": [],
+            "chain": [{"site": "0x14", "kind": "SYNTHETIC_PRESERVED_POINTER"}],
+        },
+    }
+    report = _bounded_branch_state_slice(
+        bytes(code), 0x20, initial,
+        target_start=0x1000, target_end=0x1020,
+        window_bytes=0x20, max_states=8,
+    )
+    assert len(report["call_barriers"]) == 1
+    call = report["call_barriers"][0]
+    assert call["site"] == "0x20"
+    assert call["target"] == "0x60"
+    assert call["caller_address_state"]["x0"]["address"] == 0x1000
+    assert call["caller_address_state"]["x19"]["address"] == 0x2000
+    assert isinstance(call["register_reads"], list)
+    assert isinstance(call["register_writes"], list)
+    assert report["call_targets_followed"] is False
+    assert report["function_extent_verified"] is False
+
+
 def synthetic_pointer_page_budget_edge_followups():
     code = bytearray(0x100)
     put_word(code, 0x40, encode_str64(0, 8, 0))
@@ -1745,6 +1776,7 @@ def run(main, output):
     synthetic_pointer_state_second_hop()
     synthetic_pointer_state_third_hop()
     synthetic_pointer_page_budget_edge_followups()
+    synthetic_callsite_address_state()
 
     raw = main.read_bytes()
     report = inspect(raw)
@@ -1855,6 +1887,7 @@ def run(main, output):
     assert report["analysis_scope"]["pointer_page_budget_edge_followups_sliced"] is True
     assert report["analysis_scope"]["pointer_page_budget_edge_followups_bounded_one_additional_window"] is True
     assert report["analysis_scope"]["pointer_page_budget_edge_followups_paths_exhaustive"] is False
+    assert report["analysis_scope"]["pointer_page_budget_callsite_address_state_captured"] is True
     assert report["analysis_scope"]["all_candidate_references_selected"] is True
     assert report["analysis_scope"]["bounded_window_traces_complete"] is (
         cfg["bounded_in_window_cfg_complete"]
@@ -1989,6 +2022,20 @@ def run(main, output):
     assert budget_followups["call_barrier_count"] == len(
         budget_followups["call_barriers"]
     )
+    assert all(
+        isinstance(row["caller_address_state"], dict)
+        and isinstance(row["register_reads"], list)
+        and isinstance(row["register_writes"], list)
+        for row in budget_followups["call_barriers"]
+    )
+    assert {
+        (row["site"], row["target"]) for row in budget_followups["call_barriers"]
+    } == {
+        ("0xc1413c", "0xc16e88"),
+        ("0xc1415c", "0x12f37d0"),
+        ("0xcd6694", "0xd53ed8"),
+        ("0xcd66b8", None),
+    }
     assert budget_followups["next_hop_edge_count"] == len(
         budget_followups["next_hop_edges"]
     )
