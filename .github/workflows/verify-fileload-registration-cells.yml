@@ -1,0 +1,56 @@
+name: Verify FileLoad registration pointer cells (static only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - 'tools/portlib/native_fileload_registration_cells.py'
+      - 'tools/portlib/native_fileload_guard_state.py'
+      - 'tools/portlib/native_fileload_imports.py'
+      - 'tools/portlib/native_fileopen_import.py'
+      - 'tools/portlib/nso_profile.py'
+      - 'tests/test_native_fileload_registration_cells.py'
+      - 'tests/requirements.txt'
+      - '.github/workflows/verify-fileload-registration-cells.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned static-analysis dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: Authenticate exact original Switch v1.70 main
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' \
+            '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' \
+            'original/atmosphere/contents/0100FA10190A0000/exefs/main' \
+            | sha256sum -c -
+      - name: Run synthetic and exact-main pointer-cell regressions
+        run: |
+          set -euo pipefail
+          python -m py_compile \
+            tools/portlib/native_fileload_registration_cells.py \
+            tests/test_native_fileload_registration_cells.py
+          python tests/test_native_fileload_registration_cells.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --output fileload-registration-cells-evidence
+      - name: Hash evidence inputs
+        run: |
+          sha256sum \
+            tools/portlib/native_fileload_registration_cells.py \
+            tests/test_native_fileload_registration_cells.py \
+            fileload-registration-cells-evidence/native_fileload_registration_cells.json \
+            > fileload-registration-cells-evidence/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fileload-registration-cells
+          path: fileload-registration-cells-evidence/
+          if-no-files-found: error
