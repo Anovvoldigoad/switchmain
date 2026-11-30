@@ -121,6 +121,13 @@ def run(main, output):
     assert set(report["pointer_cells"]) == set(CELLS)
     assert report["pointer_cells"]["table_base_pointer"]["relocation"]["addend"] == 0x2161230
     assert report["pointer_cells"]["table_limit_pointer"]["relocation"]["addend"] == 0x2161230
+    target = report["relocation_target"]
+    assert target["region"] == "data_segment_tail_before_bss"
+    assert target["data_tail_bytes_before_bss"] == 4
+    assert target["candidate_first_record_extent"]["data_bytes"] == 4
+    assert target["candidate_first_record_extent"]["bss_bytes"] == 20
+    assert target["candidate_first_record_extent"]["crosses_data_bss_boundary"] is True
+    assert target["candidate_first_record_extent"]["actual_store_invocation_verified"] is False
     assert report["direct_address_scan"]["read_count"] >= 2
     assert {"0x2a4", "0x2b4"}.issubset({row["site"] for row in report["direct_address_scan"]["reads"]})
     assert report["scope"]["complete_pointer_cell_writer_census"] is False

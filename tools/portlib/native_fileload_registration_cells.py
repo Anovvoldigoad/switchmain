@@ -289,11 +289,21 @@ def inspect(nso):
         }
     bss = guard["original_main_bss"]
     bss_start, bss_end = int(bss["start"], 16), int(bss["end_exclusive"], 16)
-    if not bss_start <= EXPECTED_RELOCATION_TARGET < bss_end:
-        raise ValueError("Registration-table relocation target left original BSS")
     rows = segments(raw)
     if len(rows) != 3 or rows[0][0] != 0:
         raise ValueError("Pinned NSO text segment layout changed")
+    data_start = rows[-1][0]
+    data_end = data_start + len(rows[-1][1])
+    if data_end != bss_start or not data_start <= EXPECTED_RELOCATION_TARGET < data_end:
+        raise ValueError("Registration-table relocation target left the original data segment")
+    record_stride = helper.get("record_stride_bytes")
+    if not isinstance(record_stride, int) or record_stride != 24:
+        raise ValueError("Pinned registration record stride changed")
+    candidate_record_end = EXPECTED_RELOCATION_TARGET + record_stride
+    if candidate_record_end > bss_end:
+        raise ValueError("Candidate first record exceeds the mapped data+BSS image")
+    target_region = ("data_segment_tail_before_bss" if candidate_record_end > data_end
+                     else "data")
     text = rows[0][1]
     candidates = []
     for pc in range(0, len(text) - 3, 4):
@@ -320,8 +330,19 @@ def inspect(nso):
         "original_main_sha256": digest, "original_main_bytes": len(raw),
         "pointer_cells": cell_facts, "initial_relocation_addends_equal": True,
         "relocation_target": {
-            "address": hex(EXPECTED_RELOCATION_TARGET), "region": "bss",
+            "address": hex(EXPECTED_RELOCATION_TARGET), "region": target_region,
+            "data_segment_start": hex(data_start), "data_segment_end_exclusive": hex(data_end),
+            "data_tail_bytes_before_bss": data_end - EXPECTED_RELOCATION_TARGET,
             "bss_start": bss["start"], "bss_end_exclusive": bss["end_exclusive"],
+            "candidate_first_record_extent": {
+                "start": hex(EXPECTED_RELOCATION_TARGET),
+                "end_exclusive": hex(candidate_record_end),
+                "stride_bytes": record_stride,
+                "data_bytes": max(0, data_end - EXPECTED_RELOCATION_TARGET),
+                "bss_bytes": max(0, candidate_record_end - data_end),
+                "crosses_data_bss_boundary": candidate_record_end > data_end,
+                "actual_store_invocation_verified": False,
+            },
             "runtime_pointer_values_verified": False,
         },
         "direct_address_scan": {
