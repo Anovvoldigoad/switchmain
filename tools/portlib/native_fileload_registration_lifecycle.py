@@ -186,6 +186,82 @@ def _cleanup_observations(text, cleanup_window):
     }
 
 
+def _classify_record_extent(start, stride, field_writes, regions):
+    """Map a statically relocated record and its exact field writes to image regions."""
+    if (not isinstance(start, int) or start < 0
+            or not isinstance(stride, int) or stride <= 0
+            or not isinstance(field_writes, list) or not field_writes):
+        raise ValueError("Invalid registration record extent inputs")
+    end = start + stride
+    relevant = sorted(
+        ((name, low, high) for name, low, high in regions
+         if name in ("data", "bss") and low < end and high > start),
+        key=lambda row: (row[1], row[2], row[0]),
+    )
+    spans = []
+    cursor = start
+    for name, low, high in relevant:
+        left, right = max(start, low), min(end, high)
+        if left >= right:
+            continue
+        if left != cursor:
+            raise ValueError("Registration record image coverage has a gap or overlap")
+        spans.append({
+            "region": name, "start": _hex(left),
+            "end_exclusive": _hex(right), "bytes": right - left,
+        })
+        cursor = right
+    if cursor != end:
+        raise ValueError("Registration record extent leaves mapped data+BSS image")
+
+    fields = sorted(field_writes, key=lambda row: row.get("offset", -1))
+    field_cursor = 0
+    field_rows = []
+    for row in fields:
+        offset, width = row.get("offset"), row.get("width")
+        if (not isinstance(offset, int) or not isinstance(width, int)
+                or offset != field_cursor or width <= 0):
+            raise ValueError("Registration record fields have a gap, overlap or invalid width")
+        field_start = start + offset
+        field_end = field_start + width
+        field_spans = []
+        span_cursor = field_start
+        for name, low, high in relevant:
+            left, right = max(field_start, low), min(field_end, high)
+            if left >= right:
+                continue
+            if left != span_cursor:
+                raise ValueError("Registration field image coverage has a gap or overlap")
+            field_spans.append({
+                "region": name, "start": _hex(left),
+                "end_exclusive": _hex(right), "bytes": right - left,
+            })
+            span_cursor = right
+        if span_cursor != field_end:
+            raise ValueError("Registration field leaves mapped data+BSS image")
+        field_rows.append({
+            **row, "effective_address": _hex(field_start),
+            "end_exclusive": _hex(field_end),
+            "image_region": _classify_range(field_start, width, regions),
+            "region_spans": field_spans,
+        })
+        field_cursor += width
+    if field_cursor != stride:
+        raise ValueError("Registration record fields do not cover the complete stride")
+
+    return {
+        "start": _hex(start), "end_exclusive": _hex(end),
+        "stride_bytes": stride,
+        "image_region": _classify_range(start, stride, regions),
+        "region_spans": spans,
+        "field_writes": field_rows,
+        "fields_cover_record_exactly": True,
+        "static_relocation_addend_only": True,
+        "runtime_pointer_value_verified": False,
+        "store_invocation_or_table_population_verified": False,
+    }
+
+
 def inspect(nso):
     digest = hashlib.sha256(nso).hexdigest()
     if digest != MAIN_SHA256:
@@ -252,6 +328,16 @@ def inspect(nso):
         raise ValueError("Registration record stride changed")
     if helper_observed["atomic_counter_address"] != "0x21620d8":
         raise ValueError("Registration atomic counter address changed")
+
+    record_field_writes = [
+        {"site": "0x304", "register": "x8", "offset": 0, "width": 8},
+        {"site": "0x304", "register": "x1", "offset": 8, "width": 8},
+        {"site": "0x308", "register": "x2", "offset": 0x10, "width": 8},
+    ]
+    record_extent = _classify_record_extent(
+        base_target, helper_observed["record_stride_bytes"],
+        record_field_writes, regions,
+    )
 
     cleanup = registration["target"]
     if cleanup["address"] != _hex(code_target):
@@ -343,11 +429,8 @@ def inspect(nso):
             "record_layout": {
                 "stride_bytes": 24,
                 "index_source": "atomic counter load/increment",
-                "field_writes": [
-                    {"site": "0x304", "register": "x8", "offset": 0, "width": 8},
-                    {"site": "0x304", "register": "x1", "offset": 8, "width": 8},
-                    {"site": "0x308", "register": "x2", "offset": 0x10, "width": 8},
-                ],
+                "field_writes": record_field_writes,
+                "static_record_extent": record_extent,
                 "table_base_pointer_cell": base_cell,
                 "table_limit_pointer_cell": limit_cell,
                 "relocated_base_target": _hex(base_target),

@@ -16,6 +16,7 @@ from portlib.native_fileload_registration_lifecycle import (
     _one_relative_target,
     require_direct_branch,
     trace_bounded_window,
+    _classify_record_extent,
 )
 
 
@@ -38,7 +39,70 @@ def encode_bl(site, target):
     return 0x94000000 | ((delta >> 2) & 0x03FFFFFF)
 
 
+def synthetic_record_extent():
+    fields = [
+        {"site": "0x304", "register": "x8", "offset": 0, "width": 8},
+        {"site": "0x304", "register": "x1", "offset": 8, "width": 8},
+        {"site": "0x308", "register": "x2", "offset": 16, "width": 8},
+    ]
+    split = _classify_record_extent(
+        0x1000, 24, fields,
+        [("data", 0x1000, 0x1004), ("bss", 0x1004, 0x1100)],
+    )
+    assert split["image_region"] == "crosses_image_region_boundary"
+    assert split["region_spans"] == [
+        {"region": "data", "start": "0x1000", "end_exclusive": "0x1004", "bytes": 4},
+        {"region": "bss", "start": "0x1004", "end_exclusive": "0x1018", "bytes": 20},
+    ]
+    assert [row["image_region"] for row in split["field_writes"]] == [
+        "crosses_image_region_boundary", "bss", "bss"
+    ]
+    assert split["fields_cover_record_exactly"] is True
+    assert split["runtime_pointer_value_verified"] is False
+
+    in_data = _classify_record_extent(
+        0x1010, 24, fields,
+        [("data", 0x1000, 0x1100), ("bss", 0x1100, 0x1200)],
+    )
+    assert in_data["image_region"] == "data"
+    in_bss = _classify_record_extent(
+        0x1100, 24, fields,
+        [("data", 0x1000, 0x1100), ("bss", 0x1100, 0x1200)],
+    )
+    assert in_bss["image_region"] == "bss"
+
+    expect_reject(
+        lambda: _classify_record_extent(
+            0x1000, 24, fields,
+            [("data", 0x1000, 0x1004), ("bss", 0x1008, 0x1100)],
+        ), "record image gap",
+    )
+    expect_reject(
+        lambda: _classify_record_extent(
+            0x10F0, 24, fields,
+            [("data", 0x1000, 0x1100), ("bss", 0x1100, 0x1104)],
+        ), "record past mapped image",
+    )
+    expect_reject(
+        lambda: _classify_record_extent(
+            0x1000, 24,
+            [fields[0], {**fields[1], "offset": 16}, fields[2]],
+            [("data", 0x1000, 0x1004), ("bss", 0x1004, 0x1100)],
+        ), "record field gap",
+    )
+    expect_reject(
+        lambda: _classify_record_extent(
+            0x1000, 24,
+            [fields[0], {**fields[1], "offset": 4}, fields[2]],
+            [("data", 0x1000, 0x1004), ("bss", 0x1004, 0x1100)],
+        ), "record field overlap",
+    )
+    return {"positive": 3, "negative": 4, "boundary": 1}
+
+
 def synthetic_regressions():
+    record_extent_cases = synthetic_record_extent()
+    assert record_extent_cases == {"positive": 3, "negative": 4, "boundary": 1}
     text = bytearray(0x30)
     put_word(text, 0x10, 0xD503201F)
     put_word(text, 0x14, 0xD65F03C0)
@@ -117,6 +181,20 @@ def run(main, output):
     helper = report["registration_helper"]
     assert helper["target"] == "0x290"
     assert helper["record_layout"]["stride_bytes"] == 24
+    extent = helper["record_layout"]["static_record_extent"]
+    assert extent["start"] == "0x2161230"
+    assert extent["end_exclusive"] == "0x2161248"
+    assert extent["image_region"] == "crosses_image_region_boundary"
+    assert extent["region_spans"] == [
+        {"region": "data", "start": "0x2161230", "end_exclusive": "0x2161234", "bytes": 4},
+        {"region": "bss", "start": "0x2161234", "end_exclusive": "0x2161248", "bytes": 20},
+    ]
+    assert extent["fields_cover_record_exactly"] is True
+    assert extent["field_writes"][0]["image_region"] == "crosses_image_region_boundary"
+    assert extent["field_writes"][1]["image_region"] == "bss"
+    assert extent["field_writes"][2]["image_region"] == "bss"
+    assert extent["runtime_pointer_value_verified"] is False
+    assert extent["store_invocation_or_table_population_verified"] is False
     assert helper["record_layout"]["field_writes"] == [
         {"site": "0x304", "register": "x8", "offset": 0, "width": 8},
         {"site": "0x304", "register": "x1", "offset": 8, "width": 8},
@@ -187,7 +265,9 @@ def run(main, output):
         "helper_stride", helper["record_layout"]["stride_bytes"],
         "cleanup_slots", cleanup["cleanup_observations"]["slot_count"],
         "alternate_symbol", alternate["symbol"]["name"],
-        "NO_DESTRUCTOR_NO_ABI_NO_UZUY_CLAIM",
+        "record_regions", extent["region_spans"][0]["bytes"],
+        extent["region_spans"][1]["bytes"],
+        "NO_STORE_INVOCATION_NO_DESTRUCTOR_NO_ABI_NO_UZUY_CLAIM",
     )
 
 
