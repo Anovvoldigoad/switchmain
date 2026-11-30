@@ -279,6 +279,7 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
         register_origins_at_pointer_load = {
             name: _trace_register_at_pc(
                 by_pc, successor_map, start, end, expected_x0_def, name,
+                (initial_registers or {}).get(name),
             )
             for name in ("x9", "x22")
         }
