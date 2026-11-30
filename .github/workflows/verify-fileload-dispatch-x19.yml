@@ -1,0 +1,65 @@
+name: Verify pinned FileLoad dispatch X19 argument provenance
+
+on:
+  push:
+    branches:
+      - port/full-api-v170
+    paths:
+      - tools/portlib/native_fileload_dispatch_x19.py
+      - tests/test_native_fileload_dispatch_x19.py
+      - .github/workflows/verify-fileload-dispatch-x19.yml
+      - handoff/evidence_fileload_dispatch_x19_20261130.md
+      - handoff/checkpoint.json
+      - handoff/CONTINUE_PROMPT.txt
+      - PORT_STATUS.json
+      - PORTING_PROGRESS.md
+      - original/atmosphere/contents/0100FA10190A0000/exefs/main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned static-analysis dependencies
+        run: python -m pip install --disable-pip-version-check capstone==5.0.6 lz4==4.4.3
+      - name: Authenticate pinned original main bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
+          test -f "$MAIN"
+          test "$(stat -c %s "$MAIN")" -eq 27701509
+          echo "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  $MAIN" | sha256sum -c -
+      - name: Compile and run synthetic plus exact-main regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile tools/portlib/native_fileload_dispatch_x19.py tests/test_native_fileload_dispatch_x19.py
+          python tests/test_native_fileload_dispatch_x19.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --output fileload-dispatch-x19-evidence
+      - name: Hash evidence inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum \
+            tools/portlib/native_fileload_dispatch_x19.py \
+            tests/test_native_fileload_dispatch_x19.py \
+            .github/workflows/verify-fileload-dispatch-x19.yml \
+            original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            > fileload-dispatch-x19-evidence/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_DISPATCH_X19_STATIC_EVIDENCE
+          path: fileload-dispatch-x19-evidence/
+          if-no-files-found: error

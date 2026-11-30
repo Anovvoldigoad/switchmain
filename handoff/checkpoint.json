@@ -5883,7 +5883,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Run the still-pending deterministic FileLoad budget-frontier workflow for only the two 4096-state windows (0xc14228 and 0xc1422c, six seed signatures each). Inspect the raw job log and frontier artifact; use exact PC/live-register/branch witnesses to decide whether a deterministic subwindow split is justified. Do not rerun the completed 0xcd6678 window, the 35 completed 256-state child windows, or previous PASS scans. Keep calls opaque and all runtime/ABI flags false.",
+  "next_action": "Run the new exact-main FileLoad dispatch X19 proof workflow. Inspect its raw job log and artifact. Claim X1 at BR X2 equals helper-entry X0 only if X19 preservation passes across 0x116b7b0, 0x116d380 and 0x116b82c, and X20 preservation passes across 0x116d380. If any proof fails, keep the argument unresolved and inspect that bounded callee's exact failure path; do not use a Windows or guessed engine ABI.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -7840,7 +7840,7 @@
     },
     "next": "Prove exact stack slot save/restore for 0x120a6c8 and other X19-writing direct callees; require all-return path proof and explicit SP delta; retain barriers otherwise. Do not infer AAPCS64, pointer type, ownership or ABI."
   },
-  "latest_verified_code_commit": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
+  "latest_verified_code_commit": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "latest_verified_ci_runs": [
     {
       "name": "release_flags_docs_head",
@@ -8308,39 +8308,18 @@
     "uzuy_verified": false,
     "next": "Continue from 0x116b698 and nested 0x116b6c0 -> 0x116b7b0. Prove exact pointer/stack alias provenance for X1/X19 and each unknown store; investigate 0x12f3690/0x12f36a0 bounded control-flow exits without assuming function extent. Keep 0x116f280 -> 0x120a6c8 as a call barrier until every nested stack/alias condition is proven."
   },
-  "latest_verified_code_parent": "4f2b4d1e088038ea5bf45bfadc19ffb8799f475b",
+  "latest_verified_code_parent": "26cef3493208e2f59668c61e010eba61c08faad5",
   "latest_verified_code_ci": {
-    "workflow": "Verify pinned FileLoad guard initializer",
-    "run_id": 46306854122,
-    "job_id": 141484071781,
-    "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-    "event": "push",
-    "status": "completed",
-    "conclusion": "success",
-    "raw_job_log_inspected": true,
-    "static_marker": "PINNED_FILELOAD_GUARD_INITIALIZER_PASS guard 0x4371d98 initializer 0x12154d0 returns 2 release_same_guard False strlen_x0 0x1a9bda1 string_sha256 119d29ffaee2722d7684376adf9f8a86707a4f879c7a62b8c1519217df670ab8 string_bytes 10 crc32 0x4eb9c732 STATIC_ONLY",
-    "emulation_marker": "FILELOAD_INITIALIZER_ARM64_EMULATION_PASS cases 7 pinned_crc32 0x4eb9c732 max_loop 4096 guard_cases 2 guard_crc 0x4eb9c732 modeled_cxa_and_strlen NO_RUNTIME_BINDING_NO_ENGINE_ABI_NO_UZUY",
-    "artifact_id": 15328581493,
-    "artifact_zip_bytes": 14385,
-    "artifact_zip_sha256": "d3b3823b1bcc2e190c493c53631b19c25e2c61b78f391d0e0fe1b7db3e2e92e4",
-    "emulation_report_bytes": 20043,
-    "emulation_report_sha256": "cc03c00b55ddc1b7a7bc3dd90b053717443e9823cebe3d4559f2f72ed82177b9",
-    "source_git_blobs": {
-      "analyzer": "fdbfac9dd26b00f630f13a76ac949bc389cbf4a2",
-      "test": "a316ebe912a8caac84fb6b0e521b9ee6214a9375",
-      "evidence": "1a5a263575cc9b8af6b110a4ad93f2dde84b1406"
-    },
-    "limits": {
-      "host_static": true,
-      "modeled_arm64": true,
-      "real_import_binding": false,
-      "native_consumer_abi": false,
-      "ownership_lifecycle": false,
-      "callback_lock_async_rollback_unbind_destructor": false,
-      "archive_precedence": false,
-      "uzuy": false,
-      "gameplay": false
-    }
+    "head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+    "targeted_run_id": 46336226985,
+    "targeted_job_id": 141577079520,
+    "targeted_conclusion": "success",
+    "targeted_raw_log_inspected": true,
+    "foundation_run_id": 46336226990,
+    "foundation_job_id": 141577079467,
+    "foundation_conclusion": "success",
+    "foundation_raw_log_inspected": true,
+    "foundation_steps_completed": 97
   },
   "native_fileload_x19_recursive_proofs_20261128": {
     "state": "VERIFIED_CI_STATIC_ONLY_RECURSIVE_PROOF_TREE",
@@ -10720,91 +10699,25 @@
   },
   "next_execution": {
     "date": "2026-11-30",
-    "branch_head_before": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-    "slice": "FileLoad deterministic budget-frontier exact-main verification and evidence-driven subwindow split",
-    "state": "READY_FOR_NEXT_ENGINEERING_SLICE",
-    "code_commit": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-    "code_ci": {
-      "workflow": "Verify pinned FileLoad guard initializer",
-      "run_id": 46306854122,
-      "job_id": 141484071781,
-      "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-      "event": "push",
-      "status": "completed",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "static_marker": "PINNED_FILELOAD_GUARD_INITIALIZER_PASS guard 0x4371d98 initializer 0x12154d0 returns 2 release_same_guard False strlen_x0 0x1a9bda1 string_sha256 119d29ffaee2722d7684376adf9f8a86707a4f879c7a62b8c1519217df670ab8 string_bytes 10 crc32 0x4eb9c732 STATIC_ONLY",
-      "emulation_marker": "FILELOAD_INITIALIZER_ARM64_EMULATION_PASS cases 7 pinned_crc32 0x4eb9c732 max_loop 4096 guard_cases 2 guard_crc 0x4eb9c732 modeled_cxa_and_strlen NO_RUNTIME_BINDING_NO_ENGINE_ABI_NO_UZUY",
-      "artifact_id": 15328581493,
-      "artifact_zip_bytes": 14385,
-      "artifact_zip_sha256": "d3b3823b1bcc2e190c493c53631b19c25e2c61b78f391d0e0fe1b7db3e2e92e4",
-      "emulation_report_bytes": 20043,
-      "emulation_report_sha256": "cc03c00b55ddc1b7a7bc3dd90b053717443e9823cebe3d4559f2f72ed82177b9",
-      "source_git_blobs": {
-        "analyzer": "fdbfac9dd26b00f630f13a76ac949bc389cbf4a2",
-        "test": "a316ebe912a8caac84fb6b0e521b9ee6214a9375",
-        "evidence": "1a5a263575cc9b8af6b110a4ad93f2dde84b1406"
-      },
-      "limits": {
-        "host_static": true,
-        "modeled_arm64": true,
-        "real_import_binding": false,
-        "native_consumer_abi": false,
-        "ownership_lifecycle": false,
-        "callback_lock_async_rollback_unbind_destructor": false,
-        "archive_precedence": false,
-        "uzuy": false,
-        "gameplay": false
-      }
-    },
-    "foundation_ci": {
-      "workflow": "Verify Switch port foundation (not a gameplay release)",
-      "run_id": 46306854269,
-      "job_id": 141484072156,
-      "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-      "event": "push",
-      "status": "completed",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "artifact_id": 15328128637,
-      "artifact_bytes": 525603,
-      "artifact_zip_sha256": "2fb271eb1abf5a2620e6c45281f57d03a7476f71ba945b7deb704ce3ee05c3e8",
-      "markers": [
-        "PINNED_FILELOAD_SERVICE_WRAPPERS_EMULATED_PASS scenarios 7 status_trials 32 original wrappers executed; four leaf targets modeled NO_MUTEX_CONCURRENCY_ABI_OR_UZUY_PROOF",
-        "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS __cxa_guard_acquire __cxa_guard_release memset NO_IMPLEMENTATION_BINDING_OR_ABI",
-        "PINNED_FILELOAD_GUARD_STATE_PASS 0x43717d8 0x43717e0 explicit_bss_stores 3 registration_stride 24 NO_ABI_NO_DESTRUCTOR_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_TARGET_PASS 0x116b888 reachable 33 direct_calls 1 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_CALLEE_PASS 0x116b390 reachable 24 direct_calls 3 indirect_calls 0 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_DISPATCH_PASS targets 4 indirect_branch 0x116b3d0 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "NATIVE_PC_RAW_NINE_FAMILY_CPP_PASS 9 123 39 NO_GAMEPLAY",
-        "NATIVE_ARM64_PC_RAW_NINE_FAMILY_PASS 9 30 19 NOT_A_GAMEPLAY_RELEASE",
-        "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI",
-        "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      ],
-      "limits": {
-        "host_static": true,
-        "compiled_arm64_tests": true,
-        "emulated_arm64_service_wrappers_with_modeled_leaf_calls": true,
-        "native_consumer_abi": false,
-        "ownership_lifecycle": false,
-        "callback_destructor": false,
-        "lock_unlock_engine_semantics": false,
-        "async_rollback_unbind": false,
-        "archive_precedence": false,
-        "uzuy": false,
-        "gameplay": false
-      }
-    },
-    "next": "Run the still-pending deterministic FileLoad budget-frontier workflow for only the two 4096-state windows (0xc14228 and 0xc1422c, six seed signatures each). Inspect the raw job log and frontier artifact; use exact PC/live-register/branch witnesses to decide whether a deterministic subwindow split is justified. Do not rerun the completed 0xcd6678 window, the 35 completed 256-state child windows, or previous PASS scans. Keep calls opaque and all runtime/ABI flags false.",
+    "branch_head_before": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+    "slice": "FileLoad BR X2 dispatch argument X1 provenance via recursive register/stack preservation",
+    "state": "IMPLEMENTED_PENDING_CI",
+    "code_files": [
+      "tools/portlib/native_fileload_dispatch_x19.py",
+      "tests/test_native_fileload_dispatch_x19.py",
+      ".github/workflows/verify-fileload-dispatch-x19.yml"
+    ],
+    "evidence": "handoff/evidence_fileload_dispatch_x19_20261130.md",
     "limits": {
       "native_consumer_abi_verified": false,
+      "br_x2_target_resolved": false,
       "ownership_lifecycle_verified": false,
-      "callback_lock_async_rollback_unbind_destructor_verified": false,
+      "callback_identity_verified": false,
+      "lock_unlock_async_rollback_unbind_destructor_verified": false,
       "archive_precedence_verified": false,
-      "emulated_arm64_guard_initializer": "modeled PLT stubs only",
-      "uzuy_runtime_tested": false,
-      "gameplay_tested": false,
+      "emulated_arm64": false,
+      "uzuy": false,
+      "gameplay": false,
       "native_hook_added": false,
       "original_main_modified": false,
       "full_moddingapi": false,
@@ -11827,79 +11740,16 @@
     }
   },
   "current_head_ci": {
-    "verified_code_head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-    "fileload_guard_release_x0_transfer": {
-      "workflow": "Verify pinned FileLoad guard initializer",
-      "run_id": 46306854122,
-      "job_id": 141484071781,
-      "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-      "event": "push",
-      "status": "completed",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "static_marker": "PINNED_FILELOAD_GUARD_INITIALIZER_PASS guard 0x4371d98 initializer 0x12154d0 returns 2 release_same_guard False strlen_x0 0x1a9bda1 string_sha256 119d29ffaee2722d7684376adf9f8a86707a4f879c7a62b8c1519217df670ab8 string_bytes 10 crc32 0x4eb9c732 STATIC_ONLY",
-      "emulation_marker": "FILELOAD_INITIALIZER_ARM64_EMULATION_PASS cases 7 pinned_crc32 0x4eb9c732 max_loop 4096 guard_cases 2 guard_crc 0x4eb9c732 modeled_cxa_and_strlen NO_RUNTIME_BINDING_NO_ENGINE_ABI_NO_UZUY",
-      "artifact_id": 15328581493,
-      "artifact_zip_bytes": 14385,
-      "artifact_zip_sha256": "d3b3823b1bcc2e190c493c53631b19c25e2c61b78f391d0e0fe1b7db3e2e92e4",
-      "emulation_report_bytes": 20043,
-      "emulation_report_sha256": "cc03c00b55ddc1b7a7bc3dd90b053717443e9823cebe3d4559f2f72ed82177b9",
-      "source_git_blobs": {
-        "analyzer": "fdbfac9dd26b00f630f13a76ac949bc389cbf4a2",
-        "test": "a316ebe912a8caac84fb6b0e521b9ee6214a9375",
-        "evidence": "1a5a263575cc9b8af6b110a4ad93f2dde84b1406"
-      },
-      "limits": {
-        "host_static": true,
-        "modeled_arm64": true,
-        "real_import_binding": false,
-        "native_consumer_abi": false,
-        "ownership_lifecycle": false,
-        "callback_lock_async_rollback_unbind_destructor": false,
-        "archive_precedence": false,
-        "uzuy": false,
-        "gameplay": false
-      }
-    },
-    "foundation_ci": {
-      "workflow": "Verify Switch port foundation (not a gameplay release)",
-      "run_id": 46306854269,
-      "job_id": 141484072156,
-      "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-      "event": "push",
-      "status": "completed",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "steps_completed": 97,
-      "artifact_id": 15328128637,
-      "artifact_bytes": 525603,
-      "artifact_zip_sha256": "2fb271eb1abf5a2620e6c45281f57d03a7476f71ba945b7deb704ce3ee05c3e8",
-      "markers": [
-        "PINNED_FILELOAD_SERVICE_WRAPPERS_EMULATED_PASS scenarios 7 status_trials 32 original wrappers executed; four leaf targets modeled NO_MUTEX_CONCURRENCY_ABI_OR_UZUY_PROOF",
-        "PINNED_FILELOAD_PLT_GOT_IMPORTS_PASS __cxa_guard_acquire __cxa_guard_release memset NO_IMPLEMENTATION_BINDING_OR_ABI",
-        "PINNED_FILELOAD_GUARD_STATE_PASS 0x43717d8 0x43717e0 explicit_bss_stores 3 registration_stride 24 NO_ABI_NO_DESTRUCTOR_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_TARGET_PASS 0x116b888 reachable 33 direct_calls 1 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_CALLEE_PASS 0x116b390 reachable 24 direct_calls 3 indirect_calls 0 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "PINNED_FILELOAD_REGISTRATION_DISPATCH_PASS targets 4 indirect_branch 0x116b3d0 NO_CALLBACK_NO_DESTRUCTOR_NO_ABI_CLAIM",
-        "NATIVE_PC_RAW_NINE_FAMILY_CPP_PASS 9 123 39 NO_GAMEPLAY",
-        "NATIVE_ARM64_PC_RAW_NINE_FAMILY_PASS 9 30 19 NOT_A_GAMEPLAY_RELEASE",
-        "PINNED_FILELOAD_STACK_CENSUS_PASS 19 NO_OWNERSHIP_OR_CONSUMER_ABI",
-        "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      ],
-      "limits": {
-        "host_static": true,
-        "compiled_arm64_tests": true,
-        "emulated_arm64_service_wrappers_with_modeled_leaf_calls": true,
-        "native_consumer_abi": false,
-        "ownership_lifecycle": false,
-        "callback_destructor": false,
-        "lock_unlock_engine_semantics": false,
-        "async_rollback_unbind": false,
-        "archive_precedence": false,
-        "uzuy": false,
-        "gameplay": false
-      }
-    }
+    "head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+    "targeted_run_id": 46336226985,
+    "targeted_job_id": 141577079520,
+    "targeted_conclusion": "success",
+    "targeted_raw_log_inspected": true,
+    "foundation_run_id": 46336226990,
+    "foundation_job_id": 141577079467,
+    "foundation_conclusion": "success",
+    "foundation_raw_log_inspected": true,
+    "foundation_steps_completed": 97
   },
   "foundation_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -11940,7 +11790,7 @@
       "gameplay": false
     }
   },
-  "latest_documentation_sync_head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
+  "latest_documentation_sync_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "last_checkpoint_parent_sha": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -12069,8 +11919,8 @@
       }
     }
   },
-  "current_head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
-  "latest_evidence_head": "bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd",
+  "current_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+  "latest_evidence_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
     "implementation_commit": "dcb2e682dcfa2251ab0c140029ede8e0e701f5c2",
@@ -13350,16 +13200,16 @@
     "next": "Inspect only the two liveness-merged FileLoad windows still capped at 4096 states: resume target 0xc14228 (six seed signatures) and next-hop target 0xc1422c (six seed signatures). First add a deterministic budget-frontier export (PC, live-register/provenance signature, branch-site witness) and test its byte/state integrity; use that evidence to determine whether a safe loop-induction widening or a smaller subwindow split is justified. Do not rerun the completed 0xcd6678 window (68 states, two opaque call barriers), the 35 completed 256-state child windows, or earlier PASS scans. Do not increase the hard cap or follow calls without a falsifiable reason. Keep all runtime/ABI flags false."
   },
   "native_fileload_resume_next_hop_frontier_20261129": {
-    "state": "IMPLEMENTED_PENDING_CI",
-    "parent_head": "24ceaf65c7bbc3c4b6c3b6462103d68442a50c7e",
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "parent_head": "b6ad75d823b6285f787a586813b1a9664009f4ad",
     "source": "tools/portlib/native_fileload_table_cfg.py",
-    "source_git_blob": "26116ebadec40689f053e2cd61fd40d042e8cbfc",
+    "source_git_blob": "ea7fb3369bbfa560a86f6c9d83a3ebc52d4ca8c4",
     "analyzer": "tools/portlib/native_fileload_resume_next_hop_liveness.py",
     "analyzer_git_blob": "35345c58807ecce892992b137f38cfd09ff6874a",
     "test": "tests/test_native_fileload_resume_next_hop_liveness.py",
-    "test_git_blob": "02599d5912e319106d6df57831b07eed9792c863",
+    "test_git_blob": "57b138e2ccd1fafd1b8d24d01726542f80bdcb58",
     "workflow": ".github/workflows/verify-fileload-liveness-merge.yml",
-    "workflow_git_blob": "d6458b2000656657207b504b486a73f6b833513a",
+    "workflow_git_blob": "2eccb412aa62eb928d50f7829b882751ef3bf836",
     "evidence": "handoff/evidence_fileload_liveness_merge_20261129.md",
     "exact_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
     "parent_deep_run": 46258750012,
@@ -13373,12 +13223,62 @@
     "archive_precedence_verified": false,
     "uzuy_verified": false,
     "ci": {
-      "status": "PENDING",
-      "run_id": null,
-      "job_id": null,
-      "raw_job_log_inspected": false
+      "status": "COMPLETED_SUCCESS",
+      "event": "push",
+      "run_id": 46268571899,
+      "job_id": 141364056730,
+      "head": "9440851f9e1132486cbb51a19b2e4e3a73cd6245",
+      "raw_job_log_inspected": true,
+      "success_marker": "PINNED_FILELOAD_LIVENESS_MERGE_TEST_PASS synthetic_dead_merge 1 synthetic_live_states 2 budget_groups 3 seed_signatures 13 merged_paths 13 STATIC_ONLY"
     },
-    "next": "Run the targeted push workflow, inspect its raw job log and frontier artifact. Use the exported PCs and live-register provenance to decide whether a smaller deterministic subwindow split is justified; do not increase the 4096-state cap or infer loop induction without a falsifiable proof."
+    "next": "Frontier is complete; do not repeat these windows. Continue with FileLoad dispatch X19 preservation and then resolve the BR X2 loaded target only if original-main evidence supports it.",
+    "code_head": "9440851f9e1132486cbb51a19b2e4e3a73cd6245",
+    "table_cfg_git_blob": "dd7a800b28b670b376ff7ddbdd39c19cfcec73d9",
+    "artifact": {
+      "id": 15313066187,
+      "zip_bytes": 4202,
+      "zip_sha256": "be210aa56517c6084f65e620c4c02ccb6375e208070776999267108d9336b011",
+      "report_bytes": 16298,
+      "report_sha256": "2ce1d3336061e5725c42ac82f1079f2375cee3c5445c029c62c86ff4691e4e14",
+      "source_sha256sums_sha256": "ecfb03130eb810be67f54cb26c4ad15c737f639974304bb14948b3fac3a9efe9"
+    },
+    "metrics": {
+      "budget_group_count": 3,
+      "complete_group_count": 3,
+      "budget_exhausted_group_count": 0,
+      "reachable_state_count": 132,
+      "liveness_state_merges": 8,
+      "equivalent_branch_histories_merged": 13,
+      "liveness_pruned_register_count": 55,
+      "unknown_bound_loop_widening_count": 3,
+      "direct_table_write_candidate_count": 0,
+      "direct_table_read_candidate_count": 0,
+      "indexed_table_access_candidate_count": 0,
+      "memory_loaded_alias_count": 0,
+      "ambiguous_pointer_load_count": 0,
+      "call_barrier_count": 2,
+      "out_of_window_edge_count": 0,
+      "budget_frontier_state_count": 0,
+      "budget_frontier_queue_entry_count": 0
+    },
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_identity_or_invocation_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    }
   },
   "native_fileload_guard_release_x0_transfer_20261130": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -13484,5 +13384,142 @@
       "uzuy": false,
       "gameplay": false
     }
+  },
+  "native_fileload_atomic_release_load_time_x22_20261130": {
+    "state": "VERIFIED_STATIC_CI_ONLY",
+    "code_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+    "parent_head": "26cef3493208e2f59668c61e010eba61c08faad5",
+    "source_git_blob": "463ce4da9865f82676036f839f7ae3e31fff87cf",
+    "test_git_blob": "bfab4c1125ecae8e6edeb48501d8276019ded149",
+    "workflow_git_blob": "3e1d8b7c5cc6cb1740fa634b2359caec4e341726",
+    "source_sha256": "309bf9b87f34c77bba89bbbb0df96789f911f0001014d91a0a902a820ca29da9",
+    "test_sha256": "6a7b97ce588d1488974b6ecd50ce6dab1fcdcea708cd62b4ae0293e44b05d07b",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "observations": {
+      "pointer_load_site": "0xcd6688",
+      "pointer_load_instruction": "LDR X0,[X9,X22,LSL #3]",
+      "x22_load_time_definition": "MOV X22,XZR at 0xcd6670",
+      "x22_load_time_zero_index_proven": true,
+      "later_x22_definition_at_callsite": "ADD X22,X22,#1 at 0xcd6678",
+      "pointer_base_source": "LDR X9,[X19,#0x48] at 0xcd6684",
+      "loaded_pointer_value_verified": false,
+      "base_pointer_value_verified": false,
+      "conditional_feasibility_verified": false
+    },
+    "ci": {
+      "targeted": {
+        "event": "push",
+        "run_id": 46336226985,
+        "job_id": 141577079520,
+        "head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+        "status": "completed",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "marker": "PINNED_FILELOAD_ATOMIC_RELEASE_CALLER_TEST_PASS synthetic_positive 3 negative 7 main_sha256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9 cfg_may_reach True x0_source 0xcd6688 FLAG_ONLY_COMPARE_NO_CLOBBER_REGRESSION pointer_load_x22_states 1 zero_index_at_pointer_load True STATIC_ONLY_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY"
+      },
+      "foundation": {
+        "event": "push",
+        "run_id": 46336226990,
+        "job_id": 141577079467,
+        "head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+        "status": "completed",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "steps_completed": 97,
+        "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
+      }
+    },
+    "artifact": {
+      "id": 15340086847,
+      "name": "FILELOAD_ATOMIC_RELEASE_CALLER_STATIC_EVIDENCE",
+      "zip_bytes": 5094,
+      "zip_sha256": "fc9c2266f55bf397fe4197bcad306883042549b62b1fbb76e6ebad5d7c3810e5",
+      "report_bytes": 41227,
+      "report_sha256": "70581a82d0fdcf09bf93e6637c47579a0dd7b2437f96e5d469dae773dc640c4b",
+      "source_sha256sums_sha256": "8a0c209767daf0d919a9f31ef6ee99634a5b0d1a343b303cee998629c8cd98c7"
+    },
+    "limits": {
+      "native_consumer_abi_verified": false,
+      "object_type_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_identity_or_invocation_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Do not reinterpret the load-time zero index as a runtime pointer value or callback. Continue the separate 0x116b390 dispatch argument proof."
+  },
+  "native_fileload_dispatch_x19_20261130": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "parent_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+    "source": "tools/portlib/native_fileload_dispatch_x19.py",
+    "source_git_blob": "10ad73088ce8485e416578d18ada1af8f997bf2f",
+    "test": "tests/test_native_fileload_dispatch_x19.py",
+    "test_git_blob": "4eb6f6c0baa1128b8293701a9a4264ba97474f38",
+    "workflow": ".github/workflows/verify-fileload-dispatch-x19.yml",
+    "workflow_git_blob": "8c0e25e9c531ba4c56b1a28bbf9cf9ed53794197",
+    "evidence": "handoff/evidence_fileload_dispatch_x19_20261130.md",
+    "evidence_git_blob": "f959b9cf52af99beba646b27d9ba1c476e3a32ec",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "expected": {
+      "direct_calls": [
+        [
+          "0x116b39c",
+          "0x116b7b0"
+        ],
+        [
+          "0x116b3a4",
+          "0x116d380"
+        ],
+        [
+          "0x116b3b0",
+          "0x116b82c"
+        ]
+      ],
+      "x19_preservation_required_for": [
+        "0x116b7b0",
+        "0x116d380",
+        "0x116b82c"
+      ],
+      "x20_preservation_required_for": [
+        "0x116d380"
+      ],
+      "indirect_branch": "0x116b3d0",
+      "x1_copy": "0x116b3c0"
+    },
+    "ci": {
+      "status": "PENDING",
+      "run_id": null,
+      "job_id": null,
+      "raw_job_log_inspected": false
+    },
+    "limits": {
+      "br_x2_target_resolved": false,
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_identity_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_analyzer_test": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Run the targeted push workflow; only claim X1=helper-entry X0 if all three X19 callee proofs and the second-callee X20 proof pass."
   }
 }

@@ -1899,3 +1899,25 @@ Release-flag guard run [46254944498](https://github.com/Anovvoldigoad/switchmain
 - Upstream source refresh and exact byte layouts are recorded in handoff/evidence_fileload_initializer_arm64_20261130.md. NSC-ModManager and NSC-Toolbox 2.1.2.1 retain distinct BIN2 size calculations; UltimateStormAPI 27/28/29 remains Windows-specific PC implementation; CRI references are not treated as interchangeable offset-base specifications.
 - Flags unchanged: full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. This is not native consumer ABI, Uzuy or gameplay proof.
 - Next engineering slice: run and inspect the pending exact-main FileLoad budget-frontier workflow for only 0xc14228 and 0xc1422c. Preserve the completed 0xcd6678 and 35 child windows; do not raise the 4096-state cap without a falsifiable proof.
+
+
+## 2026-11-30 — FileLoad deterministic budget frontier completed (VERIFIED_STATIC_CI_ONLY)
+
+- The previously pending frontier workflow was run directly on push commit 9440851f9e1132486cbb51a19b2e4e3a73cd6245, job 141364056730; COMPLETED SUCCESS and the raw job log was inspected.
+- The exact-main artifact reports all 3 budget groups complete, 132 reachable states, 8 liveness-state merges, 13 equivalent branch histories merged, 55 dead-register facts pruned and 3 unknown-bound self-add backedges widened. All 3 frontier sets are empty; there are zero direct table read/write/indexed candidates, loaded aliases, ambiguous pointer loads or out-of-window edges in these bounded windows.
+- Artifact 15313066187: ZIP 4,202 bytes, SHA-256 be210aa56517c6084f65e620c4c02ccb6375e208070776999267108d9336b011; report 16,298 bytes, SHA-256 2ce1d3336061e5725c42ac82f1079f2375cee3c5445c029c62c86ff4691e4e14. Source SHA256SUMS SHA-256 ecfb03130eb810be67f54cb26c4ad15c737f639974304bb14948b3fac3a9efe9.
+- This closes the state-budget blocker only. The three loop bounds, iteration counts, call preservation, callback identity, complete writer census and native consumer ABI remain unverified. No runtime hook or game-byte modification.
+
+## 2026-11-30 — FileLoad pointer-load X22 provenance (VERIFIED_STATIC_CI_ONLY)
+
+- Current source head c101473c8e64363fc49000a494cc1a2ed4e23849 includes the atomic-release caller regression. Exact-main push run 46336226985/job 141577079520 COMPLETED SUCCESS; raw job log inspected. Marker: PINNED_FILELOAD_ATOMIC_RELEASE_CALLER_TEST_PASS ... pointer_load_x22_states 1 zero_index_at_pointer_load True STATIC_ONLY_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY.
+- At 0xcd6688 the pointer load is LDR X0,[X9,X22,LSL #3]. Its load-time X22 reaching definition is uniquely MOV X22,XZR at 0xcd6670, so the static index is zero at that load. A later ADD X22,X22,#1 at 0xcd6678 appears in the callsite snapshot; the two observations are not merged into the load-time state.
+- Artifact 15340086847: ZIP 5,094 bytes, SHA-256 fc9c2266f55bf397fe4197bcad306883042549b62b1fbb76e6ebad5d7c3810e5; report 41,227 bytes, SHA-256 70581a82d0fdcf09bf93e6637c47579a0dd7b2437f96e5d469dae773dc640c4b. Full foundation push run 46336226990/job 141577079467 completed 97/97 steps SUCCESS; raw job log inspected.
+- Loaded pointer value, X9 base pointer value, conditional feasibility and function identity remain unresolved. This is not an object/callback or ABI proof.
+
+## 2026-11-30 — FileLoad BR X2 X19 argument-provenance slice (IMPLEMENTED_PENDING_CI)
+
+- Parent HEAD c101473c8e64363fc49000a494cc1a2ed4e23849. Added tools/portlib/native_fileload_dispatch_x19.py, tests/test_native_fileload_dispatch_x19.py and .github/workflows/verify-fileload-dispatch-x19.yml.
+- The new exact-main test rechecks the three direct BL edges 0x116b39c -> 0x116b7b0, 0x116b3a4 -> 0x116d380 and 0x116b3b0 -> 0x116b82c, then asks the existing recursive register/stack analyzer to prove X19 preservation through each bounded callee. It separately checks X20 preservation across 0x116d380.
+- Falsifiable target: only if all four preservation conditions pass may the report state that X1 at 0x116b3c0 is sourced from helper-entry X0. The 0x116b3d0 BR X2 target, object type, callback/vtable identity, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence remain explicitly false.
+- CI has not run at this checkpoint. No native hook, no original-main modification, no emulated ARM64, Uzuy or gameplay claim. Keep all release flags false.

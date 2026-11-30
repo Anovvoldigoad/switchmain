@@ -117,3 +117,18 @@ The first targeted run `46249049375` / job `141302800117` failed at the static p
 - Research pins rechecked: NSC-ModManager/Toolbox 2.1.2.1; UltimateStormAPI command 27 enable, 28 disable, 29 takeover; PyCriCodecsEx, CriFsV2Lib and CriPakTools CPK sources; REA is not a CRI format spec. Full source commits, blob hashes and URLs are in handoff/evidence_fileload_initializer_arm64_20261130.md.
 - Limits: exact-main host/static plus modeled Unicorn ARM64 only; no real import binding, native engine consumer ABI, ownership/lifecycle, callbacks/destructor, lock/unlock engine semantics, async/rollback/unbind, archive precedence, Uzuy or gameplay. No hook and no main mutation.
 - Next: execute the pending deterministic budget-frontier workflow for only 0xc14228 and 0xc1422c; do not repeat the completed 0xcd6678 or 35 prior child windows. Keep all flags false.
+
+
+## CURRENT HANDOFF OVERRIDE — 2026-11-30
+
+Branch: port/full-api-v170
+Last verified branch HEAD before this slice: c101473c8e64363fc49000a494cc1a2ed4e23849
+Research pins were re-fetched: NSC-ModManager 2.1.2.1, NSC-Toolbox 2.1.2.1, UltimateStormAPI MovesetPlus, PyCriCodecsEx, CriFsV2Lib, CriPakTools, REA and the pinned Switch v1.70 main. Exact pins/blob IDs and format differences are in handoff/evidence_fileload_dispatch_x19_20261130.md.
+
+The deterministic FileLoad frontier is no longer pending: run 46268571899/job 141364056730 completed SUCCESS and its raw log/artifact were inspected. All three groups completed; 132 states, 3 unknown-bound backedge widenings, zero remaining frontier rows, zero direct table read/write/indexed candidates in the bounded windows. Do not rerun these windows.
+
+The latest atomic-release caller proof at 0xcd6688 also completed: run 46336226985/job 141577079520 SUCCESS. X22 is statically zero at the pointer load from MOV X22,XZR at 0xcd6670; a later ADD at 0xcd6678 is a separate callsite state. This does not resolve the loaded pointer value or ABI.
+
+CURRENT SLICE: run .github/workflows/verify-fileload-dispatch-x19.yml on the current branch. It validates exact words and recursively proves X19 preservation across 0x116b7b0, 0x116d380 and 0x116b82c, plus X20 across 0x116d380. Inspect the raw job log and evidence artifact. Claim only X1=helper-entry X0 if every required proof passes. If any fails, preserve the unresolved result and inspect that exact callee; do not infer callback/vtable identity from BR X2.
+
+Invariants: original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9; Sakura aura107 and Event236 marker 0x4E53 +0x2A plus unmarked Event236 preserved; full_moddingapi=false, ready_for_gameplay_test=false, emulator_tested=false. No runtime hook until ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor and archive precedence are proven. No Uzuy/gameplay claim.
