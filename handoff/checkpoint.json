@@ -5883,7 +5883,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Run verify-fileload-registration-arm64.yml for the corrected X0→X8 emulator, then inspect its raw job log and artifact. The exact helper word at 0x290 is e80300aa (MOV X8,X0); do not seed X8 as the source. Keep synthetic pointer cells and all runtime/ABI/Uzuy flags false.",
+  "next_action": "Run verify-fileload-rela-capacity-model.yml for the conditional RELATIVE relocation model, then verify release flags. The current FileLoad X19 proof is partial, not pending: 2/3 X19 subproofs pass; helper 0x290 is conditionally bypassed under the Switch reference relocation formula, while the exact game loader and runtime cell mutation remain unverified.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -10710,15 +10710,15 @@
   },
   "next_execution": {
     "date": "2026-11-30",
-    "branch_head_before": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
-    "slice": "Correct exact-main FileLoad helper argument seeding and add boundary regressions",
+    "branch_head_before": "809b5cf952fc552ce904255ba08d630a0ef7895c",
+    "slice": "Conditionally resolve the FileLoad helper 0x290 unknown-memory alias stores using exact-main RELA cells and a pinned Switch reference-loader formula",
     "state": "IMPLEMENTED_PENDING_CI",
     "code_commit": null,
-    "code_parent": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "code_parent": "809b5cf952fc552ce904255ba08d630a0ef7895c",
     "targeted_ci": null,
-    "foundation_ci": null,
     "release_flags_ci": null,
-    "next": "Inspect targeted, foundation and release-flag push runs from the direct Actions runs API; read raw job logs and artifact. Do not claim runtime ABI or Uzuy."
+    "foundation_ci": "NOT_TRIGGERED_BY_PATH_FILTER",
+    "next": "Inspect direct push workflow runs and raw logs. Do not claim target game loader semantics, runtime pointers, full X19, native consumer ABI, or Uzuy."
   },
   "native_fileload_derived_register_widening_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -11735,34 +11735,26 @@
     }
   },
   "current_head_ci": {
-    "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "head": "809b5cf952fc552ce904255ba08d630a0ef7895c",
     "targeted": {
-      "workflow": "Verify pinned FileLoad registration helper ARM64 emulation",
-      "run_id": 46367749254,
-      "job_id": 141677279011,
-      "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
-      "event": "push",
+      "workflow": "Verify pinned FileLoad registration capacity pointer cells",
+      "run_id": 46388794446,
+      "job_id": 141745750782,
       "status": "completed",
-      "conclusion": "failure",
+      "conclusion": "success",
       "raw_job_log_inspected": true,
-      "failing_step": "Emulate the exact registration helper bytes",
-      "failure": "Capacity-1 reservation did not write the exact 24-byte record",
-      "root_cause": "The exact helper entry at 0x290 is MOV X8,X0 (word e80300aa); the emulator seeded X8 but left X0 zero, so the first instruction overwrote the synthetic code pointer.",
-      "fixed_in_parent_commit": false
+      "artifact_id": 15362081968,
+      "marker": "PINNED_FILELOAD_CAPACITY_CELL_SCAN_PASS same_rela_addend True pages 7 direct_reads 6 direct_writes 0 indexed_writes 0 bounded_complete False NO_RUNTIME_POINTER_VALUES_NO_GLOBAL_CENSUS_NO_X19_ABI_NO_UZUY"
     },
     "foundation": {
       "workflow": "Verify Switch port foundation (not a gameplay release)",
-      "run_id": 46367749161,
-      "job_id": 141677278787,
-      "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
-      "event": "push",
+      "run_id": 46388794429,
+      "job_id": 141745751205,
       "status": "completed",
       "conclusion": "success",
       "raw_job_log_inspected": true,
       "steps_completed": 97,
-      "artifact_id": 15353511603,
-      "artifact_bytes": 669793,
-      "artifact_zip_sha256": "d9005744de0263f134c7ef5ebfe131f72b45e6e0928e1d5a471500fc8196fff6",
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
       "scope": "97-step host/static/emulated-ARM64 foundation regression; not Uzuy/gameplay proof."
     }
   },
@@ -11806,7 +11798,7 @@
     }
   },
   "latest_documentation_sync_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
-  "last_checkpoint_parent_sha": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+  "last_checkpoint_parent_sha": "809b5cf952fc552ce904255ba08d630a0ef7895c",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
     "run_id": 46306854269,
@@ -11823,7 +11815,7 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
+  "latest_documentation_sync_parent": "809b5cf952fc552ce904255ba08d630a0ef7895c",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
@@ -11934,7 +11926,7 @@
       }
     }
   },
-  "current_head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+  "current_head": "809b5cf952fc552ce904255ba08d630a0ef7895c",
   "latest_evidence_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
@@ -13474,14 +13466,14 @@
     "next": "Do not reinterpret the load-time zero index as a runtime pointer value or callback. Continue the separate 0x116b390 dispatch argument proof."
   },
   "native_fileload_dispatch_x19_20261130": {
-    "state": "IMPLEMENTED_PENDING_CI",
+    "state": "VERIFIED_STATIC_CI_PARTIAL",
     "parent_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
     "source": "tools/portlib/native_fileload_dispatch_x19.py",
     "source_git_blob": "10ad73088ce8485e416578d18ada1af8f997bf2f",
     "test": "tests/test_native_fileload_dispatch_x19.py",
     "test_git_blob": "4eb6f6c0baa1128b8293701a9a4264ba97474f38",
     "workflow": ".github/workflows/verify-fileload-dispatch-x19.yml",
-    "workflow_git_blob": "8c0e25e9c531ba4c56b1a28bbf9cf9ed53794197",
+    "workflow_git_blob": "9c04b2211e60c70c330bd8ed36c06fb33a433a8d",
     "evidence": "handoff/evidence_fileload_dispatch_x19_20261130.md",
     "evidence_git_blob": "f959b9cf52af99beba646b27d9ba1c476e3a32ec",
     "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
@@ -13512,10 +13504,13 @@
       "x1_copy": "0x116b3c0"
     },
     "ci": {
-      "status": "PENDING",
-      "run_id": null,
-      "job_id": null,
-      "raw_job_log_inspected": false
+      "status": "COMPLETED_SUCCESS_PARTIAL_PROOF",
+      "run_id": 46344751096,
+      "job_id": 141604343900,
+      "head": "00649a73b00f2be816a7101705492556b5cc51d2",
+      "raw_job_log_inspected": true,
+      "marker": "PINNED_FILELOAD_DISPATCH_X19_PARTIAL_PROOF_PASS x19_proven 2 x19_unresolved 1 x1_entry_x0_proven False x20_second_callee_preserved True NO_BR_TARGET_NO_ABI_NO_OWNER_NO_LIFECYCLE_NO_UZUY",
+      "result": "Two X19 preservation subproofs and the second-callee X20 proof passed; the first callee remains unresolved because of nested guard/helper calls. X1 at 0x116b3c0 is not proven to equal helper-entry X0."
     },
     "limits": {
       "br_x2_target_resolved": false,
@@ -13535,10 +13530,10 @@
       "ready_for_gameplay_test": false,
       "emulator_tested": false
     },
-    "next": "Run the targeted push workflow; only claim X1=helper-entry X0 if all three X19 callee proofs and the second-callee X20 proof pass."
+    "next": "The helper 0x290 unknown-memory-store blocker is conditionally analyzed by the RELA-capacity model; do not promote overall X19 or X1 provenance until target loader and runtime cell mutation are proven."
   },
   "native_fileload_registration_arm64_20261130": {
-    "state": "IMPLEMENTED_PENDING_CI",
+    "state": "VERIFIED_EMULATED_ARM64_HELPER_ONLY",
     "parent_sha": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
     "source": "tools/portlib/native_fileload_registration_arm64.py",
     "test": "tests/test_native_fileload_registration_arm64.py",
@@ -13604,15 +13599,20 @@
         "scope": "97-step host/static/emulated-ARM64 foundation regression; not Uzuy/gameplay proof."
       },
       "targeted": {
-        "status": "PENDING",
-        "run_id": null,
-        "job_id": null,
-        "raw_job_log_inspected": false
+        "workflow": "Verify pinned FileLoad registration helper ARM64 emulation",
+        "run_id": 46370060025,
+        "job_id": 141684576953,
+        "head": "4e48d8483cb6555f4cfde41ff1a7aec77861df5d",
+        "status": "completed",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "marker": "PINNED_FILELOAD_REGISTRATION_HELPER_ARM64_EMULATION_PASS cases 9 invalid_inputs_rejected 12 helper_sha256 c5d927285c6cc19be16737097a3a6fc78d898a0243a5dc0ad3787c5e975a6c9f post_failure_counter 3 NO_RUNTIME_POINTERS_NO_ENGINE_ABI_NO_UZUY",
+        "source_test_workflow_unchanged_on_current_head": true
       }
     },
     "limits": {
-      "host_static": false,
-      "emulated_arm64": false,
+      "host_static": true,
+      "emulated_arm64": true,
       "runtime_pointer_values_verified": false,
       "native_consumer_abi_verified": false,
       "ownership_lifecycle_verified": false,
@@ -13665,7 +13665,10 @@
         "main_commit": "244147a2a015961273b62853cc840e5cfa5b74b7",
         "raw_binary_doc_blob": "85cf12f1b60e1ebe7d68d692c1a224a4b7f7feb7"
       }
-    }
+    },
+    "source_git_blob": "982117553087d8008615efac4420a7d3ff01f226",
+    "test_git_blob": "47f59fb2e0cb917dbc96f9c44c4f1027e2703d41",
+    "workflow_git_blob": "db70feb94e22b1c69d2ec7812624f5d3c235bd7b"
   },
   "research_refresh_20261130": {
     "modmanager": {
@@ -13702,6 +13705,17 @@
     "rea": {
       "main_commit": "244147a2a015961273b62853cc840e5cfa5b74b7",
       "raw_binary_doc_blob": "85cf12f1b60e1ebe7d68d692c1a224a4b7f7feb7"
+    },
+    "atmosphere": {
+      "commit": "3e8915011e1de89f595462d929c1cc3294470896",
+      "implementation_path": "libraries/libmesosphere/source/init/kern_init_elf.cpp",
+      "implementation_blob": "a9ef3666dce8c4c403dac2882264796ef63e9f94",
+      "enum_header_path": "libraries/libmesosphere/include/mesosphere/init/kern_init_elf.hpp",
+      "enum_header_blob": "ba6eb228cb7794810455ebb0db16b5b54653a5ab",
+      "arm64_entry_path": "mesosphere/kernel_ldr/source/arch/arm64/start.s",
+      "arm64_entry_blob": "27a31472180b8fe8acaf4eb0d8bd735b6b0b7cd9",
+      "relative_relocation_formula": "*target_address = base_address + rela.GetAddend()",
+      "scope": "Switch kernel-loader reference; not the exact game NSO loader"
     }
   },
   "failed_attempt_20261130": {
@@ -13717,5 +13731,65 @@
     "failure": "Capacity-1 reservation did not write the exact 24-byte record",
     "root_cause": "The exact helper entry at 0x290 is MOV X8,X0 (word e80300aa); the emulator seeded X8 but left X0 zero, so the first instruction overwrote the synthetic code pointer.",
     "fixed_in_parent_commit": false
+  },
+  "native_fileload_rela_capacity_model_20261130": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "parent_head": "809b5cf952fc552ce904255ba08d630a0ef7895c",
+    "source": "tools/portlib/fileload_rela_capacity_model.py",
+    "source_git_blob": "7907c2dc8fdf6e9223432d4b5c91d2a78abc60ad",
+    "test": "tests/test_fileload_rela_capacity_model.py",
+    "test_git_blob": "d48addf6decc415d18ed91ba2d15046b27054c97",
+    "workflow": ".github/workflows/verify-fileload-rela-capacity-model.yml",
+    "workflow_git_blob": "fb40eff3e32a32111177e1613338af805b47356e",
+    "evidence": "handoff/evidence_fileload_rela_capacity_model_20261130.md",
+    "evidence_git_blob": "55f14e314922776cba3b717f8e2b3d9ee81b669c",
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "claims": {
+      "equal_relative_addends": "0x2161230",
+      "helper_stride_bytes": 24,
+      "preflight_branch": "b.hs 0x2d4 -> ret 0x30c",
+      "conditional_bypassed_writes": [
+        "0x2e8",
+        "0x304",
+        "0x308"
+      ],
+      "x19_helper_alias_blocker": "CONDITIONALLY_DISCHARGED"
+    },
+    "reference_loader": {
+      "repository": "Atmosphere-NX/Atmosphere",
+      "commit": "3e8915011e1de89f595462d929c1cc3294470896",
+      "formula": "base_address + rela.GetAddend()",
+      "target_game_loader_match_verified": false
+    },
+    "ci": {
+      "status": "PENDING",
+      "run_id": null,
+      "job_id": null,
+      "raw_job_log_inspected": false
+    },
+    "limits": {
+      "runtime_pointer_values_verified": false,
+      "runtime_cell_mutation_excluded": false,
+      "target_game_loader_semantics_verified": false,
+      "overall_x19_preservation_proven": false,
+      "x1_helper_entry_x0_proven": false,
+      "br_x2_target_resolved": false,
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_identity_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "emulated_arm64_tested": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Run the new targeted workflow and the release-flags guard; inspect raw job logs and artifact. If the test fails, fix only the failing proof. Keep target-loader/runtime and overall X19 claims false."
   }
 }

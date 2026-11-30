@@ -1,0 +1,59 @@
+name: Verify conditional Switch RELA capacity model for FileLoad
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - 'tools/portlib/fileload_rela_capacity_model.py'
+      - 'tests/test_fileload_rela_capacity_model.py'
+      - 'handoff/evidence_fileload_rela_capacity_model_20261130.md'
+      - '.github/workflows/verify-fileload-rela-capacity-model.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned analysis dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: Authenticate exact original Switch v1.70 main
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
+          test -f "$MAIN"
+          test "$(stat -c %s "$MAIN")" -eq 27701509
+          echo "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  $MAIN" | sha256sum -c -
+      - name: Compile and reproduce conditional RELA-capacity proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile tools/portlib/fileload_rela_capacity_model.py tests/test_fileload_rela_capacity_model.py
+          PYTHONPATH=tools python tests/test_fileload_rela_capacity_model.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --output fileload-rela-capacity-work
+      - name: Hash source, pinned main, and machine-readable report
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum \
+            tools/portlib/fileload_rela_capacity_model.py \
+            tests/test_fileload_rela_capacity_model.py \
+            handoff/evidence_fileload_rela_capacity_model_20261130.md \
+            .github/workflows/verify-fileload-rela-capacity-model.yml \
+            original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            fileload-rela-capacity-work/fileload_rela_capacity_model.json \
+            > fileload-rela-capacity-work/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_RELA_CAPACITY_MODEL_CONDITIONAL_EVIDENCE
+          path: fileload-rela-capacity-work/
+          if-no-files-found: error

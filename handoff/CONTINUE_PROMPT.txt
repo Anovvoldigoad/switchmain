@@ -143,3 +143,20 @@ Research refresh: ModManager 2.1.2.1 tag 502c38d3ee832509f9ee3951b7d3339826538fe
 The parent foundation run 46367749161/job 141677278787 completed SUCCESS (97 steps), raw log inspected, artifact 15353511603 SHA-256 d9005744de0263f134c7ef5ebfe131f72b45e6e0928e1d5a471500fc8196fff6. This does not repair the failed targeted helper run. Run the corrected targeted workflow after the code commit; inspect its raw job log and artifact, then inspect the matching foundation and release-flag runs through the direct Actions runs API. Do not infer success from badges or PR-only endpoints.
 
 Limits remain strict: pointer-cell values and competing reservation are synthetic; native consumer ABI, runtime table values, callback/vtable identity, object type, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence are unresolved. No hook, no main modification, no Uzuy/gameplay claim. Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`. Do not repeat the already-passing upstream parser, nine-family reader, factory, MovesetPlus, PRM or table-census slices without a real regression trigger.
+
+
+## CURRENT HANDOFF OVERRIDE — 2026-11-30 (FileLoad RELA capacity model)
+
+Current branch parent before this slice: \`809b5cf952fc552ce904255ba08d630a0ef7895c\`. New slice is IMPLEMENTED_PENDING_CI:
+- \`tools/portlib/fileload_rela_capacity_model.py\`
+- \`tests/test_fileload_rela_capacity_model.py\`
+- \`.github/workflows/verify-fileload-rela-capacity-model.yml\`
+- \`handoff/evidence_fileload_rela_capacity_model_20261130.md\`
+
+The exact main's base/limit DT_RELA cells 0x2143460 and 0x2143468 both carry symbol-zero R_AARCH64_RELATIVE addend 0x2161230. Atmosphere commit 3e8915011e1de89f595462d929c1cc3294470896 applies RELATIVE as base_address + addend in its Switch kernel loader. This is only a reference formula, not the game's actual NSO loader. If the game loader uses the same common-base formula and no runtime mutation occurs, the two pointers are equal, capacity is zero, and helper 0x290 takes b.hs 0x2d4 -> ret 0x30c before stores 0x2e8/0x304/0x308. This conditionally removes one nested helper's unknown stack-alias writes from the X19 analysis.
+
+Do not claim overall X19 or X1=helper-entry X0. The prior dispatch X19 run 46344751096/job 141604343900 is COMPLETED SUCCESS but PARTIAL: 2/3 X19 subproofs pass, one remains unresolved; raw log inspected. __cxa_guard_acquire/__cxa_guard_release nested effects remain unresolved. The corrected helper emulation run 46370060025/job 141684576953 passed nine cases and rejected twelve invalid inputs; it is emulated helper code, not Uzuy. The parent capacity-cell scan run 46388794446/job 141745750782 and 97-step foundation run 46388794429/job 141745751205 are completed SUCCESS with raw logs inspected.
+
+Next: run the new targeted RELA-capacity workflow on the code commit, inspect its raw job log and artifact, then run/inspect the release-flags guard triggered by PORT_STATUS. If the test fails, fix the exact failing proof. Keep target game loader semantics, runtime pointer values/mutation, overall X19, BR X2 target, native consumer ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay unresolved. Do not repeat the prior dispatch, helper-emulation, capacity-cell or 97-step foundation tests unless a changed dependency/regression requires it.
+
+Invariants: original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9; preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236; \`full_moddingapi=false\`, \`ready_for_gameplay_test=false\`, \`emulator_tested=false\`. No runtime hook until all ABI/ownership/lifecycle/callback/lock/async/rollback/unbind/destructor/archive-precedence proofs exist.
