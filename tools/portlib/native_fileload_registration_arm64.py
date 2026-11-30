@@ -18,6 +18,7 @@ STOP = BASE + 0x400
 CODE_ARG = 0x0000123456789ABC
 OBJECT_ARG = 0x000023456789ABCD
 CONTEXT_ARG = 0x00003456789ABCDE
+X8_DECOY = 0x0000DEADBEEF1234
 SENTINEL = b"\xA5" * 0x1000
 RECORD = struct.Struct("<QQQ")
 
@@ -61,7 +62,9 @@ def _run_case(text, capacity, initial_counter, context=CONTEXT_ARG,
     uc.mem_write(COUNTER, struct.pack("<Q", initial_counter))
 
     uc.reg_write(UC_ARM64_REG_SP, STACK_BASE + 0x800)
-    uc.reg_write(UC_ARM64_REG_X8, CODE_ARG)
+    # The exact entry word at 0x290 is MOV X8, X0; seed X0 and make X8 a decoy.
+    uc.reg_write(UC_ARM64_REG_X0, CODE_ARG)
+    uc.reg_write(UC_ARM64_REG_X8, X8_DECOY)
     uc.reg_write(UC_ARM64_REG_X1, OBJECT_ARG)
     uc.reg_write(UC_ARM64_REG_X2, context)
     uc.reg_write(UC_ARM64_REG_X30, STOP)
@@ -107,6 +110,31 @@ def inspect(nso):
     helper = text[HELPER_START:HELPER_END]
     if len(helper) != HELPER_END - HELPER_START:
         raise ValueError("Pinned registration helper window is truncated")
+    if helper[:4] != bytes.fromhex("e80300aa"):
+        raise ValueError("Pinned helper entry no longer copies X0 to X8")
+
+    single = _run_case(text, 1, 0)
+    single_record = single["table_after"][:RECORD.size]
+    if (single["return_u32"] != "0x00000000" or single["counter_after"] != 1
+            or single_record != RECORD.pack(CODE_ARG, OBJECT_ARG, CONTEXT_ARG)):
+        raise ValueError("One-slot success did not write the exact record at index zero")
+
+    single_full = _run_case(text, 1, 1)
+    if (single_full["return_u32"] != "0xffffffff"
+            or single_full["counter_after"] != 1 or single_full["table_changed"]):
+        raise ValueError("One-slot full boundary unexpectedly reserved or wrote")
+
+    max_capacity = _run_case(text, 64, 63)
+    max_record = max_capacity["table_after"][63 * RECORD.size:64 * RECORD.size]
+    if (max_capacity["return_u32"] != "0x00000000"
+            or max_capacity["counter_after"] != 64
+            or max_record != RECORD.pack(CODE_ARG, OBJECT_ARG, CONTEXT_ARG)):
+        raise ValueError("Capacity-64 last-slot write did not preserve all 24 bytes")
+
+    max_full = _run_case(text, 64, 64)
+    if (max_full["return_u32"] != "0xffffffff"
+            or max_full["counter_after"] != 64 or max_full["table_changed"]):
+        raise ValueError("Capacity-64 full boundary unexpectedly reserved or wrote")
 
     success = _run_case(text, 2, 1)
     success_record = success["table_after"][RECORD.size:2 * RECORD.size]
@@ -149,7 +177,41 @@ def inspect(nso):
         "helper_bytes": len(helper),
         "helper_sha256": hashlib.sha256(helper).hexdigest(),
         "emulator": "Unicorn 2.1.4",
+        "argument_transfer": {
+            "helper_entry_word_le": helper[:4].hex(),
+            "helper_entry_instruction": "mov x8, x0",
+            "synthetic_x0": "0x%016x" % CODE_ARG,
+            "initial_x8_decoy": "0x%016x" % X8_DECOY,
+            "stored_record_field_0": "0x%016x" % CODE_ARG,
+            "field_0_source": "helper-entry X0 copied to X8 at 0x290",
+        },
         "cases": {
+            "single_slot_success": {
+                "return_u32": single["return_u32"],
+                "counter_before": single["counter_before"],
+                "counter_after": single["counter_after"],
+                "record_index": 0,
+                "record_hex": single_record.hex(),
+            },
+            "single_slot_full": {
+                "return_u32": single_full["return_u32"],
+                "counter_before": single_full["counter_before"],
+                "counter_after": single_full["counter_after"],
+                "record_written": single_full["table_changed"],
+            },
+            "capacity_64_last_slot_success": {
+                "return_u32": max_capacity["return_u32"],
+                "counter_before": max_capacity["counter_before"],
+                "counter_after": max_capacity["counter_after"],
+                "record_index": 63,
+                "record_hex": max_record.hex(),
+            },
+            "capacity_64_full": {
+                "return_u32": max_full["return_u32"],
+                "counter_before": max_full["counter_before"],
+                "counter_after": max_full["counter_after"],
+                "record_written": max_full["table_changed"],
+            },
             "capacity_minus_one_success": {
                 "return_u32": success["return_u32"],
                 "counter_before": success["counter_before"],

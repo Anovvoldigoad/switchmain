@@ -1921,3 +1921,13 @@ Release-flag guard run [46254944498](https://github.com/Anovvoldigoad/switchmain
 - The new exact-main test rechecks the three direct BL edges 0x116b39c -> 0x116b7b0, 0x116b3a4 -> 0x116d380 and 0x116b3b0 -> 0x116b82c, then asks the existing recursive register/stack analyzer to prove X19 preservation through each bounded callee. It separately checks X20 preservation across 0x116d380.
 - Falsifiable target: only if all four preservation conditions pass may the report state that X1 at 0x116b3c0 is sourced from helper-entry X0. The 0x116b3d0 BR X2 target, object type, callback/vtable identity, ownership/lifetime, lock/unlock, async, rollback/unbind/destructor and archive precedence remain explicitly false.
 - CI has not run at this checkpoint. No native hook, no original-main modification, no emulated ARM64, Uzuy or gameplay claim. Keep all release flags false.
+
+
+## 2026-11-30 — FileLoad registration helper X0→X8 emulation correction (pending CI)
+
+- Parent HEAD: `8e301de6854c5133b9d91146e965a58ed9e34cfc`. The preceding targeted run 46367749254/job 141677279011 failed after exact-main SHA authentication; its raw log was inspected. Root cause was the harness seeding X8 while the actual helper entry at text offset 0x290 is `MOV X8, X0` (word `e80300aa`). The prior lifecycle artifact (run 46086093686/job 140795884030, artifact 15238478983) contains this exact decoded word.
+- Corrected the emulator to seed synthetic X0, set X8 to a different decoy, and pin the helper entry word. Added single-slot and max-64-slot success/full boundaries, plus invalid input, truncated-text and original-main mutation rejection.
+- The exact 27,701,509-byte main remains Git blob `8af900db0d7003255b4ddb3cbd1289cd5a15458e`, SHA-256 `2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9`.
+- Foundation on the parent HEAD completed: run 46367749161/job 141677278787, 97 steps, SUCCESS, raw log inspected; artifact 15353511603, ZIP SHA-256 `d9005744de0263f134c7ef5ebfe131f72b45e6e0928e1d5a471500fc8196fff6`. This is regression evidence only, not Uzuy/gameplay.
+- Fresh primary-source pins and the upstream 2.1.2.1 delta are recorded in `handoff/evidence_fileload_registration_arm64_20261130.md`. Commands 27/28 existed before 2.1.2.1; command 29 takeover is new and PC-specific. ModManager and Toolbox XFBIN accessors still differ; CRI reader references do not prove game archive precedence.
+- State: IMPLEMENTED_PENDING_CI. Pointer-cell values remain synthetic. Native consumer ABI, runtime pointer values, ownership/lifetime, callback, lock/unlock, async, rollback/unbind/destructor and archive precedence remain unresolved. No hook or main modification. All release flags remain false.

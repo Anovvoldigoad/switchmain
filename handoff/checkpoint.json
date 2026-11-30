@@ -5883,7 +5883,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Run the new exact-main FileLoad dispatch X19 proof workflow. Inspect its raw job log and artifact. Claim X1 at BR X2 equals helper-entry X0 only if X19 preservation passes across 0x116b7b0, 0x116d380 and 0x116b82c, and X20 preservation passes across 0x116d380. If any proof fails, keep the argument unresolved and inspect that bounded callee's exact failure path; do not use a Windows or guessed engine ABI.",
+  "next_action": "Run verify-fileload-registration-arm64.yml for the corrected X0→X8 emulator, then inspect its raw job log and artifact. The exact helper word at 0x290 is e80300aa (MOV X8,X0); do not seed X8 as the source. Keep synthetic pointer cells and all runtime/ABI/Uzuy flags false.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -5896,8 +5896,19 @@
     "fix": "Initialize negatives before four output-alias negative tests; do not reset before other negatives",
     "ci": "PENDING"
   },
-  "latest_pending_code_commit": null,
-  "latest_pending_ci": null,
+  "latest_pending_code_commit": {
+    "parent_sha": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "slice": "Correct FileLoad helper X0→X8 input seeding and add slot-boundary regressions",
+    "state": "IMPLEMENTED_PENDING_CI",
+    "commit_sha": null
+  },
+  "latest_pending_ci": {
+    "targeted_workflow": ".github/workflows/verify-fileload-registration-arm64.yml",
+    "status": "AWAITING_PUSH",
+    "run_id": null,
+    "job_id": null,
+    "raw_job_log_inspected": false
+  },
   "crilayla_total_output_limit": {
     "status": "pending_ci",
     "parent_sha": "e4e08cc748b18d9ae8576862d1cd509a27f684b0",
@@ -10699,31 +10710,15 @@
   },
   "next_execution": {
     "date": "2026-11-30",
-    "branch_head_before": "c101473c8e64363fc49000a494cc1a2ed4e23849",
-    "slice": "FileLoad BR X2 dispatch argument X1 provenance via recursive register/stack preservation",
+    "branch_head_before": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "slice": "Correct exact-main FileLoad helper argument seeding and add boundary regressions",
     "state": "IMPLEMENTED_PENDING_CI",
-    "code_files": [
-      "tools/portlib/native_fileload_dispatch_x19.py",
-      "tests/test_native_fileload_dispatch_x19.py",
-      ".github/workflows/verify-fileload-dispatch-x19.yml"
-    ],
-    "evidence": "handoff/evidence_fileload_dispatch_x19_20261130.md",
-    "limits": {
-      "native_consumer_abi_verified": false,
-      "br_x2_target_resolved": false,
-      "ownership_lifecycle_verified": false,
-      "callback_identity_verified": false,
-      "lock_unlock_async_rollback_unbind_destructor_verified": false,
-      "archive_precedence_verified": false,
-      "emulated_arm64": false,
-      "uzuy": false,
-      "gameplay": false,
-      "native_hook_added": false,
-      "original_main_modified": false,
-      "full_moddingapi": false,
-      "ready_for_gameplay_test": false,
-      "emulator_tested": false
-    }
+    "code_commit": null,
+    "code_parent": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "targeted_ci": null,
+    "foundation_ci": null,
+    "release_flags_ci": null,
+    "next": "Inspect targeted, foundation and release-flag push runs from the direct Actions runs API; read raw job logs and artifact. Do not claim runtime ABI or Uzuy."
   },
   "native_fileload_derived_register_widening_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -11740,16 +11735,36 @@
     }
   },
   "current_head_ci": {
-    "head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
-    "targeted_run_id": 46336226985,
-    "targeted_job_id": 141577079520,
-    "targeted_conclusion": "success",
-    "targeted_raw_log_inspected": true,
-    "foundation_run_id": 46336226990,
-    "foundation_job_id": 141577079467,
-    "foundation_conclusion": "success",
-    "foundation_raw_log_inspected": true,
-    "foundation_steps_completed": 97
+    "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "targeted": {
+      "workflow": "Verify pinned FileLoad registration helper ARM64 emulation",
+      "run_id": 46367749254,
+      "job_id": 141677279011,
+      "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "raw_job_log_inspected": true,
+      "failing_step": "Emulate the exact registration helper bytes",
+      "failure": "Capacity-1 reservation did not write the exact 24-byte record",
+      "root_cause": "The exact helper entry at 0x290 is MOV X8,X0 (word e80300aa); the emulator seeded X8 but left X0 zero, so the first instruction overwrote the synthetic code pointer.",
+      "fixed_in_parent_commit": false
+    },
+    "foundation": {
+      "workflow": "Verify Switch port foundation (not a gameplay release)",
+      "run_id": 46367749161,
+      "job_id": 141677278787,
+      "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "steps_completed": 97,
+      "artifact_id": 15353511603,
+      "artifact_bytes": 669793,
+      "artifact_zip_sha256": "d9005744de0263f134c7ef5ebfe131f72b45e6e0928e1d5a471500fc8196fff6",
+      "scope": "97-step host/static/emulated-ARM64 foundation regression; not Uzuy/gameplay proof."
+    }
   },
   "foundation_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -11791,7 +11806,7 @@
     }
   },
   "latest_documentation_sync_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
-  "last_checkpoint_parent_sha": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
+  "last_checkpoint_parent_sha": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
     "run_id": 46306854269,
@@ -11919,7 +11934,7 @@
       }
     }
   },
-  "current_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
+  "current_head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
   "latest_evidence_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",
@@ -13521,5 +13536,186 @@
       "emulator_tested": false
     },
     "next": "Run the targeted push workflow; only claim X1=helper-entry X0 if all three X19 callee proofs and the second-callee X20 proof pass."
+  },
+  "native_fileload_registration_arm64_20261130": {
+    "state": "IMPLEMENTED_PENDING_CI",
+    "parent_sha": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "source": "tools/portlib/native_fileload_registration_arm64.py",
+    "test": "tests/test_native_fileload_registration_arm64.py",
+    "workflow": ".github/workflows/verify-fileload-registration-arm64.yml",
+    "original_main_git_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
+    "original_main_bytes": 27701509,
+    "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "helper": {
+      "entry": "0x290",
+      "end_exclusive": "0x318",
+      "entry_word_le": "e80300aa",
+      "entry_instruction": "MOV X8, X0",
+      "record_fields": [
+        "X0@entry -> X8@+0",
+        "X1@entry -> +8",
+        "X2@entry -> +16"
+      ],
+      "record_stride_bytes": 24
+    },
+    "tests": {
+      "cases": [
+        "single_slot_success",
+        "single_slot_full",
+        "capacity_64_last_slot_success",
+        "capacity_64_full",
+        "capacity_minus_one_success",
+        "preflight_full",
+        "zero_capacity_equal_pointers",
+        "null_context",
+        "post_reservation_race_failure"
+      ],
+      "invalid_inputs_rejected": 11,
+      "original_main_mutation_rejected": true
+    },
+    "ci": {
+      "failed_attempt": {
+        "workflow": "Verify pinned FileLoad registration helper ARM64 emulation",
+        "run_id": 46367749254,
+        "job_id": 141677279011,
+        "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "failure",
+        "raw_job_log_inspected": true,
+        "failing_step": "Emulate the exact registration helper bytes",
+        "failure": "Capacity-1 reservation did not write the exact 24-byte record",
+        "root_cause": "The exact helper entry at 0x290 is MOV X8,X0 (word e80300aa); the emulator seeded X8 but left X0 zero, so the first instruction overwrote the synthetic code pointer.",
+        "fixed_in_parent_commit": false
+      },
+      "foundation": {
+        "workflow": "Verify Switch port foundation (not a gameplay release)",
+        "run_id": 46367749161,
+        "job_id": 141677278787,
+        "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+        "event": "push",
+        "status": "completed",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "steps_completed": 97,
+        "artifact_id": 15353511603,
+        "artifact_bytes": 669793,
+        "artifact_zip_sha256": "d9005744de0263f134c7ef5ebfe131f72b45e6e0928e1d5a471500fc8196fff6",
+        "scope": "97-step host/static/emulated-ARM64 foundation regression; not Uzuy/gameplay proof."
+      },
+      "targeted": {
+        "status": "PENDING",
+        "run_id": null,
+        "job_id": null,
+        "raw_job_log_inspected": false
+      }
+    },
+    "limits": {
+      "host_static": false,
+      "emulated_arm64": false,
+      "runtime_pointer_values_verified": false,
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "callback_identity_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "research": {
+      "modmanager": {
+        "tag": "2.1.2.1",
+        "tag_commit": "502c38d3ee832509f9ee3951b7d3339826538fec",
+        "main_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
+        "parser_blob": "faf79d588fd8beb3f5761faebedd2252853b2f2b"
+      },
+      "toolbox": {
+        "tag": "2.1.2.1",
+        "tag_commit": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
+        "main_commit": "6f780cb6814f07e03c16b3e78d97dde4e4368983",
+        "parser_blob": "86c63708edf2698b5bc1c2a54c0480cce014b525"
+      },
+      "ultimate_storm_api": {
+        "main_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
+        "movesetplus_blob": "d7c5dbbebd60415f8d304321f083897658a86146",
+        "parent_commit": "1c3460573fa70b595e6bfa70e52f83f1c3f74f12",
+        "parent_blob": "e96af51210e96926a7bdaa70c44b6645f1a2b2b6",
+        "difference": "Commands 27/28 existed in parent; command 29 was added in 2.1.2.1."
+      },
+      "pycricodecsex": {
+        "commit": "e4e28137f3c9516272f2d0e34fdf83bb7e820a51",
+        "blob": "b09c4ec36c47fd5c230b2336a4bfe28a9917470c"
+      },
+      "cripaktools": {
+        "commit": "0dbd2229f7c3b519c67d65e89055fd4e610d6dca",
+        "blob": "d77b91dde91863a54ce095eb219cdb7fe29ec688"
+      },
+      "crifsv2lib": {
+        "commit": "169b001c748dfffc28c9fc14fcec269dd45e6eec",
+        "blob": "eee7ad8568c9baead7d29e1be8152d1aa0f7373f"
+      },
+      "rea": {
+        "main_commit": "244147a2a015961273b62853cc840e5cfa5b74b7",
+        "raw_binary_doc_blob": "85cf12f1b60e1ebe7d68d692c1a224a4b7f7feb7"
+      }
+    }
+  },
+  "research_refresh_20261130": {
+    "modmanager": {
+      "tag": "2.1.2.1",
+      "tag_commit": "502c38d3ee832509f9ee3951b7d3339826538fec",
+      "main_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
+      "parser_blob": "faf79d588fd8beb3f5761faebedd2252853b2f2b"
+    },
+    "toolbox": {
+      "tag": "2.1.2.1",
+      "tag_commit": "789fe96f99cdaa77f952b90b563c6e3f49b6d697",
+      "main_commit": "6f780cb6814f07e03c16b3e78d97dde4e4368983",
+      "parser_blob": "86c63708edf2698b5bc1c2a54c0480cce014b525"
+    },
+    "ultimate_storm_api": {
+      "main_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
+      "movesetplus_blob": "d7c5dbbebd60415f8d304321f083897658a86146",
+      "parent_commit": "1c3460573fa70b595e6bfa70e52f83f1c3f74f12",
+      "parent_blob": "e96af51210e96926a7bdaa70c44b6645f1a2b2b6",
+      "difference": "Commands 27/28 existed in parent; command 29 was added in 2.1.2.1."
+    },
+    "pycricodecsex": {
+      "commit": "e4e28137f3c9516272f2d0e34fdf83bb7e820a51",
+      "blob": "b09c4ec36c47fd5c230b2336a4bfe28a9917470c"
+    },
+    "cripaktools": {
+      "commit": "0dbd2229f7c3b519c67d65e89055fd4e610d6dca",
+      "blob": "d77b91dde91863a54ce095eb219cdb7fe29ec688"
+    },
+    "crifsv2lib": {
+      "commit": "169b001c748dfffc28c9fc14fcec269dd45e6eec",
+      "blob": "eee7ad8568c9baead7d29e1be8152d1aa0f7373f"
+    },
+    "rea": {
+      "main_commit": "244147a2a015961273b62853cc840e5cfa5b74b7",
+      "raw_binary_doc_blob": "85cf12f1b60e1ebe7d68d692c1a224a4b7f7feb7"
+    }
+  },
+  "failed_attempt_20261130": {
+    "workflow": "Verify pinned FileLoad registration helper ARM64 emulation",
+    "run_id": 46367749254,
+    "job_id": 141677279011,
+    "head": "8e301de6854c5133b9d91146e965a58ed9e34cfc",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "raw_job_log_inspected": true,
+    "failing_step": "Emulate the exact registration helper bytes",
+    "failure": "Capacity-1 reservation did not write the exact 24-byte record",
+    "root_cause": "The exact helper entry at 0x290 is MOV X8,X0 (word e80300aa); the emulator seeded X8 but left X0 zero, so the first instruction overwrote the synthetic code pointer.",
+    "fixed_in_parent_commit": false
   }
 }
