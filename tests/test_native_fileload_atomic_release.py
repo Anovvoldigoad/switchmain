@@ -64,10 +64,12 @@ def emulate_release_fragment(code_window, initial_count, object_base=OBJECT_BASE
     uc.mem_write(VTABLE_BASE + 8, struct.pack("<Q", dispatch_target))
     uc.reg_write(UC_ARM64_REG_X0, object_base)
     uc.reg_write(UC_ARM64_REG_X30, RETURN_STUB)
-    state = {"stop_pc": None, "steps": 0, "ldaxr_attempts": 0, "stlxr_attempts": 0}
+    state = {"stop_pc": None, "steps": 0, "ldaxr_attempts": 0, "stlxr_attempts": 0, "compare_w8": None}
 
     def on_code(emulator, address, size, user_data):
         user_data["steps"] += 1
+        if address == CALL_TARGET + 0x18:
+            user_data["compare_w8"] = emulator.reg_read(UC_ARM64_REG_X8) & 0xFFFFFFFF
         if address == CALL_TARGET + 4:
             user_data["ldaxr_attempts"] += 1
         elif address == CALL_TARGET + 12:
@@ -93,6 +95,7 @@ def emulate_release_fragment(code_window, initial_count, object_base=OBJECT_BASE
             "x9": uc.reg_read(UC_ARM64_REG_X9), "x10": uc.reg_read(UC_ARM64_REG_X10),
             "x11": uc.reg_read(UC_ARM64_REG_X11),
         },
+        "compare_w8": state["compare_w8"],
         "ldaxr_attempts": state["ldaxr_attempts"],
         "stlxr_attempts": state["stlxr_attempts"],
         "executed_instructions": state["steps"],
@@ -106,16 +109,19 @@ def synthetic_positive_and_boundary_cases():
     assert proof["bytes"] == RELEASE_BYTES and len(proof["instruction_words"]) == 12
     more_than_one = emulate_release_fragment(code, 2)
     assert more_than_one["final_count"] == 1 and more_than_one["stop_pc"] == hex(RETURN_PC)
+    assert more_than_one["compare_w8"] == 2
     assert more_than_one["registers"]["x8"] == 2
     assert more_than_one["registers"]["x10"] == 1
     assert more_than_one["registers"]["x11"] == 0
     assert more_than_one["ldaxr_attempts"] == 1 and more_than_one["stlxr_attempts"] == 1
     last_candidate = emulate_release_fragment(code, 1)
     assert last_candidate["final_count"] == 0 and last_candidate["stop_pc"] == hex(DISPATCH_STUB)
-    assert last_candidate["registers"]["x8"] == 1
+    assert last_candidate["compare_w8"] == 1
+    assert last_candidate["registers"]["x8"] == VTABLE_BASE
     assert last_candidate["registers"]["x1"] == DISPATCH_STUB
     zero_boundary = emulate_release_fragment(code, 0)
     assert zero_boundary["final_count"] == 0xFFFFFFFF
+    assert zero_boundary["compare_w8"] == 0
     assert zero_boundary["stop_pc"] == hex(RETURN_PC)
 
 
