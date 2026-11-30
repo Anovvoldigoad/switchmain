@@ -6449,7 +6449,7 @@
     },
     "next": "Continue only new FileLoad evidence: resume the 7 budget-exhausted child windows (six target 0xc14228 branch-path signatures and one 0xcd6678 signature) with a 4096-state cap over the same 0x100-byte windows, and trace the 39 preserved outgoing edges from seed 0xc1412c to 0xc1422c/0xc14254/0xc1425c/0xc14268/0xc1427c. Validate parent artifact SHA/size and lineage; do not repeat the 35 complete windows or prior PASS scans. Keep calls as barriers and all runtime/ABI flags false."
   },
-  "latest_documentation_sync_parent": "bea7ce2b3aafa8d7b69667b8ce63869fc0f2e2fd",
+  "latest_documentation_sync_parent": "4a604842c835f1e0d10388c71768c64bd57b3a7c",
   "native_fileload_liveness_merge_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "parent_head": "215211642bbed1755e17d9aba52ad433a41b73db",
@@ -7132,5 +7132,88 @@
     "overall_x19_preservation_proven": false,
     "native_consumer_abi_verified": false,
     "uzuy_runtime_tested": false
-  }
+  },
+  "fileload_aapcs64_guard_contract": {
+    "state": "VERIFIED_STATIC_CI_ONLY_CONDITIONAL",
+    "code_commit": "4a604842c835f1e0d10388c71768c64bd57b3a7c",
+    "parent_sha": "cd356e843cf37c4156dcae7a01c3e3ddb847917e",
+    "source": {
+      "original_main_git_blob": "8af900db0d7003255b4ddb3cbd1289cd5a15458e",
+      "original_main_bytes": 27701509,
+      "original_main_sha256": "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+      "aapcs64_commit": "9f9e067e6c6a5d3c5c8326756500cdbd940b8ff7",
+      "aapcs64_blob": "ab395cd999a2708b32cdcf69a743eae0db2a5b7e",
+      "aapcs64_register_contract_line": 873
+    },
+    "imports": [
+      {
+        "callsite": "0x116b7e0",
+        "plt": "0x12f3690",
+        "got_slot": "0x2141ef8",
+        "symbol": "__cxa_guard_acquire",
+        "relocation": "R_AARCH64_JUMP_SLOT",
+        "x19_preserved_if_aapcs64_conforming": true,
+        "runtime_binding_verified": false
+      },
+      {
+        "callsite": "0x116b818",
+        "plt": "0x12f36a0",
+        "got_slot": "0x2141f00",
+        "symbol": "__cxa_guard_release",
+        "relocation": "R_AARCH64_JUMP_SLOT",
+        "x19_preserved_if_aapcs64_conforming": true,
+        "runtime_binding_verified": false
+      }
+    ],
+    "dispatch": {
+      "first_callee": "0x116b7b0",
+      "local_x19_restore_all_returns": true,
+      "guard_imports_conditionally_covered": 2,
+      "machine_code_x19_proofs": 2,
+      "machine_code_x19_unresolved": 1,
+      "remaining_helper_call": "0x116b810 -> 0x290",
+      "remaining_unknown_memory_alias_writes": 3,
+      "x1_from_helper_entry_x0_proven": false,
+      "x20_second_callee_preserved": true
+    },
+    "ci": {
+      "workflow": "Verify FileLoad AAPCS64 guard-import contract supplement",
+      "run_id": 46420445028,
+      "job_id": 141853919290,
+      "head": "4a604842c835f1e0d10388c71768c64bd57b3a7c",
+      "status": "completed",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "tests_passed": 12,
+      "marker": "FILELOAD_AAPCS64_GUARD_CONTRACT_PASS conditional_imports=2 x19_machine_code_proven=2 helper_0x290_unresolved=3 x19_complete=false x1_entry_x0=false NO_RUNTIME_BINDING_NO_CONSUMER_ABI_NO_UZUY",
+      "artifact_id": 15378198696,
+      "artifact_zip_sha256": "364bdc2729807e624a75cbefabaa14c583c04c2b8d59a9a191f9dd20148f5946",
+      "report_json_sha256": "576cf1373a402a4a4e12c14c18af69df37a22317be2ce9df4514408c020d6294",
+      "report_artifact_inspected": true
+    },
+    "limits": {
+      "runtime_import_binding_verified": false,
+      "guard_implementation_body_verified": false,
+      "target_game_loader_verified": false,
+      "x19_overall_preserved": false,
+      "x1_from_helper_entry_x0_proven": false,
+      "br_x2_target_resolved": false,
+      "native_consumer_abi_verified": false,
+      "ownership_lifecycle_verified": false,
+      "lock_unlock_semantics_verified": false,
+      "async_completion_verified": false,
+      "rollback_unbind_destructor_verified": false,
+      "archive_precedence_verified": false,
+      "arm64_emulated": false,
+      "uzuy_runtime_tested": false,
+      "gameplay_tested": false,
+      "native_hook_added": false,
+      "original_main_modified": false,
+      "full_moddingapi": false,
+      "ready_for_gameplay_test": false,
+      "emulator_tested": false
+    },
+    "next": "Resolve the 0x290 alias barrier only from the exact target loader/runtime or switch to another verified vertical slice. Do not promote X19/X1 or install hooks from this conditional contract."
+  },
+  "latest_code_head": "4a604842c835f1e0d10388c71768c64bd57b3a7c"
 }

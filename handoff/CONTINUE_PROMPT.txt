@@ -183,3 +183,15 @@ Last code head: \`f9c6ae8966a528a02d76b635f411cb4d659326fd\`. Last branch metada
 - Foundation 46388794429/job 141745751205 SUCCESS, 97 steps; capacity-cell scan 46388794446/job 141745750782 SUCCESS; raw logs inspected.
 
 Do not repeat these passing slices. Next work should target the exact game NSO loader/runtime mutation for the two RELA cells or resolve the two __cxa_guard PLT effects. The RELA result remains conditional: Atmosphere's kernel-loader formula is not proof of the game's loader. Overall X19/X1, BR X2 target, object/callback identity, native consumer ABI, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay remain unresolved. Keep all release flags false and do not install a runtime hook.
+
+
+## CURRENT HANDOFF OVERRIDE — 2026-11-30 (AAPCS64 guard-import supplement CI verified)
+
+Validated code head: `4a604842c835f1e0d10388c71768c64bd57b3a7c`; parent: `cd356e843cf37c4156dcae7a01c3e3ddb847917e`.
+- New slice: conditional AAPCS64 callee-saved contract for the exact `__cxa_guard_acquire` and `__cxa_guard_release` PLT imports at `0x116b7e0` and `0x116b818`. Official AAPCS64 source pin: commit `9f9e067e6c6a5d3c5c8326756500cdbd940b8ff7`, blob `ab395cd999a2708b32cdcf69a743eae0db2a5b7e`, line 873.
+- Targeted run 46420445028/job 141853919290 COMPLETED SUCCESS; raw log and artifact 15378198696 inspected. 12 synthetic regressions and exact pinned-main analysis passed. Marker: `FILELOAD_AAPCS64_GUARD_CONTRACT_PASS conditional_imports=2 x19_machine_code_proven=2 helper_0x290_unresolved=3 x19_complete=false x1_entry_x0=false NO_RUNTIME_BINDING_NO_CONSUMER_ABI_NO_UZUY`.
+- This only means X19 is preserved if the two runtime bindings are AAPCS64-conforming. Runtime binding and implementation body are not verified.
+- Remaining nested X19 blocker: `0x116b810 -> 0x290`, three unknown memory-alias writes. Overall X19 stays partial (2/3), X1-from-entry-X0 false. BR X2 target, consumer ABI, ownership/lifecycle, callback, locks, async, rollback/unbind/destructor, archive precedence and Uzuy remain unresolved.
+- Do not repeat the 12 synthetic tests or the previous RELA model without a dependency change. Next: obtain exact target loader/runtime evidence for the 0x290 pointer-cell writes; if unavailable, switch to another source-backed feature. Never install a hook from this supplement.
+- Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`; preserve original-main SHA, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and Event236 without marker.
+- This handoff records the validated code head. Re-read the live branch ref before the next edit; documentation synchronization may add a docs-only descendant.
