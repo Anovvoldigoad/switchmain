@@ -1,0 +1,61 @@
+name: Verify pinned FileLoad atomic-release candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'tools/portlib/native_fileload_atomic_release.py'
+      - 'tests/test_native_fileload_atomic_release.py'
+      - 'fixtures/native_fileload_atomic_release_parent_fragment.json'
+      - '.github/workflows/verify-fileload-atomic-release.yml'
+      - 'handoff/evidence_fileload_atomic_release_20261130.md'
+      - 'PORT_STATUS.json'
+      - 'PORTING_PROGRESS.md'
+      - 'handoff/checkpoint.json'
+      - 'handoff/CONTINUE_PROMPT.txt'
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned AArch64 analysis/emulation dependencies
+        run: python -m pip install capstone==5.0.6 unicorn==2.1.4
+      - name: Authenticate parent call-barrier run, job and artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46216566565 --jq 'select(.head_sha == "c9042ac17769bccd3339e6126ceadaa06b43f8af" and .status == "completed" and .conclusion == "success" and .event == "push") | .id')" = "46216566565"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/runs/46216566565/jobs --jq '.jobs[] | select(.id == 141201927092 and .status == "completed" and .conclusion == "success") | .id')" = "141201927092"
+          test "$(gh api repos/Anovvoldigoad/switchmain/actions/artifacts/15291739745 --jq 'select(.expired == false and .workflow_run.id == 46216566565) | .id')" = "15291739745"
+      - name: Verify authenticated parent fragment and original-main bytes
+        run: |
+          printf '%s  %s\n' '887ebb8e27e5ef46705598f9769ad81f76dea1a9b8d8afde3f3dc18f0c339061' 'fixtures/native_fileload_atomic_release_parent_fragment.json' | sha256sum -c -
+          test "$(wc -c < fixtures/native_fileload_atomic_release_parent_fragment.json)" -eq 6357
+          printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
+          test "$(wc -c < original/atmosphere/contents/0100FA10190A0000/exefs/main)" -eq 27701509
+      - name: Compile and run synthetic, negative, boundary, exact-main and emulated-AArch64 tests
+        run: |
+          python -m py_compile tools/portlib/native_fileload_atomic_release.py tests/test_native_fileload_atomic_release.py
+          PYTHONPATH=tools python tests/test_native_fileload_atomic_release.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --parent-fragment fixtures/native_fileload_atomic_release_parent_fragment.json \
+            --output atomic-release-proof
+      - name: Hash analyzer, tests, workflow, fixture and original main
+        run: |
+          sha256sum tools/portlib/native_fileload_atomic_release.py tests/test_native_fileload_atomic_release.py .github/workflows/verify-fileload-atomic-release.yml fixtures/native_fileload_atomic_release_parent_fragment.json original/atmosphere/contents/0100FA10190A0000/exefs/main > atomic-release-proof/SOURCE_SHA256SUMS.txt
+          cat atomic-release-proof/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_ATOMIC_RELEASE_STATIC_AND_EMULATED_EVIDENCE
+          path: atomic-release-proof/
+          if-no-files-found: error

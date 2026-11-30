@@ -1,0 +1,84 @@
+{
+  "callee": {
+    "control_flow_complete_within_bounded_tail": false,
+    "direct_calls_not_walked": [],
+    "fde_coverage": {
+      "cie_offset": "0x953fd0",
+      "end_exclusive": "0xd53f08",
+      "fde_offset": "0xb0d758",
+      "fde_sha256": "7d54e05699d0d55da1bfe502bca73f1876345710569e1e814f672c0d96fefb1c",
+      "function_identity_or_extent_verified": false,
+      "range_is_unwind_coverage_not_function_identity": true,
+      "start": "0xd53ed8"
+    },
+    "indirect_terminators": ["0xd53f00"],
+    "instruction_words": [
+      {"mnemonic":"add","operands":"x9, x0, #8","pc":"0xd53ed8","word_le":"09200091"},
+      {"mnemonic":"ldaxr","operands":"w8, [x9]","pc":"0xd53edc","word_le":"28fd5f88"},
+      {"mnemonic":"sub","operands":"w10, w8, #1","pc":"0xd53ee0","word_le":"0a050051"},
+      {"mnemonic":"stlxr","operands":"w11, w10, [x9]","pc":"0xd53ee4","word_le":"2afd0b88"},
+      {"mnemonic":"cbnz","operands":"w11, #0xd53edc","pc":"0xd53ee8","word_le":"abffff35"},
+      {"mnemonic":"cbz","operands":"x0, #0xd53f04","pc":"0xd53eec","word_le":"c00000b4"},
+      {"mnemonic":"cmp","operands":"w8, #1","pc":"0xd53ef0","word_le":"1f050071"},
+      {"mnemonic":"b.ne","operands":"#0xd53f04","pc":"0xd53ef4","word_le":"81000054"},
+      {"mnemonic":"ldr","operands":"x8, [x0]","pc":"0xd53ef8","word_le":"080040f9"},
+      {"mnemonic":"ldr","operands":"x1, [x8, #8]","pc":"0xd53efc","word_le":"010540f9"},
+      {"mnemonic":"br","operands":"x1","pc":"0xd53f00","word_le":"20001fd6"},
+      {"mnemonic":"ret","operands":"","pc":"0xd53f04","word_le":"c0035fd6"}
+    ],
+    "memory_operands": [
+      {"access_size_bytes":4,"base_register":"x9","direction":"read","displacement":0,"index_register":null,"pc":"0xd53edc","width_source":"data_register_width","writeback":false},
+      {"access_size_bytes":4,"base_register":"x9","direction":"write","displacement":0,"index_register":null,"pc":"0xd53ee4","width_source":"data_register_width","writeback":false},
+      {"access_size_bytes":8,"base_register":"x0","direction":"read","displacement":0,"index_register":null,"pc":"0xd53ef8","width_source":"data_register_width","writeback":false},
+      {"access_size_bytes":8,"base_register":"x8","direction":"read","displacement":8,"index_register":null,"pc":"0xd53efc","width_source":"data_register_width","writeback":false}
+    ],
+    "reachable_words": 12,
+    "register_write_sites": {
+      "nzcv":["0xd53ef0"],"x1":["0xd53efc"],"x10":["0xd53ee0"],"x11":["0xd53ee4"],
+      "x8":["0xd53edc","0xd53ef0","0xd53ef8"],"x9":["0xd53ed8"]
+    },
+    "return_sites":["0xd53f04"],
+    "stack_memory_ops":0
+  },
+  "callsite": {
+    "caller_address_state_variant_count":2,
+    "caller_fde_coverage":{
+      "cie_offset":"0x953fd0","end_exclusive":"0xcd6704","fde_offset":"0xaff8d0",
+      "fde_sha256":"20f0434509294c615a4e5782733647c3763839e57717ac8faa0e22071cfee6ad",
+      "function_identity_or_extent_verified":false,"range_is_unwind_coverage_not_function_identity":true,
+      "start":"0xcd6368"
+    },
+    "caller_x0":{
+      "call_barrier_sites":["0xcd64c4","0xcd6564","0xcd660c","0xcd663c","0xcd6664"],
+      "definition_site":"0xcd6688","instruction":"ldr x0, [x9, x22, lsl #3]",
+      "memory_base":"x9","memory_index":"x22","memory_scale":8,
+      "runtime_value_verified":false,"status":"UNIQUE_EXPLICIT_DEFINITION_WITHIN_BOUNDED_WINDOW",
+      "window_cfg_complete":false,"word_le":"207976f8"
+    },
+    "callsite_reachability_verified":false,"kind":"call","observations":4,
+    "site":"0xcd6694","target":"0xd53ed8","word_le":"11f60194",
+    "word_sha256":"5e59d6ca7cc0e14bce1644370796123eb3324a4212d687461cfe0e11f1e1a520"
+  },
+  "evidence_kind":"authenticated_parent_call_barrier_fragment",
+  "limits":{
+    "archive_precedence":false,"async_completion":false,"callback_identity_or_invocation":false,
+    "callsite_reachability":false,"destructor_identity":false,"function_identity_or_extent":false,
+    "gameplay":false,"lock_unlock_semantics":false,"native_consumer_abi":false,
+    "object_type":false,"ownership_lifecycle":false,"rollback_unbind_destructor":false,"uzuy":false
+  },
+  "provenance":{
+    "branch":"port/full-api-v170","repository":"Anovvoldigoad/switchmain",
+    "source_analyzer_sha256":"abde848ac0e7247fb7e7b635f64444b4bf19b56765e3afed2b141214e60532c3",
+    "source_artifact_id":15291739745,
+    "source_artifact_zip_sha256":"5841f9d42c8604ae5f69ee70877a48e1cea3b5bc219d1b415948a20fd0d9a06a",
+    "source_commit":"c9042ac17769bccd3339e6126ceadaa06b43f8af",
+    "source_job_id":141201927092,"source_main_bytes":27701509,
+    "source_main_sha256":"2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9",
+    "source_report_bytes":976851,
+    "source_report_path":"native_fileload_call_barrier_targets.json",
+    "source_report_sha256":"600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e",
+    "source_run_id":46216566565,
+    "source_test_sha256":"1ba0e40812c4a01d7377bb27d33b69e3a5db4113fb563d39b9002e0750c7d1a5"
+  },
+  "schema_version":1
+}
