@@ -102,8 +102,8 @@ def synthetic_negative_cases():
         "unreachable release callsite",
     )
     expect_reject(
-        lambda: analyze_window(raw[:-4], 0x1000, callsite, 0x2000),
-        "truncated caller window",
+        lambda: analyze_window(raw[:-2], 0x1000, callsite, 0x2000),
+        "partial AArch64 word",
     )
     expect_reject(
         lambda: analyze_window(raw, 0x1002, callsite, 0x2000),

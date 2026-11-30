@@ -13,8 +13,11 @@ from .native_fileload_atomic_release import (
 )
 from .nso_profile import segments
 
-ENTRY = 0xCD6678
+ENTRY = 0xCD6368
+CALLER_END = 0xCD6704
+CALLER_FDE_SHA256 = "20f0434509294c615a4e5782733647c3763839e57717ac8faa0e22071cfee6ad"
 WINDOW_BYTES = 0x100
+MAX_WINDOW_BYTES = 0x400
 EXPECTED_X0_DEF = 0xCD6688
 EXPECTED_X0_WORD = "207976f8"
 EXPECTED_X0_INSN = "ldr x0, [x9, x22, lsl #3]"
@@ -45,8 +48,9 @@ def _decode_window(window, start):
     if not isinstance(window, (bytes, bytearray, memoryview)):
         raise ValueError("Caller window must be bytes-like")
     raw = bytes(window)
-    if len(raw) != WINDOW_BYTES or type(start) is not int or start < 0 or start & 3:
-        raise ValueError("Caller window must be an aligned 0x100-byte range")
+    if (len(raw) < 4 or len(raw) > MAX_WINDOW_BYTES or len(raw) % 4
+            or type(start) is not int or start < 0 or start & 3):
+        raise ValueError("Caller window must be aligned, complete and at most 0x400 bytes")
     decoder = Cs(CS_ARCH_ARM64, CS_MODE_LITTLE_ENDIAN)
     decoder.detail = True
     decoded = list(decoder.disasm(raw, start))
@@ -120,7 +124,7 @@ def _state_record(state):
     }
 
 
-def _trace_register_at_callsite(by_pc, successor_map, start, callsite, register):
+def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, register):
     entry_state = ("entry_unknown", None, None, None, None)
     work = deque([(start, entry_state)])
     seen = set()
@@ -152,7 +156,7 @@ def _trace_register_at_callsite(by_pc, successor_map, start, callsite, register)
             else:
                 next_state = state
         for successor in successor_map[pc]:
-            if start <= successor < start + WINDOW_BYTES:
+            if start <= successor < end:
                 work.append((successor, next_state))
     if not at_callsite:
         raise ValueError("Callsite has no bounded register-state witness for " + register)
@@ -203,9 +207,8 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
                 "site": _hex(pc), "kind": mnemonic,
                 "target_register": insn.op_str if mnemonic == "br" else None,
             })
-        successors = _successors(insn)
         successor_map[pc] = []
-        for successor in successors:
+        for successor in _successors(insn):
             if start <= successor < end:
                 successor_map[pc].append(successor)
             else:
@@ -247,14 +250,15 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
     ]
 
     register_origins = {
-        name: _trace_register_at_callsite(by_pc, successor_map, start, callsite, name)
+        name: _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, name)
         for name in ("x0", "x9", "x22")
     }
     x0 = register_origins["x0"]
     if not x0["unique_bounded_source"]:
         raise ValueError("X0 does not have one unique bounded definition at the release callsite")
     if expected_x0_def is not None and x0.get("definition_site") != _hex(expected_x0_def):
-        raise ValueError("X0 definition site differs from the pinned parent witness")
+        raise ValueError("X0 definition site differs from the pinned parent witness: "
+                         + str(x0.get("definition_site")))
     if (x0.get("definition_word_le") != EXPECTED_X0_WORD
             or x0.get("definition_instruction", "").lower() != EXPECTED_X0_INSN):
         raise ValueError("X0 source is not the pinned indexed 64-bit load")
@@ -324,14 +328,20 @@ def inspect(main_bytes, parent_fragment_bytes):
     if len(main) != MAIN_BYTES or digest != MAIN_SHA256:
         raise ValueError("Original Switch v1.70 main SHA256/size mismatch")
     parent = validate_parent_fragment(parent_fragment_bytes)
+    caller_fde = parent["callsite"]["caller_fde_coverage"]
+    if (int(caller_fde["start"], 16) != ENTRY
+            or int(caller_fde["end_exclusive"], 16) != CALLER_END
+            or caller_fde["fde_sha256"] != CALLER_FDE_SHA256
+            or caller_fde["function_identity_or_extent_verified"] is not False):
+        raise ValueError("Authenticated caller unwind-coverage bounds changed")
     image_segments = segments(main)
     if len(image_segments) != 3 or image_segments[0][0] != 0:
         raise ValueError("Pinned NSO text-segment layout changed")
     text = image_segments[0][1]
-    if ENTRY + WINDOW_BYTES > len(text):
-        raise ValueError("Pinned caller window leaves the decompressed text segment")
+    if CALLER_END > len(text):
+        raise ValueError("Pinned caller unwind-coverage range leaves the text segment")
     report = analyze_window(
-        text[ENTRY:ENTRY + WINDOW_BYTES], ENTRY, CALLSITE, CALL_TARGET, EXPECTED_X0_DEF
+        text[ENTRY:CALLER_END], ENTRY, CALLSITE, CALL_TARGET, EXPECTED_X0_DEF
     )
     if report["callsite"]["word_le"] != CALL_WORD_LE:
         raise ValueError("Original release callsite instruction word changed")
@@ -343,6 +353,12 @@ def inspect(main_bytes, parent_fragment_bytes):
     report["original_main_sha256"] = digest
     report["original_main_bytes"] = len(main)
     report["text_sha256"] = hashlib.sha256(text).hexdigest()
+    report["caller_fde_coverage"] = {
+        "start": _hex(ENTRY),
+        "end_exclusive": _hex(CALLER_END),
+        "fde_sha256": CALLER_FDE_SHA256,
+        "range_is_unwind_coverage_not_function_identity": True,
+    }
     report["parent_evidence"] = {
         "source_commit": parent["provenance"]["source_commit"],
         "source_run_id": parent["provenance"]["source_run_id"],
@@ -362,8 +378,8 @@ def run_exact(main_path, fragment_path, output):
     (output / "native_fileload_atomic_release_caller.json").write_bytes(payload)
     print(
         "PINNED_FILELOAD_ATOMIC_RELEASE_CALLER_CFG_PASS",
-        "entry", _hex(ENTRY), "callsite", _hex(CALLSITE),
-        "x0_definition", _hex(EXPECTED_X0_DEF),
+        "unwind_range", _hex(ENTRY), _hex(CALLER_END),
+        "callsite", _hex(CALLSITE), "x0_definition", _hex(EXPECTED_X0_DEF),
         "reachable_instructions", report["reachable_instruction_count"],
         "prior_calls_on_witness", len(report["callsite"]["prior_call_sites_on_witness"]),
         "STATIC_CFG_MAY_PATH_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY",
