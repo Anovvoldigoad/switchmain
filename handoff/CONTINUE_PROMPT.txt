@@ -160,3 +160,15 @@ Do not claim overall X19 or X1=helper-entry X0. The prior dispatch X19 run 46344
 Next: run the new targeted RELA-capacity workflow on the code commit, inspect its raw job log and artifact, then run/inspect the release-flags guard triggered by PORT_STATUS. If the test fails, fix the exact failing proof. Keep target game loader semantics, runtime pointer values/mutation, overall X19, BR X2 target, native consumer ABI, ownership/lifecycle, callbacks, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay unresolved. Do not repeat the prior dispatch, helper-emulation, capacity-cell or 97-step foundation tests unless a changed dependency/regression requires it.
 
 Invariants: original main SHA256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9; preserve Sakura aura107, Event236 marker 0x4E53 +0x2A and unmarked Event236; \`full_moddingapi=false\`, \`ready_for_gameplay_test=false\`, \`emulator_tested=false\`. No runtime hook until all ABI/ownership/lifecycle/callback/lock/async/rollback/unbind/destructor/archive-precedence proofs exist.
+
+
+## CURRENT HANDOFF OVERRIDE — 2026-11-30 (RELA model CI verified, conditional only)
+
+Latest code head: \`f9c6ae8966a528a02d76b635f411cb4d659326fd\`. The conditional FileLoad RELA-capacity model is VERIFIED_STATIC_CI_ONLY_CONDITIONAL:
+- Targeted run 46409518324/job 141816461767 completed SUCCESS; raw log and artifact 15373902982 were inspected.
+- Exact main SHA-256: 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9.
+- Base/limit cells 0x2143460/0x2143468 share symbol-zero R_AARCH64_RELATIVE addend 0x2161230. Under the pinned Atmosphere Switch kernel-loader reference equation base+addend, capacity is zero and helper 0x290 takes b.hs 0x2d4 -> ret 0x30c before stores 0x2e8/0x304/0x308. The game's exact NSO loader and runtime cell mutation are NOT verified, so this is conditional only.
+- The first CI attempt 46409388131 failed because the synthetic test passed UINT64_MAX as a positive signed capacity; raw log inspected. The test was corrected to INT64_MAX and the negative/u64 conversion boundary remains separately covered.
+- Prior dispatch X19 remains partial: run 46344751096/job 141604343900 SUCCESS, 2/3 X19 proofs, X1 source false. Registration-helper ARM64 emulation run 46370060025/job 141684576953 SUCCESS, nine cases and twelve invalid inputs; this is not Uzuy.
+- Do not repeat these tests or the parent 97-step foundation. Next work: exact target game NSO loader/runtime pointer mutation or the two unresolved __cxa_guard PLT effects. Overall X19/X1, BR X2 target, object/callback identity, native consumer ABI, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay remain unresolved.
+- Keep all release flags false and never install a runtime hook from this conditional model.

@@ -6,10 +6,10 @@
   "source_base": "78ad05e26e1aee0e0d3219e14b619bdff2d27f5d",
   "pc_mod_manager_commit": "276116ebf5ba398a867793cb02ee6c33c0927645",
   "pc_api_source_commit": "a2d0f2206f5e5ca81c87eaaecc8bc6f3cbe42bdc",
-  "implemented_this_change": "Added a source-pinned conditional RELATIVE-relocation model for FileLoad helper 0x290. It ties both exact-main DT_RELA cells (0x2143460/0x2143468) to addend 0x2161230, models the Switch reference formula base+addend, and proves the helper's b.hs preflight would return at 0x30c before writes 0x2e8/0x304/0x308 for any unsigned counter if the target loader applies that formula and cells are not mutated. This is conditional static evidence only; exact game loader, runtime pointers, overall X19/X1 provenance and ABI remain unproven.",
+  "implemented_this_change": "Verified a conditional static RELATIVE-relocation model for FileLoad helper 0x290. The exact-main DT_RELA cells 0x2143460/0x2143468 share addend 0x2161230; under the pinned Switch reference formula base+addend, the 24-byte capacity is zero and b.hs 0x2d4 returns at 0x30c before stores 0x2e8/0x304/0x308. Targeted CI run 46409518324/job 141816461767 completed SUCCESS and its raw log/artifact were inspected. The exact game loader, runtime cell mutation, overall X19/X1 provenance and consumer ABI remain unproven.",
   "blocking_gaps": [
-    "FileLoad BR X2 dispatch X1 provenance is PARTIAL, not pending: exact-main run 46344751096/job 141604343900 completed SUCCESS and its raw log was inspected; two X19 preservation subproofs pass, one remains unresolved. The unresolved nested helper call 0x116b810 -> 0x290 has three memory-write sites (0x2e8/0x304/0x308) that are now conditionally bypassed if the target applies a common-base R_AARCH64_RELATIVE formula and the cells are not mutated. Atmosphere's Switch kernel loader is only a reference implementation, not proof of the game's NSO loader; runtime pointer values/mutation remain unverified. __cxa_guard_acquire/__cxa_guard_release nested effects remain unresolved, so overall X19 and X1=helper-entry X0 are still false. BR X2 target, object type, callback, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unresolved.",
-    "The deterministic FileLoad liveness/frontier analysis is VERIFIED_STATIC_CI_ONLY: all three budget groups completed (132 states, three unknown-bound backedge widenings, zero frontier rows, zero direct table read/write/indexed candidates). This still does not constitute a complete writer census or native consumer ABI.",
+    "FileLoad BR X2 dispatch X1 argument provenance is PARTIAL, not pending: exact-main run 46344751096/job 141604343900 completed SUCCESS and raw log was inspected; two X19 preservation subproofs pass, one remains unresolved. The unresolved nested helper call 0x116b810 -> 0x290 has three memory-write sites (0x2e8/0x304/0x308) conditionally bypassed if the target applies a common-base R_AARCH64_RELATIVE formula and the cells are not mutated. Atmosphere's Switch kernel loader is only a reference implementation, not proof of the game's NSO loader; runtime pointer values/mutation remain unverified. __cxa_guard_acquire/__cxa_guard_release nested effects remain unresolved, so overall X19 and X1=helper-entry X0 are still false. BR X2 target, object type, callback, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unresolved.",
+    "FileLoad capacity-cell direct-reference scan remains bounded/incomplete: the 2026-11-30 exact-main scan found six direct reads, zero direct writes and zero indexed writes across seven sampled pointer pages, but explicitly did not close the global writer census, runtime pointer values, X19 ABI or Uzuy.",
     "FileLoad's direct BL 0x116b3b0 -> 0x116b82c has two bounded returns: 0x116b858 loads X0 from [X8,#0x28] (value unknown), while 0x116b870 writes X0=XZR and therefore takes caller CBZ X0 at 0x116b3b8 to 0x116b3e0. The first CBZ X19 at 0x116b3b4 remains opaque across calls 0x116b39c/0x116b3a4/0x116b3b0. BR X2 is only conditionally reachable on the memory-return path if X19 and loaded X0 are nonzero; BR target, object type, callback, native consumer ABI, ownership/lifetime, async teardown, rollback/unbind/destructor and archive precedence remain unverified.",
     "At FileLoad, the 0x290 helper is now byte-proven to write 24-byte records (x8/x1/x2 at 0/8/16) using an atomic counter; both relocated table pointer cells target 0x2161230. Its registered code-pointer candidate 0x116b888 walks 64 pointer slots at 0x4371800, calls 0x116b390 per slot, then clears 0x200 bytes. The static guard pair is __cxa_guard_acquire/__cxa_guard_release for 0x43717d8. Alternate tail 0x116d830 resolves to nn::mem::StandardAllocator::Free(void*) via PLT 0x12f49b0; receiver cell relocates to 0x4371a00 and X1 receives the alternate-path X19 value. Index-error path passes 'BlockManager::GetBlock break\\n' to 0x12155a0. A separately anchored static trace now reproduces one LDR at 0x45b690 and one STR at 0x45b6bc to BSS field 0x21ac4b8, but this is not a complete writer census or object identity. However BR X2 target, object type, callback/destructor identity and invocation, runtime table values, allocator binding, ownership/lifetime, lock/unlock, async completion, rollback/unbind and archive precedence remain unresolved. No runtime hook.",
     "compressed PRM repacking and full package integration still missing; legacy helper-specific character filters still require review",
@@ -224,7 +224,7 @@
     "handoff/evidence_fileload_initializer_arm64_20261130.md",
     {
       "name": "FileLoad RELA capacity model and conditional X19 helper-store bypass",
-      "state": "IMPLEMENTED_PENDING_CI",
+      "state": "VERIFIED_STATIC_CI_ONLY_CONDITIONAL",
       "parent_head": "809b5cf952fc552ce904255ba08d630a0ef7895c",
       "source": "tools/portlib/fileload_rela_capacity_model.py",
       "test": "tests/test_fileload_rela_capacity_model.py",
@@ -242,7 +242,22 @@
         "overall X19/X1 provenance unresolved",
         "native consumer ABI unresolved",
         "Uzuy/gameplay not tested"
-      ]
+      ],
+      "test_blob": "b5015f479e1c27175cf442cacfc88e112b799262",
+      "ci": {
+        "workflow": "Verify conditional Switch RELA capacity model for FileLoad",
+        "run_id": 46409518324,
+        "job_id": 141816461767,
+        "head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+        "status": "completed",
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "marker": "FILELOAD_RELA_CAPACITY_MODEL_STATIC_PASS base_addend 0x2161230 stride 24 load_bases 5 conditional_zero_capacity True bypassed_writes 3 X19_OVERALL_UNRESOLVED_TARGET_LOADER_UNVERIFIED_NO_UZUY",
+        "artifact_id": 15373902982,
+        "artifact_zip_sha256": "009b7e8ea32b6e664ed4c083cd9934e9d2a4b9bb603a1a9059a9882b659d8f3d",
+        "report_sha256": "89977471cf72c803b0f77763c2a0565baeb966c12b4fd59b5727b5958c9f0eb9"
+      },
+      "artifact_id": 15373902982
     }
   ],
   "parameter_family_coverage": {
@@ -7092,14 +7107,28 @@
     }
   },
   "native_fileload_rela_capacity_model": {
-    "state": "IMPLEMENTED_PENDING_CI",
-    "parent_head": "809b5cf952fc552ce904255ba08d630a0ef7895c",
+    "state": "VERIFIED_STATIC_CI_ONLY_CONDITIONAL",
+    "code_head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
     "source_blob": "7907c2dc8fdf6e9223432d4b5c91d2a78abc60ad",
-    "test_blob": "d48addf6decc415d18ed91ba2d15046b27054c97",
+    "test_blob": "b5015f479e1c27175cf442cacfc88e112b799262",
     "workflow_blob": "fb40eff3e32a32111177e1613338af805b47356e",
     "evidence_blob": "55f14e314922776cba3b717f8e2b3d9ee81b669c",
+    "ci": {
+      "workflow": "Verify conditional Switch RELA capacity model for FileLoad",
+      "run_id": 46409518324,
+      "job_id": 141816461767,
+      "head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+      "status": "completed",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "marker": "FILELOAD_RELA_CAPACITY_MODEL_STATIC_PASS base_addend 0x2161230 stride 24 load_bases 5 conditional_zero_capacity True bypassed_writes 3 X19_OVERALL_UNRESOLVED_TARGET_LOADER_UNVERIFIED_NO_UZUY",
+      "artifact_id": 15373902982,
+      "artifact_zip_sha256": "009b7e8ea32b6e664ed4c083cd9934e9d2a4b9bb603a1a9059a9882b659d8f3d",
+      "report_sha256": "89977471cf72c803b0f77763c2a0565baeb966c12b4fd59b5727b5958c9f0eb9"
+    },
     "target_game_loader_semantics_verified": false,
     "runtime_pointer_values_verified": false,
+    "runtime_cell_mutation_excluded": false,
     "overall_x19_preservation_proven": false,
     "native_consumer_abi_verified": false,
     "uzuy_runtime_tested": false
