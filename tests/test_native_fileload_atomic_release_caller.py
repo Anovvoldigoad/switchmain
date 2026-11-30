@@ -226,6 +226,22 @@ def run_exact(main_path, fragment_path, seed_fixture_path, output):
         for row in states
     )
     assert report["effective_x0_address"]["static_zero_index_proven_at_load"] == expected_zero
+    assert expected_zero is True
+    assert load_x22["unique_bounded_source"] is True
+    assert load_x22["definition_site"] == hex(EXPECTED_X22_DEF)
+    assert load_x22["definition_word_le"] == "f6031faa"
+    assert load_x22["definition_instruction"].lower() == "mov x22, xzr"
+    callsite_x22 = report["register_origins"]["x22"]["states"]
+    assert any(
+        row.get("site") == "0xcd6678"
+        and row.get("word_le") == "d6060091"
+        and row.get("instruction", "").lower() == "add x22, x22, #1"
+        for row in callsite_x22
+    )
+    assert branch_path["register_origins_at_pointer_load"]["x22"]["states"] == [
+        {"kind": "entry_unknown", "value_verified": False}
+    ]
+    assert branch_path["parent_observation"]["path_entry_x22_value_verified"] is False
     assert report["effective_x0_address"]["parent_observations_used_as_load_entry_state"] is False
     output.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, indent=2, sort_keys=True).encode("utf-8") + b"\n"
