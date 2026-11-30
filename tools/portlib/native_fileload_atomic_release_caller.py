@@ -140,11 +140,11 @@ def _state_record(state):
     }
 
 
-def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, register, initial_state=None):
+def _trace_register_at_pc(by_pc, successor_map, start, end, target_pc, register, initial_state=None):
     entry_state = initial_state or ("entry_unknown", None, None, None, None)
     work = deque([(start, entry_state)])
     seen = set()
-    at_callsite = set()
+    at_target = set()
     while work:
         pc, state = work.popleft()
         key = (pc, state)
@@ -153,8 +153,8 @@ def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, regi
         seen.add(key)
         if len(seen) > 4096:
             raise ValueError("Register provenance exceeded the 4096-state hard cap")
-        if pc == callsite:
-            at_callsite.add(state)
+        if pc == target_pc:
+            at_target.add(state)
             continue
         insn = by_pc[pc]
         mnemonic = insn.mnemonic.lower()
@@ -174,9 +174,9 @@ def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, regi
         for successor in successor_map[pc]:
             if start <= successor < end:
                 work.append((successor, next_state))
-    if not at_callsite:
-        raise ValueError("Callsite has no bounded register-state witness for " + register)
-    ordered = sorted(at_callsite, key=lambda row: (row[0], row[1] or -1, row[2] or ""))
+    if not at_target:
+        raise ValueError("No bounded register-state witness at " + _hex(target_pc) + " for " + register)
+    ordered = sorted(at_target, key=lambda row: (row[0], row[1] or -1, row[2] or ""))
     records = [_state_record(row) for row in ordered]
     unique = len(ordered) == 1
     result = {
@@ -266,12 +266,22 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
     ]
 
     register_origins = {
-        name: _trace_register_at_callsite(
+        name: _trace_register_at_pc(
             by_pc, successor_map, start, end, callsite, name,
             (initial_registers or {}).get(name),
         )
         for name in ("x0", "x9", "x22")
     }
+    register_origins_at_pointer_load = {}
+    if expected_x0_def is not None:
+        if expected_x0_def not in reachable:
+            raise ValueError("Pinned X0 pointer-load instruction is not reachable")
+        register_origins_at_pointer_load = {
+            name: _trace_register_at_pc(
+                by_pc, successor_map, start, end, expected_x0_def, name,
+            )
+            for name in ("x9", "x22")
+        }
     x0 = register_origins["x0"]
     if not x0["unique_bounded_source"]:
         raise ValueError("X0 does not have one unique bounded definition at the release callsite")
@@ -307,6 +317,7 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
             "x0_value_verified": False,
         },
         "register_origins": register_origins,
+        "register_origins_at_pointer_load": register_origins_at_pointer_load,
         "reachable_call_barriers": [
             row for row in calls if int(row["site"], 16) in reachable
         ],
@@ -383,46 +394,30 @@ def _validate_seed_fixture(seed):
     return seed
 
 
-def _parent_seeded_path(text, seed):
+def _parent_observed_branch_path(text, seed):
     seed_end = CALLSITE + 4
     window = text[PARENT_SEED:seed_end]
     if len(window) != seed_end - PARENT_SEED:
-        raise ValueError("Parent seed path window is truncated")
-    initial_x22 = (
-        "parent_seeded_constant", PARENT_SEED, "0",
-        "parent_state", "x22=0 in both bounded parent variants",
-    )
-    report = analyze_window(
-        window, PARENT_SEED, CALLSITE, CALL_TARGET, EXPECTED_X0_DEF,
-        {"x22": initial_x22},
-    )
+        raise ValueError("Parent branch path window is truncated")
+    report = analyze_window(window, PARENT_SEED, CALLSITE, CALL_TARGET, EXPECTED_X0_DEF)
     first = report["callsite"]["path_witness"][0]
     if first["address"] != _hex(PARENT_SEED) or first["branch_target"] != _hex(PARENT_SEED_TARGET):
-        raise ValueError("Pinned parent seed no longer branches directly to the X9 load")
+        raise ValueError("Pinned parent edge no longer branches directly to the X9 load")
     if not first["instruction"].startswith("b "):
-        raise ValueError("Pinned parent seed edge is not an unconditional B")
-    x9 = report["register_origins"]["x9"]
-    x22 = report["register_origins"]["x22"]
+        raise ValueError("Pinned parent edge is not an unconditional B")
+    x9 = report["register_origins_at_pointer_load"]["x9"]
     if (not x9["unique_bounded_source"] or x9.get("definition_site") != _hex(EXPECTED_X9_DEF)
             or x9.get("definition_word_le") != EXPECTED_X9_WORD
             or x9.get("definition_instruction", "").lower() != EXPECTED_X9_INSN):
-        raise ValueError("Parent-seeded path does not reproduce the X9 base load")
-    if (x22["state_count_at_callsite"] != 1
-            or x22["states"][0]["kind"] != "parent_seeded_constant"
-            or x22["states"][0]["seed_value"] != 0):
-        raise ValueError("X22 was modified after the parent zero-index seed")
-    report["effective_x0_address"] = {
-        "instruction": EXPECTED_X0_INSN,
-        "base_register": "x9",
-        "index_register": "x22",
-        "scale": 8,
-        "parent_static_index_value": 0,
-        "effective_index_term": 0,
-        "effective_address_expression": "[x9]",
-        "base_pointer_value_verified": False,
-        "loaded_pointer_value_verified": False,
-        "seed_reachability_from_function_entry_verified": False,
-        "source_state_variants_exhaustive": False,
+        raise ValueError("Parent branch path does not reproduce the X9 base load")
+    x22 = report["register_origins_at_pointer_load"]["x22"]
+    if not x22["states"] or any(row["kind"] == "parent_seeded_constant" for row in x22["states"]):
+        raise ValueError("Parent callsite observations were incorrectly injected as a path-entry X22 state")
+    report["parent_observation"] = {
+        "observed_x22_values": sorted(row["x22"] for row in seed["observed_state_variants"]),
+        "scope": "two parent callsite snapshots",
+        "used_as_path_entry_state": False,
+        "path_entry_x22_value_verified": False,
     }
     return report
 
@@ -455,12 +450,38 @@ def inspect(main_bytes, parent_fragment_bytes, seed_fixture_bytes):
             or parent_x0.get("word_le") != report["callsite"]["x0_source"]["definition_word_le"]
             or parent_x0.get("instruction") != report["callsite"]["x0_source"]["definition_instruction"]):
         raise ValueError("Caller X0 provenance differs from the authenticated parent fragment")
-    seed_report = _parent_seeded_path(text, seed)
+    seed_report = _parent_observed_branch_path(text, seed)
     if seed_report["callsite"]["word_le"] != CALL_WORD_LE:
-        raise ValueError("Parent-seeded callsite word differs from the original-main witness")
-    report["parent_observed_seed_path"] = seed_report
+        raise ValueError("Parent-observed branch callsite word differs from the original-main witness")
+    report["parent_observed_branch_path"] = seed_report
     report["parent_observed_state_variants"] = seed["observed_state_variants"]
     report["global_may_cfg_x22_state_count"] = report["register_origins"]["x22"]["state_count_at_callsite"]
+    report["pointer_load_x22_state_count"] = report["register_origins_at_pointer_load"]["x22"]["state_count_at_callsite"]
+    load_x22_states = report["register_origins_at_pointer_load"]["x22"]["states"]
+    zero_index = bool(load_x22_states) and all(
+        row["kind"] == "instruction_write"
+        and row.get("word_le") == EXPECTED_X22_WORD
+        and row.get("instruction", "").lower() == EXPECTED_X22_INSN
+        for row in load_x22_states
+    )
+    report["effective_x0_address"] = {
+        "pointer_load_site": _hex(EXPECTED_X0_DEF),
+        "instruction": EXPECTED_X0_INSN,
+        "base_register": "x9",
+        "index_register": "x22",
+        "scale": 8,
+        "symbolic_expression": "[x9 + (x22 << 3)]",
+        "static_zero_index_proven_at_load": zero_index,
+        "simplified_expression": "[x9]" if zero_index else None,
+        "base_register_state_at_load": report["register_origins_at_pointer_load"]["x9"],
+        "index_register_state_at_load": report["register_origins_at_pointer_load"]["x22"],
+        "callsite_index_state": report["register_origins"]["x22"],
+        "parent_observed_x22_values": sorted(row["x22"] for row in seed["observed_state_variants"]),
+        "parent_observation_scope": "callsite snapshots only",
+        "parent_observations_used_as_load_entry_state": False,
+        "base_pointer_value_verified": False,
+        "loaded_pointer_value_verified": False,
+    }
     report["parent_seed_edge_is_function_entry_proof"] = False
     report["original_main_sha256"] = digest
     report["original_main_bytes"] = len(main)
@@ -494,7 +515,9 @@ def run_exact(main_path, fragment_path, seed_fixture_path, output):
         "callsite", _hex(CALLSITE), "x0_definition", _hex(EXPECTED_X0_DEF),
         "reachable_instructions", report["reachable_instruction_count"],
         "prior_calls_on_witness", len(report["callsite"]["prior_call_sites_on_witness"]),
-        "parent_seed_x22_zero", report["parent_observed_seed_path"]["effective_x0_address"]["parent_static_index_value"],
+        "pointer_load_x22_states", report["pointer_load_x22_state_count"],
+        "zero_index_at_pointer_load", report["effective_x0_address"]["static_zero_index_proven_at_load"],
+        "parent_observed_x22_values", report["effective_x0_address"]["parent_observed_x22_values"],
         "global_x22_states", report["global_may_cfg_x22_state_count"],
         "STATIC_CFG_MAY_PATH_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY",
     )

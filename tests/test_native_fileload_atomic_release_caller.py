@@ -77,13 +77,12 @@ def synthetic_parent_seeded_path():
         bytes(raw), start, start + 20, 0x4000, start + 12, {"x22": initial}
     )
     assert report["callsite"]["path_witness"][0]["branch_target"] == hex(start + 8)
-    assert report["register_origins"]["x9"]["definition_site"] == hex(start + 8)
-    assert report["register_origins"]["x0"]["definition_site"] == hex(start + 12)
-    assert report["register_origins"]["x22"]["states"][0]["kind"] == "parent_seeded_constant"
-    assert report["register_origins"]["x22"]["states"][0]["seed_value"] == 0
+    assert report["register_origins_at_pointer_load"]["x9"]["definition_site"] == hex(start + 8)
+    assert report["register_origins_at_pointer_load"]["x22"]["states"][0]["kind"] == "parent_seeded_constant"
+    assert report["register_origins_at_pointer_load"]["x22"]["states"][0]["seed_value"] == 0
 
     changed = bytearray(raw)
-    put_word(changed, 8, 0x910006D6)  # ADD X22, X22, #1 invalidates the seeded zero.
+    put_word(changed, 8, 0x910006D6)  # ADD X22, X22, #1 invalidates the seeded zero before the load.
     put_word(changed, 12, int.from_bytes(bytes.fromhex("692640f9"), "little"))
     put_word(changed, 16, int.from_bytes(bytes.fromhex("207976f8"), "little"))
     put_word(changed, 20, 0xF100001F)
@@ -91,12 +90,52 @@ def synthetic_parent_seeded_path():
     changed_report = analyze_window(
         bytes(changed), start, start + 24, 0x4000, start + 16, {"x22": initial}
     )
-    assert changed_report["register_origins"]["x22"]["states"][0]["kind"] == "instruction_write"
-    assert changed_report["register_origins"]["x22"]["definition_site"] == hex(start + 8)
+    assert changed_report["register_origins_at_pointer_load"]["x22"]["states"][0]["kind"] == "instruction_write"
+    assert changed_report["register_origins_at_pointer_load"]["x22"]["definition_site"] == hex(start + 8)
+
+
+def synthetic_post_load_clobber_does_not_change_index_source():
+    start = 0x5000
+    raw = bytearray(b"\x1f\x20\x03\xd5" * (WINDOW_BYTES // 4))
+    put_word(raw, 0, 0xAA1F03F6)  # MOV X22, XZR
+    put_word(raw, 4, int.from_bytes(bytes.fromhex("692640f9"), "little"))
+    put_word(raw, 8, int.from_bytes(bytes.fromhex("207976f8"), "little"))
+    put_word(raw, 12, 0xD2800036)  # MOVZ X22, #1 after the indexed load
+    put_word(raw, 16, encode_bl(start + 16, 0x6000))
+    put_word(raw, 20, 0xD65F03C0)
+    report = analyze_window(bytes(raw), start, start + 16, 0x6000, start + 8)
+    at_load = report["register_origins_at_pointer_load"]["x22"]
+    at_call = report["register_origins"]["x22"]
+    assert at_load["states"] == [{
+        "kind": "instruction_write", "site": hex(start), "word_le": "f6031faa",
+        "instruction": "mov x22, xzr", "value_verified": False,
+    }]
+    assert at_call["states"] == [{
+        "kind": "instruction_write", "site": hex(start + 12), "word_le": "360080d2",
+        "instruction": "mov x22, #1", "value_verified": False,
+    }]
+
+
+def synthetic_pre_load_clobber_is_not_zero():
+    start = 0x7000
+    raw = bytearray(b"\x1f\x20\x03\xd5" * (WINDOW_BYTES // 4))
+    put_word(raw, 0, 0xD2800036)  # MOVZ X22, #1 before the indexed load
+    put_word(raw, 4, int.from_bytes(bytes.fromhex("692640f9"), "little"))
+    put_word(raw, 8, int.from_bytes(bytes.fromhex("207976f8"), "little"))
+    put_word(raw, 12, encode_bl(start + 12, 0x8000))
+    put_word(raw, 16, 0xD65F03C0)
+    report = analyze_window(bytes(raw), start, start + 12, 0x8000, start + 8)
+    at_load = report["register_origins_at_pointer_load"]["x22"]
+    assert at_load["states"] == [{
+        "kind": "instruction_write", "site": hex(start), "word_le": "360080d2",
+        "instruction": "mov x22, #1", "value_verified": False,
+    }]
 
 
 def synthetic_positive_and_boundary_cases():
     synthetic_parent_seeded_path()
+    synthetic_post_load_clobber_does_not_change_index_source()
+    synthetic_pre_load_clobber_is_not_zero()
     raw, callsite, x0_def = synthetic_window()
     report = analyze_window(raw, 0x1000, callsite, 0x2000, x0_def)
     assert report["callsite"]["syntactic_cfg_path_exists"] is True
@@ -168,14 +207,26 @@ def run_exact(main_path, fragment_path, seed_fixture_path, output):
     assert report["callsite"]["x0_source"]["definition_site"] == hex(EXPECTED_X0_DEF)
     assert report["callsite"]["x0_value_verified"] is False
     assert report["limits"]["native_consumer_abi_verified"] is False
-    seed_path = report["parent_observed_seed_path"]
-    assert seed_path["register_origins"]["x22"]["states"][0]["kind"] == "parent_seeded_constant"
-    assert seed_path["effective_x0_address"]["effective_address_expression"] == "[x9]"
+    branch_path = report["parent_observed_branch_path"]
+    assert branch_path["register_origins_at_pointer_load"]["x22"]["states"][0]["kind"] != "parent_seeded_constant"
+    assert branch_path["parent_observation"]["observed_x22_values"] == [0, 0]
+    assert branch_path["parent_observation"]["used_as_path_entry_state"] is False
+    assert branch_path["register_origins_at_pointer_load"]["x9"]["definition_site"] == hex(EXPECTED_X9_DEF)
     assert report["global_may_cfg_x22_state_count"] == 2
     global_x22_sites = {row.get("site") for row in report["register_origins"]["x22"]["states"]}
     assert global_x22_sites == {hex(EXPECTED_X22_DEF), "0xcd6678"}
-    assert seed_path["register_origins"]["x9"]["definition_site"] == hex(EXPECTED_X9_DEF)
-    assert seed_path["register_origins"]["x22"]["states"][0]["seed_value"] == 0
+    load_x22 = report["effective_x0_address"]["index_register_state_at_load"]
+    assert load_x22 == report["register_origins_at_pointer_load"]["x22"]
+    assert report["effective_x0_address"]["symbolic_expression"] == "[x9 + (x22 << 3)]"
+    states = load_x22["states"]
+    expected_zero = bool(states) and all(
+        row["kind"] == "instruction_write"
+        and row.get("word_le") == "f6031faa"
+        and row.get("instruction", "").lower() == "mov x22, xzr"
+        for row in states
+    )
+    assert report["effective_x0_address"]["static_zero_index_proven_at_load"] == expected_zero
+    assert report["effective_x0_address"]["parent_observations_used_as_load_entry_state"] is False
     output.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, indent=2, sort_keys=True).encode("utf-8") + b"\n"
     (output / "native_fileload_atomic_release_caller.json").write_bytes(payload)
@@ -186,6 +237,8 @@ def run_exact(main_path, fragment_path, seed_fixture_path, output):
         "cfg_may_reach", report["callsite"]["syntactic_cfg_path_exists"],
         "x0_source", hex(EXPECTED_X0_DEF),
         "FLAG_ONLY_COMPARE_NO_CLOBBER_REGRESSION",
+        "pointer_load_x22_states", report["pointer_load_x22_state_count"],
+        "zero_index_at_pointer_load", report["effective_x0_address"]["static_zero_index_proven_at_load"],
         "STATIC_ONLY_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY",
     )
     print("report_bytes", len(payload))
