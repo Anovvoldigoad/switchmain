@@ -17,6 +17,8 @@ from portlib.native_fileload_registration_lifecycle import (
     require_direct_branch,
     trace_bounded_window,
     _classify_record_extent,
+    _signed_divide_by_24_magic,
+    MAGIC_DIVISOR_24,
 )
 
 
@@ -37,6 +39,19 @@ def encode_bl(site, target):
     if (delta & 3) or not -(1 << 27) <= delta < (1 << 27):
         raise ValueError("Synthetic BL target is out of range")
     return 0x94000000 | ((delta >> 2) & 0x03FFFFFF)
+
+
+def synthetic_capacity_math():
+    assert MAGIC_DIVISOR_24 == 0x2AAAAAAAAAAAAAAB
+    for value in (
+        -(1 << 63), -1000, -49, -48, -47, -25, -24, -23, -1,
+        0, 1, 23, 24, 25, 47, 48, 49, 1000, (1 << 63) - 1,
+    ):
+        expected = (abs(value) // 24) * (-1 if value < 0 else 1)
+        assert _signed_divide_by_24_magic(value) == expected
+    for value in (-(1 << 63) - 1, 1 << 63, True, 1.5, None):
+        expect_reject(lambda value=value: _signed_divide_by_24_magic(value),
+                      "out-of-domain divide-by-24 input")
 
 
 def synthetic_record_extent():
@@ -101,6 +116,7 @@ def synthetic_record_extent():
 
 
 def synthetic_regressions():
+    synthetic_capacity_math()
     record_extent_cases = synthetic_record_extent()
     assert record_extent_cases == {"positive": 3, "negative": 4, "boundary": 1}
     text = bytearray(0x30)
@@ -195,6 +211,42 @@ def run(main, output):
     assert extent["field_writes"][2]["image_region"] == "bss"
     assert extent["runtime_pointer_value_verified"] is False
     assert extent["store_invocation_or_table_population_verified"] is False
+    capacity = helper["record_layout"]["capacity_protocol"]
+    assert capacity["base_relocation_addend"] == "0x2161230"
+    assert capacity["limit_relocation_addend"] == "0x2161230"
+    assert capacity["relocation_addends_equal"] is True
+    assert capacity["divide_by_24_magic"] == "0x2aaaaaaaaaaaaaab"
+    assert capacity["capacity_from_relocation_addend_delta_only"] == 0
+    assert capacity["preflight_guard"] == {
+        "counter_load_site": "0x2a8",
+        "capacity_compare_site": "0x2d0",
+        "branch_site": "0x2d4",
+        "condition": "unsigned_greater_or_equal",
+        "target": "0x30c",
+        "failure_value_set_at": "0x294",
+        "failure_value_preserved_to_return": True,
+        "success_zero_set_at": "0x300",
+        "branch_skips_success_zero": True,
+        "return_site": "0x30c",
+    }
+    assert capacity["signed_64_bit_domain_verified"] is True
+    assert capacity["divide_instruction_sites"] == [
+        "0x2b0", "0x2b8", "0x2bc", "0x2c0", "0x2c4", "0x2c8", "0x2cc"
+    ]
+    assert capacity["atomic_reservation"]["load_exclusive_site"] == "0x2e0"
+    assert capacity["atomic_reservation"]["store_exclusive_site"] == "0x2e8"
+    assert capacity["post_reservation_guard"]["target"] == "0x310"
+    assert capacity["record_address_formula"] == "base_pointer + reserved_index * 24"
+    assert capacity["if_runtime_pointer_values_remain_equal"] == {
+        "difference": 0,
+        "capacity": 0,
+        "preflight_branch_taken_for_any_unsigned_counter": True,
+        "atomic_reservation_reached": False,
+        "record_stores_reached": False,
+    }
+    assert capacity["runtime_pointer_values_verified"] is False
+    assert capacity["pointer_cell_writer_census_complete"] is False
+    assert capacity["actual_registration_invocation_verified"] is False
     assert helper["record_layout"]["field_writes"] == [
         {"site": "0x304", "register": "x8", "offset": 0, "width": 8},
         {"site": "0x304", "register": "x1", "offset": 8, "width": 8},

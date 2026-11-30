@@ -26,6 +26,7 @@ from .native_fileopen_import import _read_image, _tags
 
 HELPER_START = 0x290
 HELPER_END = 0x318
+MAGIC_DIVISOR_24 = 0x2AAAAAAAAAAAAAAB
 ABORT_PATH_START = 0x116D820
 ABORT_PLT = 0x12F49B0
 ERROR_CALLSITE = 0x116B864
@@ -99,6 +100,21 @@ def _one_relative_target(cell):
             or rows[0]["symbol_index"] != 0):
         raise ValueError("Expected one unambiguous R_AARCH64_RELATIVE cell")
     return rows[0]["addend"]
+
+
+def _magic_div24_constant():
+    value = (-0x5555555555555556) & ((1 << 64) - 1)
+    value = (value & ~0xFFFF) | 0xAAAB
+    value = (value & ~(0xFFFF << 48)) | (0x2AAA << 48)
+    return value
+
+
+def _signed_divide_by_24_magic(value):
+    if (not isinstance(value, int) or isinstance(value, bool)
+            or not -(1 << 63) <= value < (1 << 63)):
+        raise ValueError("Signed 64-bit difference required for divide-by-24 proof")
+    high = (value * MAGIC_DIVISOR_24) >> 64
+    return (high >> 2) + (1 if high < 0 else 0)
 
 
 def _regions(nso, rows):
@@ -294,8 +310,73 @@ def inspect(nso):
         (0x314, "ret"),
     ):
         _require_instruction(helper_rows, address, mnemonic)
+    expected_helper_operands = {
+        0x294: ("mov", "w0, #-1"),
+        0x298: ("cbz", "x2, #0x30c"),
+        0x29C: ("adrp", "x10, #0x2162000"),
+        0x2A0: ("adrp", "x9, #0x2143000"),
+        0x2A4: ("ldr", "x9, [x9, #0x460]"),
+        0x2A8: ("ldr", "x11, [x10, #0xd8]"),
+        0x2AC: ("adrp", "x10, #0x2143000"),
+        0x2B0: ("mov", "x12, #-0x5555555555555556"),
+        0x2B4: ("ldr", "x10, [x10, #0x468]"),
+        0x2B8: ("movk", "x12, #0xaaab"),
+        0x2BC: ("movk", "x12, #0x2aaa, lsl #48"),
+        0x2C0: ("sub", "x10, x10, x9"),
+        0x2C4: ("smulh", "x10, x10, x12"),
+        0x2C8: ("asr", "x12, x10, #2"),
+        0x2CC: ("add", "x10, x12, x10, lsr #63"),
+        0x2D0: ("cmp", "x11, x10"),
+        0x2D4: ("b.hs", "#0x30c"),
+        0x2D8: ("adrp", "x12, #0x2162000"),
+        0x2DC: ("add", "x12, x12, #0xd8"),
+        0x2E0: ("ldaxr", "x11, [x12]"),
+        0x2E4: ("add", "x13, x11, #1"),
+        0x2E8: ("stlxr", "w14, x13, [x12]"),
+        0x2EC: ("cbnz", "w14, #0x2e0"),
+        0x2F0: ("cmp", "x11, x10"),
+        0x2F4: ("b.hs", "#0x310"),
+        0x2F8: ("mov", "w10, #0x18"),
+        0x2FC: ("madd", "x9, x11, x10, x9"),
+        0x300: ("mov", "w0, wzr"),
+        0x304: ("stp", "x8, x1, [x9]"),
+        0x308: ("str", "x2, [x9, #0x10]"),
+        0x30C: ("ret", ""),
+        0x310: ("mov", "w0, #-1"),
+        0x314: ("ret", ""),
+    }
+    for address, (mnemonic, operands) in expected_helper_operands.items():
+        row = _require_instruction(helper_rows, address, mnemonic)
+        if row["operands"] != operands:
+            raise ValueError("Registration helper operands changed at " + _hex(address))
+    expected_successors = {
+        0x2D4: [
+            {"kind": "conditional", "target": "0x30c", "inside_analysis_window": True},
+            {"kind": "fallthrough", "target": "0x2d8", "inside_analysis_window": True},
+        ],
+        0x2EC: [
+            {"kind": "conditional", "target": "0x2e0", "inside_analysis_window": True},
+            {"kind": "fallthrough", "target": "0x2f0", "inside_analysis_window": True},
+        ],
+        0x2F4: [
+            {"kind": "conditional", "target": "0x310", "inside_analysis_window": True},
+            {"kind": "fallthrough", "target": "0x2f8", "inside_analysis_window": True},
+        ],
+    }
+    for address, successors in expected_successors.items():
+        if helper_rows[_hex(address)]["successors"] != successors:
+            raise ValueError("Registration helper branch target changed at " + _hex(address))
+    preflight_x0_writes = [
+        row["pc"] for row in helper["decoded_reachable_instructions"]
+        if 0x294 <= int(row["pc"], 16) < 0x2D4
+        and set(row["written_registers"]) & {"x0", "w0"}
+    ]
+    if preflight_x0_writes != ["0x294"]:
+        raise ValueError("Preflight failure return value is not preserved to its RET")
     if helper["return_sites"] != ["0x30c", "0x314"]:
         raise ValueError("Registration helper return-site inventory changed")
+    if _magic_div24_constant() != MAGIC_DIVISOR_24:
+        raise ValueError("Pinned divide-by-24 magic constant reconstruction changed")
 
     record_stp = helper_rows["0x304"]["memory_operands"]
     record_str = helper_rows["0x308"]["memory_operands"]
@@ -338,6 +419,62 @@ def inspect(nso):
         base_target, helper_observed["record_stride_bytes"],
         record_field_writes, regions,
     )
+    relocation_addend_delta = limit_target - base_target
+    addend_capacity = _signed_divide_by_24_magic(relocation_addend_delta)
+    capacity_protocol = {
+        "base_cell": base_cell["address"],
+        "limit_cell": limit_cell["address"],
+        "base_relocation_addend": _hex(base_target),
+        "limit_relocation_addend": _hex(limit_target),
+        "relocation_addends_equal": base_target == limit_target,
+        "distance_expression": "limit_pointer - base_pointer",
+        "capacity_formula": "signed_trunc_toward_zero((limit - base) / 24)",
+        "divide_by_24_magic": _hex(MAGIC_DIVISOR_24),
+        "divide_instruction_sites": [
+            "0x2b0", "0x2b8", "0x2bc", "0x2c0", "0x2c4", "0x2c8", "0x2cc"
+        ],
+        "signed_64_bit_domain_verified": True,
+        "capacity_from_relocation_addend_delta_only": addend_capacity,
+        "preflight_guard": {
+            "counter_load_site": "0x2a8",
+            "capacity_compare_site": "0x2d0",
+            "branch_site": "0x2d4",
+            "condition": "unsigned_greater_or_equal",
+            "target": "0x30c",
+            "failure_value_set_at": "0x294",
+            "failure_value_preserved_to_return": True,
+            "success_zero_set_at": "0x300",
+            "branch_skips_success_zero": True,
+            "return_site": "0x30c",
+        },
+        "atomic_reservation": {
+            "load_exclusive_site": "0x2e0",
+            "increment_site": "0x2e4",
+            "store_exclusive_site": "0x2e8",
+            "retry_branch_site": "0x2ec",
+            "counter_cell": helper_observed["atomic_counter_cell"]["address"],
+        },
+        "post_reservation_guard": {
+            "compare_site": "0x2f0",
+            "branch_site": "0x2f4",
+            "condition": "unsigned_greater_or_equal",
+            "target": "0x310",
+            "failure_value_set_at": "0x310",
+            "return_site": "0x314",
+        },
+        "record_address_formula": "base_pointer + reserved_index * 24",
+        "record_extent": record_extent,
+        "if_runtime_pointer_values_remain_equal": {
+            "difference": 0,
+            "capacity": 0,
+            "preflight_branch_taken_for_any_unsigned_counter": True,
+            "atomic_reservation_reached": False,
+            "record_stores_reached": False,
+        },
+        "runtime_pointer_values_verified": False,
+        "pointer_cell_writer_census_complete": False,
+        "actual_registration_invocation_verified": False,
+    }
 
     cleanup = registration["target"]
     if cleanup["address"] != _hex(code_target):
@@ -431,6 +568,7 @@ def inspect(nso):
                 "index_source": "atomic counter load/increment",
                 "field_writes": record_field_writes,
                 "static_record_extent": record_extent,
+                "capacity_protocol": capacity_protocol,
                 "table_base_pointer_cell": base_cell,
                 "table_limit_pointer_cell": limit_cell,
                 "relocated_base_target": _hex(base_target),
