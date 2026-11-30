@@ -1,0 +1,34 @@
+{
+  "status": "SOURCE_PINNED_AAPCS64_REGISTER_CONTRACT",
+  "source_repo": "ARM-software/abi-aa",
+  "source_commit": "9f9e067e6c6a5d3c5c8326756500cdbd940b8ff7",
+  "source_blob_sha1": "ab395cd999a2708b32cdcf69a743eae0db2a5b7e",
+  "source_path": "aapcs64/aapcs64.rst",
+  "source_url": "https://github.com/ARM-software/abi-aa/blob/9f9e067e6c6a5d3c5c8326756500cdbd940b8ff7/aapcs64/aapcs64.rst",
+  "section": "General-purpose registers",
+  "definition_line": 425,
+  "register_contract_line": 873,
+  "register_contract_excerpt": "Registers r19-r29 and SP are `Callee-saved`_. All 64 bits of each value stored in r19-r29 are `Callee-saved`_.",
+  "register_contract_excerpt_sha256": "10e6c7fd5d99a9bc12d604483b8567579c409a13293a95470d419d3ec49e8600",
+  "callee_saved_x_registers": [
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29
+  ],
+  "callee_saved_sp": true,
+  "x19_64bit_preserved": true,
+  "interpretation": "A callee that conforms to AAPCS64 must preserve the full X19 value across a public interface call.",
+  "limitations": [
+    "This does not prove which runtime implementation the Switch loader binds to either imported symbol.",
+    "This does not prove the imported implementation's memory side effects or thread behavior.",
+    "This is not a Nintendo Switch engine consumer ABI or permission to install a hook."
+  ]
+}

@@ -1,0 +1,59 @@
+name: Verify FileLoad AAPCS64 guard-import contract supplement
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - 'tools/portlib/fileload_aapcs64_contract.py'
+      - 'tests/test_fileload_aapcs64_contract.py'
+      - 'profiles/aapcs64_callee_saved_contract.json'
+      - 'handoff/evidence_fileload_aapcs64_contract_20261130.md'
+      - '.github/workflows/verify-fileload-aapcs64-contract.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned static-analysis dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: Authenticate exact original Switch v1.70 main
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
+          test -f "$MAIN"
+          test "$(stat -c %s "$MAIN")" -eq 27701509
+          echo "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  $MAIN" | sha256sum -c -
+      - name: Compile and reproduce conditional AAPCS64 contract supplement
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile tools/portlib/fileload_aapcs64_contract.py tests/test_fileload_aapcs64_contract.py
+          PYTHONPATH=tools python tests/test_fileload_aapcs64_contract.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --output fileload-aapcs64-work
+      - name: Hash source, source contract, pinned main, and report
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum \
+            tools/portlib/fileload_aapcs64_contract.py \
+            tests/test_fileload_aapcs64_contract.py \
+            profiles/aapcs64_callee_saved_contract.json \
+            handoff/evidence_fileload_aapcs64_contract_20261130.md \
+            .github/workflows/verify-fileload-aapcs64-contract.yml \
+            original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            fileload-aapcs64-work/fileload_aapcs64_contract.json \
+            > fileload-aapcs64-work/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_AAPCS64_GUARD_CONTRACT_STATIC_EVIDENCE
+          path: fileload-aapcs64-work/
+          if-no-files-found: error
