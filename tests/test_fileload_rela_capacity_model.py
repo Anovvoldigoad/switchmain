@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from portlib.fileload_rela_capacity_model import (
+    INT64_MAX,
     UINT64_MAX,
     capacity_from_pointers,
     evaluate_relative_capacity,
@@ -51,7 +52,8 @@ def synthetic_capacity_and_preflight():
     assert preflight_taken(UINT64_MAX, -1)
     assert not preflight_taken(0, 1)
     assert preflight_taken(1, 1)
-    assert not preflight_taken(UINT64_MAX - 1, UINT64_MAX)
+    assert not preflight_taken(0, INT64_MAX)
+    assert preflight_taken(UINT64_MAX, INT64_MAX)
 
     same = evaluate_relative_capacity(0x1000, 0x2161230, 0x2161230)
     assert same["base_pointer"] == same["limit_pointer"]
