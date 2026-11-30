@@ -44,11 +44,13 @@ jobs:
       - name: Reproduce registration helper and exact data/BSS record extent
         run: |
           set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
           python -m py_compile tools/portlib/native_fileload_registration_lifecycle.py tests/test_native_fileload_registration_lifecycle.py
           PYTHONPATH=tools python tests/test_native_fileload_registration_lifecycle.py --main "$MAIN" --output proof-work
       - name: Hash lifecycle analyzer and exact-main evidence
         run: |
           set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
           sha256sum tools/portlib/native_fileload_registration_lifecycle.py tests/test_native_fileload_registration_lifecycle.py .github/workflows/verify-fileload-registration-lifecycle.yml "$MAIN" proof-work/native_fileload_registration_lifecycle.json > proof-work/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
