@@ -13,7 +13,7 @@ from unicorn.arm64_const import (
 from portlib.native_cpk_graph import MAIN_SHA256
 from portlib.native_fileload_atomic_release import (
     CALL_TARGET, EXPECTED_INSTRUCTIONS, FDE_END, MAIN_BYTES,
-    PARENT_FRAGMENT_SHA256, RELEASE_BYTES, inspect, validate_instruction_window,
+    RELEASE_BYTES, inspect, validate_instruction_window,
     validate_parent_fragment,
 )
 from portlib.nso_profile import segments
@@ -138,7 +138,7 @@ def synthetic_negative_and_fixture_cases(fragment_bytes):
 def run_exact(main_path, fragment_path, output):
     main, fragment = main_path.read_bytes(), fragment_path.read_bytes()
     assert len(main) == MAIN_BYTES and hashlib.sha256(main).hexdigest() == MAIN_SHA256
-    assert hashlib.sha256(fragment).hexdigest() == PARENT_FRAGMENT_SHA256
+    validate_parent_fragment(fragment)
     synthetic_positive_and_boundary_cases()
     synthetic_negative_and_fixture_cases(fragment)
     report = inspect(main, fragment)

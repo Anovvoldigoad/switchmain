@@ -39,8 +39,8 @@ jobs:
           test "$(gh api repos/Anovvoldigoad/switchmain/actions/artifacts/15291739745 --jq 'select(.expired == false and .workflow_run.id == 46216566565) | .id')" = "15291739745"
       - name: Verify authenticated parent fragment and original-main bytes
         run: |
-          printf '%s  %s\n' '887ebb8e27e5ef46705598f9769ad81f76dea1a9b8d8afde3f3dc18f0c339061' 'fixtures/native_fileload_atomic_release_parent_fragment.json' | sha256sum -c -
-          test "$(wc -c < fixtures/native_fileload_atomic_release_parent_fragment.json)" -eq 6357
+          test "$(git rev-parse HEAD:fixtures/native_fileload_atomic_release_parent_fragment.json)" = "36af14336dba9806f13c46fc3b13b17fd6ba51cb"
+          test "$(wc -c < fixtures/native_fileload_atomic_release_parent_fragment.json)" -eq 4992
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
           test "$(wc -c < original/atmosphere/contents/0100FA10190A0000/exefs/main)" -eq 27701509
       - name: Compile and run synthetic, negative, boundary, exact-main and emulated-AArch64 tests

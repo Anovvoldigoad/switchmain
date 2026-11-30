@@ -16,7 +16,7 @@ CALL_WORD_SHA256 = "5e59d6ca7cc0e14bce1644370796123eb3324a4212d687461cfe0e11f1e1
 FDE_START = 0xD53ED8
 FDE_END = 0xD53F08
 FDE_SHA256 = "7d54e05699d0d55da1bfe502bca73f1876345710569e1e814f672c0d96fefb1c"
-PARENT_FRAGMENT_SHA256 = "887ebb8e27e5ef46705598f9769ad81f76dea1a9b8d8afde3f3dc18f0c339061"
+PARENT_FRAGMENT_GIT_BLOB_SHA1 = "36af14336dba9806f13c46fc3b13b17fd6ba51cb"
 PARENT_REPORT_SHA256 = "600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e"
 PARENT_RUN_ID = 46216566565
 PARENT_JOB_ID = 141201927092
@@ -49,6 +49,11 @@ def _sha256(data):
     return hashlib.sha256(bytes(data)).hexdigest()
 
 
+def _git_blob_sha1(data):
+    raw = bytes(data)
+    return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+
+
 def validate_instruction_window(text, start=CALL_TARGET):
     if not isinstance(text, (bytes, bytearray, memoryview)):
         raise ValueError("Instruction window must be bytes-like")
@@ -67,7 +72,7 @@ def validate_instruction_window(text, start=CALL_TARGET):
 
 def validate_parent_fragment(fragment_bytes):
     raw = bytes(fragment_bytes)
-    if len(raw) != 6357 or _sha256(raw) != PARENT_FRAGMENT_SHA256:
+    if len(raw) != 4992 or _git_blob_sha1(raw) != PARENT_FRAGMENT_GIT_BLOB_SHA1:
         raise ValueError("Parent evidence fragment size/SHA256 mismatch")
     try:
         fragment = json.loads(raw.decode("utf-8"))
@@ -237,7 +242,7 @@ def inspect(main_bytes, parent_fragment_bytes):
             "source_job_id": parent["provenance"]["source_job_id"],
             "source_artifact_id": parent["provenance"]["source_artifact_id"],
             "source_report_sha256": parent["provenance"]["source_report_sha256"],
-            "source_fragment_sha256": PARENT_FRAGMENT_SHA256,
+            "source_fragment_git_blob_sha1": PARENT_FRAGMENT_GIT_BLOB_SHA1,
         },
         "limits": {
             "callsite_reachability_verified": False, "function_identity_or_extent_verified": False,

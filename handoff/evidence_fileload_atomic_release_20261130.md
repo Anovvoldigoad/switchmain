@@ -19,7 +19,7 @@ Scope: read-only exact-main static analysis plus bounded Unicorn AArch64 fragmen
 
 ## Parent call-barrier evidence
 
-The parent call-barrier artifact was downloaded and inspected in this execution:
+The parent call-barrier artifact was downloaded and inspected in this execution. The committed 4,992-byte fragment is pinned by Git blob SHA-1 36af14336dba9806f13c46fc3b13b17fd6ba51cb:
 - Run 46216566565, job 141201927092, commit c9042ac17769bccd3339e6126ceadaa06b43f8af, push event, COMPLETED SUCCESS.
 - Artifact 15291739745, ZIP SHA-256 5841f9d42c8604ae5f69ee70877a48e1cea3b5bc219d1b415948a20fd0d9a06a.
 - Extracted report native_fileload_call_barrier_targets.json: 976,851 bytes, SHA-256 600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e.
