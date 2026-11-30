@@ -21,6 +21,14 @@ MAX_WINDOW_BYTES = 0x400
 EXPECTED_X0_DEF = 0xCD6688
 EXPECTED_X0_WORD = "207976f8"
 EXPECTED_X0_INSN = "ldr x0, [x9, x22, lsl #3]"
+EXPECTED_X9_DEF = 0xCD6684
+EXPECTED_X9_WORD = "692640f9"
+EXPECTED_X9_INSN = "ldr x9, [x19, #0x48]"
+EXPECTED_X22_DEF = 0xCD6670
+EXPECTED_X22_WORD = "f6031faa"
+EXPECTED_X22_INSN = "mov x22, xzr"
+PARENT_SEED = 0xCD6674
+PARENT_SEED_TARGET = 0xCD6684
 CALLER_SAVED = {f"x{i}" for i in range(19)}
 FLAG_ONLY_COMPARE_MNEMONICS = {"cmp", "cmn", "tst", "ccmp", "ccmn"}
 CONDITIONAL_BRANCHES = {
@@ -118,6 +126,11 @@ def _state_record(state):
     kind, site, word, mnemonic, operands = state
     if kind == "entry_unknown":
         return {"kind": kind, "value_verified": False}
+    if kind == "parent_seeded_constant":
+        return {
+            "kind": kind, "site": _hex(site), "seed_value": int(word),
+            "source": "authenticated_parent_static_state", "runtime_value_verified": False,
+        }
     return {
         "kind": kind,
         "site": _hex(site) if site is not None else None,
@@ -127,8 +140,8 @@ def _state_record(state):
     }
 
 
-def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, register):
-    entry_state = ("entry_unknown", None, None, None, None)
+def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, register, initial_state=None):
+    entry_state = initial_state or ("entry_unknown", None, None, None, None)
     work = deque([(start, entry_state)])
     seen = set()
     at_callsite = set()
@@ -180,7 +193,7 @@ def _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, regi
     return result
 
 
-def analyze_window(window, start, callsite, expected_target, expected_x0_def=None):
+def analyze_window(window, start, callsite, expected_target, expected_x0_def=None, initial_registers=None):
     raw, by_pc = _decode_window(window, start)
     end = start + len(raw)
     if type(callsite) is not int or callsite & 3 or not start <= callsite < end:
@@ -253,7 +266,10 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
     ]
 
     register_origins = {
-        name: _trace_register_at_callsite(by_pc, successor_map, start, end, callsite, name)
+        name: _trace_register_at_callsite(
+            by_pc, successor_map, start, end, callsite, name,
+            (initial_registers or {}).get(name),
+        )
         for name in ("x0", "x9", "x22")
     }
     x0 = register_origins["x0"]
@@ -325,12 +341,98 @@ def analyze_window(window, start, callsite, expected_target, expected_x0_def=Non
     }
 
 
-def inspect(main_bytes, parent_fragment_bytes):
+
+def _validate_seed_fixture(seed):
+    provenance = seed["provenance"]
+    if (provenance["source_run_id"] != 46216566565
+            or provenance["source_job_id"] != 141201927092
+            or provenance["source_artifact_id"] != 15291739745
+            or provenance["source_commit"] != "c9042ac17769bccd3339e6126ceadaa06b43f8af"
+            or provenance["source_report_sha256"] != "600ae393b07ee547b95bb5a38e4ced81d6e954e217a05b9d330029798305bf8e"):
+        raise ValueError("Parent seed-state provenance changed")
+    if seed["callsite"] != _hex(CALLSITE):
+        raise ValueError("Parent seed-state callsite changed")
+    fde = seed["caller_fde_coverage"]
+    if (fde["start"] != _hex(ENTRY) or fde["end_exclusive"] != _hex(CALLER_END)
+            or fde["fde_sha256"] != CALLER_FDE_SHA256
+            or fde["function_identity_or_extent_verified"] is not False):
+        raise ValueError("Parent seed-state FDE coverage changed")
+    edge = seed["source_edge"]
+    if (edge["from"] != _hex(PARENT_SEED) or edge["target"] != _hex(PARENT_SEED_TARGET)
+            or edge["kind"] != "unconditional" or edge["parent_slice_complete"] is not False
+            or edge["parent_state_budget_exceeded"] is not True):
+        raise ValueError("Parent source edge changed or was incorrectly promoted to complete")
+    variants = seed["observed_state_variants"]
+    if len(variants) != 2 or any(row["x22"] != 0 for row in variants):
+        raise ValueError("Parent observed X22 state variants no longer both equal zero")
+    if sorted(row["x23"] for row in variants) != [1, 2]:
+        raise ValueError("Parent observed X23 variants changed")
+    sources = seed["register_sources"]
+    expected = {
+        "x0": ("0xcd6688", "207976f8", EXPECTED_X0_INSN),
+        "x9": ("0xcd6684", EXPECTED_X9_WORD, EXPECTED_X9_INSN),
+        "x22": ("0xcd6670", EXPECTED_X22_WORD, EXPECTED_X22_INSN),
+    }
+    for name, (site, word, instruction) in expected.items():
+        row = sources[name]
+        if (row["site"] != site or row["word_le"] != word
+                or row["instruction"].lower() != instruction):
+            raise ValueError("Parent register source fixture changed for " + name)
+    if any(seed["limits"].values()):
+        raise ValueError("Parent seed fixture contains an unsafe positive limit")
+    return seed
+
+
+def _parent_seeded_path(text, seed):
+    seed_end = CALLSITE + 4
+    window = text[PARENT_SEED:seed_end]
+    if len(window) != seed_end - PARENT_SEED:
+        raise ValueError("Parent seed path window is truncated")
+    initial_x22 = (
+        "parent_seeded_constant", PARENT_SEED, "0",
+        "parent_state", "x22=0 in both bounded parent variants",
+    )
+    report = analyze_window(
+        window, PARENT_SEED, CALLSITE, CALL_TARGET, EXPECTED_X0_DEF,
+        {"x22": initial_x22},
+    )
+    first = report["callsite"]["path_witness"][0]
+    if first["address"] != _hex(PARENT_SEED) or first["branch_target"] != _hex(PARENT_SEED_TARGET):
+        raise ValueError("Pinned parent seed no longer branches directly to the X9 load")
+    if not first["instruction"].startswith("b "):
+        raise ValueError("Pinned parent seed edge is not an unconditional B")
+    x9 = report["register_origins"]["x9"]
+    x22 = report["register_origins"]["x22"]
+    if (not x9["unique_bounded_source"] or x9.get("definition_site") != _hex(EXPECTED_X9_DEF)
+            or x9.get("definition_word_le") != EXPECTED_X9_WORD
+            or x9.get("definition_instruction", "").lower() != EXPECTED_X9_INSN):
+        raise ValueError("Parent-seeded path does not reproduce the X9 base load")
+    if (x22["state_count_at_callsite"] != 1
+            or x22["states"][0]["kind"] != "parent_seeded_constant"
+            or x22["states"][0]["seed_value"] != 0):
+        raise ValueError("X22 was modified after the parent zero-index seed")
+    report["effective_x0_address"] = {
+        "instruction": EXPECTED_X0_INSN,
+        "base_register": "x9",
+        "index_register": "x22",
+        "scale": 8,
+        "parent_static_index_value": 0,
+        "effective_index_term": 0,
+        "effective_address_expression": "[x9]",
+        "base_pointer_value_verified": False,
+        "loaded_pointer_value_verified": False,
+        "seed_reachability_from_function_entry_verified": False,
+        "source_state_variants_exhaustive": False,
+    }
+    return report
+
+def inspect(main_bytes, parent_fragment_bytes, seed_fixture_bytes):
     main = bytes(main_bytes)
     digest = hashlib.sha256(main).hexdigest()
     if len(main) != MAIN_BYTES or digest != MAIN_SHA256:
         raise ValueError("Original Switch v1.70 main SHA256/size mismatch")
     parent = validate_parent_fragment(parent_fragment_bytes)
+    seed = _validate_seed_fixture(json.loads(bytes(seed_fixture_bytes)))
     caller_fde = parent["callsite"]["caller_fde_coverage"]
     if (int(caller_fde["start"], 16) != ENTRY
             or int(caller_fde["end_exclusive"], 16) != CALLER_END
@@ -353,6 +455,13 @@ def inspect(main_bytes, parent_fragment_bytes):
             or parent_x0.get("word_le") != report["callsite"]["x0_source"]["definition_word_le"]
             or parent_x0.get("instruction") != report["callsite"]["x0_source"]["definition_instruction"]):
         raise ValueError("Caller X0 provenance differs from the authenticated parent fragment")
+    seed_report = _parent_seeded_path(text, seed)
+    if seed_report["callsite"]["word_le"] != CALL_WORD_LE:
+        raise ValueError("Parent-seeded callsite word differs from the original-main witness")
+    report["parent_observed_seed_path"] = seed_report
+    report["parent_observed_state_variants"] = seed["observed_state_variants"]
+    report["global_may_cfg_x22_state_count"] = report["register_origins"]["x22"]["state_count_at_callsite"]
+    report["parent_seed_edge_is_function_entry_proof"] = False
     report["original_main_sha256"] = digest
     report["original_main_bytes"] = len(main)
     report["text_sha256"] = hashlib.sha256(text).hexdigest()
@@ -374,8 +483,8 @@ def inspect(main_bytes, parent_fragment_bytes):
     return report
 
 
-def run_exact(main_path, fragment_path, output):
-    report = inspect(main_path.read_bytes(), fragment_path.read_bytes())
+def run_exact(main_path, fragment_path, seed_fixture_path, output):
+    report = inspect(main_path.read_bytes(), fragment_path.read_bytes(), seed_fixture_path.read_bytes())
     output.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, indent=2, sort_keys=True).encode("utf-8") + b"\n"
     (output / "native_fileload_atomic_release_caller.json").write_bytes(payload)
@@ -385,6 +494,8 @@ def run_exact(main_path, fragment_path, output):
         "callsite", _hex(CALLSITE), "x0_definition", _hex(EXPECTED_X0_DEF),
         "reachable_instructions", report["reachable_instruction_count"],
         "prior_calls_on_witness", len(report["callsite"]["prior_call_sites_on_witness"]),
+        "parent_seed_x22_zero", report["parent_observed_seed_path"]["effective_x0_address"]["parent_static_index_value"],
+        "global_x22_states", report["global_may_cfg_x22_state_count"],
         "STATIC_CFG_MAY_PATH_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY",
     )
     print("report_bytes", len(payload))
@@ -396,6 +507,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--main", required=True, type=Path)
     parser.add_argument("--parent-fragment", required=True, type=Path)
+    parser.add_argument("--seed-fixture", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    run_exact(args.main, args.parent_fragment, args.output)
+    run_exact(args.main, args.parent_fragment, args.seed_fixture, args.output)

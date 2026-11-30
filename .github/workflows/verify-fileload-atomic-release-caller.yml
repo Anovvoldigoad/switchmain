@@ -7,6 +7,7 @@ on:
       - 'tools/portlib/native_fileload_atomic_release_caller.py'
       - 'tests/test_native_fileload_atomic_release_caller.py'
       - 'fixtures/native_fileload_atomic_release_parent_fragment.json'
+      - 'fixtures/native_fileload_atomic_release_register_origins.json'
       - '.github/workflows/verify-fileload-atomic-release-caller.yml'
       - 'handoff/evidence_fileload_atomic_release_caller_20261130.md'
       - 'PORT_STATUS.json'
@@ -41,6 +42,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD:fixtures/native_fileload_atomic_release_parent_fragment.json)" = "36af14336dba9806f13c46fc3b13b17fd6ba51cb"
           test "$(wc -c < fixtures/native_fileload_atomic_release_parent_fragment.json)" -eq 4992
+          test "$(git rev-parse HEAD:fixtures/native_fileload_atomic_release_register_origins.json)" = "d8daf2295a6729a6fa40ba9c01a5565b49c9454e"
+          test "$(wc -c < fixtures/native_fileload_atomic_release_register_origins.json)" -eq 1962
           printf '%s  %s\n' '2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9' 'original/atmosphere/contents/0100FA10190A0000/exefs/main' | sha256sum -c -
           test "$(wc -c < original/atmosphere/contents/0100FA10190A0000/exefs/main)" -eq 27701509
       - name: Compile and run synthetic, negative, boundary and exact-main caller CFG tests
@@ -49,10 +52,11 @@ jobs:
           PYTHONPATH=tools python tests/test_native_fileload_atomic_release_caller.py \
             --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
             --parent-fragment fixtures/native_fileload_atomic_release_parent_fragment.json \
+            --seed-fixture fixtures/native_fileload_atomic_release_register_origins.json \
             --output atomic-release-caller-proof
       - name: Hash analyzer, tests, workflow, parent fixture and original main
         run: |
-          sha256sum tools/portlib/native_fileload_atomic_release_caller.py tests/test_native_fileload_atomic_release_caller.py .github/workflows/verify-fileload-atomic-release-caller.yml fixtures/native_fileload_atomic_release_parent_fragment.json original/atmosphere/contents/0100FA10190A0000/exefs/main > atomic-release-caller-proof/SOURCE_SHA256SUMS.txt
+          sha256sum tools/portlib/native_fileload_atomic_release_caller.py tests/test_native_fileload_atomic_release_caller.py .github/workflows/verify-fileload-atomic-release-caller.yml fixtures/native_fileload_atomic_release_parent_fragment.json fixtures/native_fileload_atomic_release_register_origins.json original/atmosphere/contents/0100FA10190A0000/exefs/main > atomic-release-caller-proof/SOURCE_SHA256SUMS.txt
           cat atomic-release-caller-proof/SOURCE_SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
