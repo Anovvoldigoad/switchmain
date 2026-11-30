@@ -41,15 +41,17 @@ def synthetic_window(start=0x1000, target=0x2000, prior_call=False):
     if prior_call:
         put_word(raw, 0, encode_bl(start, target))
         put_word(raw, 4, int.from_bytes(bytes.fromhex("207976f8"), "little"))
-        put_word(raw, 8, encode_bl(start + 8, target))
-        put_word(raw, 12, 0xD65F03C0)
-        return bytes(raw), start + 8, start + 4
+        put_word(raw, 8, 0xF100001F)  # CMP X0, #0: NZCV write, no GPR write.
+        put_word(raw, 12, encode_bl(start + 12, target))
+        put_word(raw, 16, 0xD65F03C0)
+        return bytes(raw), start + 12, start + 4
     put_word(raw, 0, encode_cbz_x19(start, start + 8))
     put_word(raw, 4, 0xD503201F)
     put_word(raw, 8, int.from_bytes(bytes.fromhex("207976f8"), "little"))
-    put_word(raw, 12, encode_bl(start + 12, target))
-    put_word(raw, 16, 0xD65F03C0)
-    return bytes(raw), start + 12, start + 8
+    put_word(raw, 12, 0xF100001F)  # CMP X0, #0: must not clobber the LDR source.
+    put_word(raw, 16, encode_bl(start + 16, target))
+    put_word(raw, 20, 0xD65F03C0)
+    return bytes(raw), start + 16, start + 8
 
 
 def expect_reject(fn, label):
@@ -79,8 +81,8 @@ def synthetic_positive_and_boundary_cases():
     assert call_report["callsite"]["prior_call_sites_on_witness"] == ["0x1000"]
 
     end_exact, _, _ = synthetic_window()
-    end_report = analyze_window(end_exact, 0x1000, 0x100C, 0x2000, 0x1008)
-    assert end_report["callsite"]["address"] == "0x100c"
+    end_report = analyze_window(end_exact, 0x1000, 0x1010, 0x2000, 0x1008)
+    assert end_report["callsite"]["address"] == "0x1010"
 
 
 def synthetic_negative_cases():
@@ -114,7 +116,7 @@ def synthetic_negative_cases():
         "callsite at exclusive window end",
     )
     expect_reject(
-        lambda: analyze_window(raw, 0x1000, 0x100D, 0x2000),
+        lambda: analyze_window(raw, 0x1000, 0x1011, 0x2000),
         "unaligned callsite",
     )
 
@@ -141,6 +143,7 @@ def run_exact(main_path, fragment_path, output):
         "main_sha256", MAIN_SHA256,
         "cfg_may_reach", report["callsite"]["syntactic_cfg_path_exists"],
         "x0_source", hex(EXPECTED_X0_DEF),
+        "FLAG_ONLY_COMPARE_NO_CLOBBER_REGRESSION",
         "STATIC_ONLY_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY",
     )
     print("report_bytes", len(payload))

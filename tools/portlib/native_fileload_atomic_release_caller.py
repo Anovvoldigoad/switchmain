@@ -22,6 +22,7 @@ EXPECTED_X0_DEF = 0xCD6688
 EXPECTED_X0_WORD = "207976f8"
 EXPECTED_X0_INSN = "ldr x0, [x9, x22, lsl #3]"
 CALLER_SAVED = {f"x{i}" for i in range(19)}
+FLAG_ONLY_COMPARE_MNEMONICS = {"cmp", "cmn", "tst", "ccmp", "ccmn"}
 CONDITIONAL_BRANCHES = {
     "b.eq", "b.ne", "b.cs", "b.hs", "b.cc", "b.lo", "b.mi", "b.pl",
     "b.vs", "b.vc", "b.hi", "b.ls", "b.ge", "b.lt", "b.gt", "b.le",
@@ -70,10 +71,12 @@ def _register_access(insn):
         reads, writes = insn.regs_access()
     except Exception as exc:
         raise ValueError("Capstone register access failed at " + _hex(insn.address)) from exc
-    return (
-        {_physical_register(insn.reg_name(reg)) for reg in reads},
-        {_physical_register(insn.reg_name(reg)) for reg in writes},
-    )
+    read_names = {_physical_register(insn.reg_name(reg)) for reg in reads}
+    write_names = {_physical_register(insn.reg_name(reg)) for reg in writes}
+    # CMP/CMN/TST/CCMP/CCMN update NZCV; their GPR operands are read-only.
+    if insn.mnemonic.lower() in FLAG_ONLY_COMPARE_MNEMONICS:
+        write_names = set()
+    return read_names, write_names
 
 
 def _row(insn, raw, start):
