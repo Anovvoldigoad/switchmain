@@ -195,3 +195,12 @@ Validated code head: `4a604842c835f1e0d10388c71768c64bd57b3a7c`; parent: `cd356e
 - Do not repeat the 12 synthetic tests or the previous RELA model without a dependency change. Next: obtain exact target loader/runtime evidence for the 0x290 pointer-cell writes; if unavailable, switch to another source-backed feature. Never install a hook from this supplement.
 - Keep `full_moddingapi=false`, `ready_for_gameplay_test=false`, `emulator_tested=false`; preserve original-main SHA, Sakura aura107, Event236 marker `0x4E53 + 0x2A`, and Event236 without marker.
 - This handoff records the validated code head. Re-read the live branch ref before the next edit; documentation synchronization may add a docs-only descendant.
+
+
+## FINAL EVIDENCE-PIN OVERRIDE — 2026-11-30
+
+- Code head `4a604842c835f1e0d10388c71768c64bd57b3a7c` (parent `cd356e843cf37c4156dcae7a01c3e3ddb847917e`); latest corrected research-evidence head `b4042473e3085f4b1076c872273cfd765f5d698a`.
+- PyCriCodecs current CPK source pin corrected to commit `755055ee7b056c9c1aefc6505a3daa3e45e2e111`, path `PyCriCodecs/cpk.py`, blob `2ed2cbb2c6112124013ab52755dba8a443e91306`.
+- Latest AAPCS64 targeted validation: run 46421135405/job 141856302778 SUCCESS, raw log inspected, 12 tests passed, artifact 15379760524 inspected.
+- Five docs-sync regressions on the previous docs head all completed SUCCESS and raw logs were inspected. See `native_fileload_aapcs64_guard_contract_20261130` in checkpoint/status.
+- The only new conclusion is conditional X19 preservation for the two AAPCS64-conforming guard imports. Helper `0x290` remains unresolved (3 alias writes); overall X19 is still partial and X1/consumer ABI/lifecycle/runtime are unproven.
