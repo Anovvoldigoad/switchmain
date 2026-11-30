@@ -172,3 +172,14 @@ Latest code head: \`f9c6ae8966a528a02d76b635f411cb4d659326fd\`. The conditional 
 - Prior dispatch X19 remains partial: run 46344751096/job 141604343900 SUCCESS, 2/3 X19 proofs, X1 source false. Registration-helper ARM64 emulation run 46370060025/job 141684576953 SUCCESS, nine cases and twelve invalid inputs; this is not Uzuy.
 - Do not repeat these tests or the parent 97-step foundation. Next work: exact target game NSO loader/runtime pointer mutation or the two unresolved __cxa_guard PLT effects. Overall X19/X1, BR X2 target, object/callback identity, native consumer ABI, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay remain unresolved.
 - Keep all release flags false and never install a runtime hook from this conditional model.
+
+
+## FINAL HANDOFF — 2026-11-30 (CI synchronized)
+
+Last code head: \`f9c6ae8966a528a02d76b635f411cb4d659326fd\`. Last branch metadata head verified before this checkpoint-only sync: \`8723afe64005285a536cefb87ae8b3f284416054\`.
+- RELA capacity model: run 46409518324/job 141816461767 SUCCESS, raw log/artifact inspected.
+- Release flags: run 46409880709/job 141817737335 SUCCESS, raw log inspected; 26 invalid release states rejected.
+- FileLoad related workflows on metadata head: atomic-release candidate 46409880805/job 141817739686, dispatch-X19 46409880673/job 141817736713, registration lifecycle 46409880661/job 141817736974, atomic-release caller 46409880548/job 141817736486 all SUCCESS; raw logs inspected. Dispatch X19 remains partial.
+- Foundation 46388794429/job 141745751205 SUCCESS, 97 steps; capacity-cell scan 46388794446/job 141745750782 SUCCESS; raw logs inspected.
+
+Do not repeat these passing slices. Next work should target the exact game NSO loader/runtime mutation for the two RELA cells or resolve the two __cxa_guard PLT effects. The RELA result remains conditional: Atmosphere's kernel-loader formula is not proof of the game's loader. Overall X19/X1, BR X2 target, object/callback identity, native consumer ABI, ownership/lifecycle, lock/unlock, async, rollback/unbind/destructor, archive precedence, Uzuy and gameplay remain unresolved. Keep all release flags false and do not install a runtime hook.

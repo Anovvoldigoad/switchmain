@@ -5883,7 +5883,7 @@
   "full_moddingapi": false,
   "ready_for_gameplay_test": false,
   "emulator_tested": false,
-  "next_action": "Do not repeat the conditional RELA model, registration-helper emulation, dispatch-X19 partial proof, or 97-step foundation. The next meaningful FileLoad slice is to prove the exact game NSO relocation application/runtime cell mutation or resolve the two __cxa_guard PLT effects; only then can the first callee's X19 preservation be reconsidered.",
+  "next_action": "Do not repeat the conditional RELA model, dispatch-X19 partial proof, registration-helper emulation, capacity-cell scan, or 97-step foundation. Next investigate the exact game's NSO loader/runtime mutation of cells 0x2143460/0x2143468, or resolve the __cxa_guard_acquire/__cxa_guard_release PLT implementations. Keep overall X19/X1, BR X2 target, native consumer ABI, ownership/lifecycle and Uzuy unresolved.",
   "latest_offline_pack_alias_guard": {
     "status": "PENDING_CI",
     "description": "2026-11-07: Offline native PC pack metadata-output alias protection: validate() and row_at() reject output structs overlapping caller-owned pack, including partial end overlap. Four host regression cases preserve original bytes. No game consumer ABI or Uzuy proof; pending CI. All release flags false.",
@@ -10280,20 +10280,12 @@
     }
   },
   "latest_release_flags_ci": {
-    "workflow": "Verify Switch port foundation (not a gameplay release)",
-    "run_id": 46306854269,
-    "job_id": 141484072156,
-    "head": "181ad1341ae3c77901178f7b5eec8eb2e28bb8e9",
+    "run_id": 46409880709,
+    "job_id": 141817737335,
+    "head": "8723afe64005285a536cefb87ae8b3f284416054",
     "conclusion": "success",
     "raw_job_log_inspected": true,
-    "success_marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF",
-    "artifact_id": 15328128637,
-    "artifact_zip_sha256": "2fb271eb1abf5a2620e6c45281f57d03a7476f71ba945b7deb704ce3ee05c3e8",
-    "flags": {
-      "full_moddingapi": false,
-      "ready_for_gameplay_test": false,
-      "emulator_tested": false
-    }
+    "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
   },
   "native_fileload_loop_widening_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -10711,27 +10703,23 @@
   },
   "next_execution": {
     "date": "2026-11-30",
-    "branch_head_before": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+    "branch_head_at_checkpoint_sync": "8723afe64005285a536cefb87ae8b3f284416054",
+    "code_head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
     "slice": "Conditional FileLoad RELA capacity model and helper store-alias reduction",
     "state": "VERIFIED_STATIC_CI_ONLY_CONDITIONAL",
-    "code_commit": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
-    "code_parent": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
-    "targeted_ci": {
-      "workflow": "Verify conditional Switch RELA capacity model for FileLoad",
-      "run_id": 46409518324,
-      "job_id": 141816461767,
-      "head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
-      "status": "completed",
-      "conclusion": "success",
-      "raw_job_log_inspected": true,
-      "marker": "FILELOAD_RELA_CAPACITY_MODEL_STATIC_PASS base_addend 0x2161230 stride 24 load_bases 5 conditional_zero_capacity True bypassed_writes 3 X19_OVERALL_UNRESOLVED_TARGET_LOADER_UNVERIFIED_NO_UZUY",
-      "artifact_id": 15373902982,
-      "artifact_zip_sha256": "009b7e8ea32b6e664ed4c083cd9934e9d2a4b9bb603a1a9059a9882b659d8f3d",
-      "report_sha256": "89977471cf72c803b0f77763c2a0565baeb966c12b4fd59b5727b5958c9f0eb9"
-    },
-    "release_flags_ci": "PENDING_ON_FINAL_STATUS_SYNC",
-    "foundation_ci": "NOT_TRIGGERED_BY_PATH_FILTER",
-    "next": "Resolve target game loader/runtime pointer values or __cxa_guard imported implementation. Do not infer native ABI or Uzuy."
+    "targeted_ci_run": 46409518324,
+    "targeted_ci_job": 141816461767,
+    "release_flags_run": 46409880709,
+    "release_flags_job": 141817737335,
+    "related_fileload_workflows": [
+      46409880805,
+      46409880673,
+      46409880661,
+      46409880548
+    ],
+    "foundation_run": 46388794429,
+    "foundation_job": 141745751205,
+    "next": "Resolve exact target game loader/runtime pointer values or the two guard PLT effects. Do not infer native consumer ABI or Uzuy."
   },
   "native_fileload_derived_register_widening_20261128": {
     "state": "VERIFIED_STATIC_CI_ONLY",
@@ -11748,8 +11736,9 @@
     }
   },
   "current_head_ci": {
-    "head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
-    "targeted": {
+    "head": "8723afe64005285a536cefb87ae8b3f284416054",
+    "code_head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+    "targeted_code": {
       "workflow": "Verify conditional Switch RELA capacity model for FileLoad",
       "run_id": 46409518324,
       "job_id": 141816461767,
@@ -11757,57 +11746,65 @@
       "status": "completed",
       "conclusion": "success",
       "raw_job_log_inspected": true,
-      "marker": "FILELOAD_RELA_CAPACITY_MODEL_STATIC_PASS base_addend 0x2161230 stride 24 load_bases 5 conditional_zero_capacity True bypassed_writes 3 X19_OVERALL_UNRESOLVED_TARGET_LOADER_UNVERIFIED_NO_UZUY",
       "artifact_id": 15373902982,
       "artifact_zip_sha256": "009b7e8ea32b6e664ed4c083cd9934e9d2a4b9bb603a1a9059a9882b659d8f3d",
       "report_sha256": "89977471cf72c803b0f77763c2a0565baeb966c12b4fd59b5727b5958c9f0eb9"
     },
-    "related_parent_commit_runs": [
+    "release_flags": {
+      "workflow": "Verify release flags (status authoritative; not a gameplay release)",
+      "run_id": 46409880709,
+      "job_id": 141817737335,
+      "head": "8723afe64005285a536cefb87ae8b3f284416054",
+      "status": "completed",
+      "conclusion": "success",
+      "raw_job_log_inspected": true,
+      "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
+    },
+    "related_fileload_regressions": [
       {
-        "workflow": "Verify release flags",
-        "run_id": 46409388110,
-        "job_id": 141815999515,
-        "head": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "marker": "RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF"
-      },
-      {
-        "workflow": "Verify FileLoad registration lifecycle",
-        "run_id": 46409388079,
-        "job_id": 141815999458,
-        "head": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
-        "conclusion": "success",
-        "raw_job_log_inspected": true,
-        "marker": "PINNED_FILELOAD_REGISTRATION_LIFECYCLE_PASS helper_stride 24 cleanup_slots 64 alternate_symbol _ZN2nn3mem17StandardAllocator4FreeEPv record_regions 4 20 NO_STORE_INVOCATION_NO_DESTRUCTOR_NO_ABI_NO_UZUY_CLAIM"
-      },
-      {
-        "workflow": "Verify FileLoad atomic-release caller",
-        "run_id": 46409388043,
-        "job_id": 141815999685,
-        "head": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
-        "conclusion": "success",
-        "raw_job_log_inspected": true
-      },
-      {
-        "workflow": "Verify FileLoad atomic-release candidate",
-        "run_id": 46409388039,
-        "job_id": 141815999486,
-        "head": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
+        "workflow": "Verify pinned FileLoad atomic-release candidate",
+        "run_id": 46409880805,
+        "job_id": 141817739686,
         "conclusion": "success",
         "raw_job_log_inspected": true,
         "marker": "PINNED_FILELOAD_ATOMIC_RELEASE_CANDIDATE_PASS target 0xd53ed8 atomic_width_bytes 4 object_offset 8 reachable_words 12 emulated_cases 3 dispatch_only_when_old_value_one STATIC_AND_EMULATED_AARCH64_FRAGMENT_ONLY_NO_FUNCTION_ID_NO_ABI_NO_OWNER_NO_DESTRUCTOR_NO_UZUY"
       },
       {
-        "workflow": "Verify FileLoad dispatch X19",
-        "run_id": 46409387971,
-        "job_id": 141815999133,
-        "head": "e6b2649c6859e8739d60efc984b3f9758fb45a3b",
+        "workflow": "Verify pinned FileLoad dispatch X19 argument provenance",
+        "run_id": 46409880673,
+        "job_id": 141817736713,
         "conclusion": "success",
         "raw_job_log_inspected": true,
         "marker": "PINNED_FILELOAD_DISPATCH_X19_PARTIAL_PROOF_PASS x19_proven 2 x19_unresolved 1 x1_entry_x0_proven False x20_second_callee_preserved True NO_BR_TARGET_NO_ABI_NO_OWNER_NO_LIFECYCLE_NO_UZUY"
+      },
+      {
+        "workflow": "Verify pinned FileLoad registration lifecycle evidence",
+        "run_id": 46409880661,
+        "job_id": 141817736974,
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "marker": "PINNED_FILELOAD_REGISTRATION_LIFECYCLE_PASS helper_stride 24 cleanup_slots 64 alternate_symbol _ZN2nn3mem17StandardAllocator4FreeEPv record_regions 4 20 NO_STORE_INVOCATION_NO_DESTRUCTOR_NO_ABI_NO_UZUY_CLAIM"
+      },
+      {
+        "workflow": "Verify pinned FileLoad atomic-release caller CFG",
+        "run_id": 46409880548,
+        "job_id": 141817736486,
+        "conclusion": "success",
+        "raw_job_log_inspected": true,
+        "marker": "PINNED_FILELOAD_ATOMIC_RELEASE_CALLER_TEST_PASS synthetic_positive 3 negative 7 main_sha256 2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9 cfg_may_reach True x0_source 0xcd6688 FLAG_ONLY_COMPARE_NO_CLOBBER_REGRESSION pointer_load_x22_states 1 zero_index_at_pointer_load True STATIC_ONLY_NO_RUNTIME_VALUE_NO_ABI_NO_OWNER_NO_UZUY"
       }
-    ]
+    ],
+    "parent_head_ci": {
+      "foundation_run_id": 46388794429,
+      "foundation_job_id": 141745751205,
+      "foundation_conclusion": "success",
+      "foundation_raw_job_log_inspected": true,
+      "foundation_steps_completed": 97,
+      "capacity_cell_run_id": 46388794446,
+      "capacity_cell_job_id": 141745750782,
+      "capacity_cell_conclusion": "success",
+      "capacity_cell_raw_job_log_inspected": true
+    }
   },
   "foundation_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
@@ -11848,8 +11845,8 @@
       "gameplay": false
     }
   },
-  "latest_documentation_sync_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
-  "last_checkpoint_parent_sha": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+  "latest_documentation_sync_head": "8723afe64005285a536cefb87ae8b3f284416054",
+  "last_checkpoint_parent_sha": "8723afe64005285a536cefb87ae8b3f284416054",
   "final_release_guard_ci": {
     "workflow": "Verify Switch port foundation (not a gameplay release)",
     "run_id": 46306854269,
@@ -11866,7 +11863,7 @@
       "emulator_tested": false
     }
   },
-  "latest_documentation_sync_parent": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+  "latest_documentation_sync_parent": "8723afe64005285a536cefb87ae8b3f284416054",
   "native_fileload_caller_contexts_20261129": {
     "state": "VERIFIED_STATIC_CI_ONLY",
     "code_head": "69ae9b86b9796697c0b82082461a0e2b6a159ebb",
@@ -11977,7 +11974,7 @@
       }
     }
   },
-  "current_head": "f9c6ae8966a528a02d76b635f411cb4d659326fd",
+  "current_head": "8723afe64005285a536cefb87ae8b3f284416054",
   "latest_evidence_head": "c101473c8e64363fc49000a494cc1a2ed4e23849",
   "native_fileload_direct_write_sweeps_20261129": {
     "status": "VERIFIED_STATIC_CI_ONLY",

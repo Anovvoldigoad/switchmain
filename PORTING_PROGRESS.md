@@ -1952,3 +1952,12 @@ Release-flag guard run [46254944498](https://github.com/Anovvoldigoad/switchmain
 - Artifact 15373902982: ZIP SHA-256 \`009b7e8ea32b6e664ed4c083cd9934e9d2a4b9bb603a1a9059a9882b659d8f3d\`; report SHA-256 \`89977471cf72c803b0f77763c2a0565baeb966c12b4fd59b5727b5958c9f0eb9\`. It authenticates the original main and records five load-base model samples, zero conditional capacity, the preflight return path and three bypassed stores.
 - The release-flags guard on the code parent, run 46409388110/job 141815999515, completed SUCCESS with 26 invalid release-flag cases rejected. The registration-lifecycle, atomic-release caller/candidate and dispatch-X19 workflows on that same parent also completed SUCCESS; their raw logs were inspected. The dispatch-X19 result remains partial (2/3 X19 subproofs; X1 source false).
 - The failed synthetic boundary attempt is fixed; no code failure remains in the targeted RELA model. State: VERIFIED_STATIC_CI_ONLY_CONDITIONAL. The exact game NSO loader and runtime pointer mutation remain unverified; overall X19, X1, BR X2 target, native consumer ABI and Uzuy remain false.
+
+
+## Final CI synchronization — branch metadata head \`8723afe64005285a536cefb87ae8b3f284416054\`
+
+- The conditional RELA model's code/test head \`f9c6ae8966a528a02d76b635f411cb4d659326fd\` has targeted run 46409518324/job 141816461767 COMPLETED SUCCESS; raw log and artifact were inspected.
+- The final release-flags guard on metadata head \`8723afe64005285a536cefb87ae8b3f284416054\` is run 46409880709/job 141817737335 COMPLETED SUCCESS; raw log marker \`RELEASE_FLAGS_FALSE_STATIC_CI_GUARD_PASS 26 NO_UZUY_PROOF\`.
+- FileLoad atomic-release candidate run 46409880805/job 141817739686, dispatch-X19 run 46409880673/job 141817736713, registration-lifecycle run 46409880661/job 141817736974, and atomic-release caller run 46409880548/job 141817736486 all completed SUCCESS on that metadata head; raw job logs inspected. Dispatch-X19 remains partial (2 X19 proofs, 1 unresolved; X1 source false).
+- Parent foundation run 46388794429/job 141745751205 completed SUCCESS (97 steps); exact capacity-cell scan run 46388794446/job 141745750782 completed SUCCESS; both raw logs inspected. These are host/static/emulated evidence only, not Uzuy.
+- Final state remains conditional static only. Release flags remain false; no runtime hook or original-main modification.
