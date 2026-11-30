@@ -1,0 +1,65 @@
+name: Verify pinned FileLoad registration capacity pointer cells
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [port/full-api-v170]
+    paths:
+      - 'original/atmosphere/contents/0100FA10190A0000/exefs/main'
+      - 'tools/portlib/native_fileload_capacity_cells.py'
+      - 'tools/portlib/native_fileload_registration_lifecycle.py'
+      - 'tools/portlib/native_fileload_table_cfg.py'
+      - 'tools/portlib/native_fileload_table_access.py'
+      - 'tools/portlib/native_fileload_x22_source_cell.py'
+      - 'tools/portlib/native_fileload_guard_state.py'
+      - 'tools/portlib/native_fileopen_import.py'
+      - 'tools/portlib/nso_profile.py'
+      - 'tests/test_native_fileload_capacity_cells.py'
+      - '.github/workflows/verify-fileload-capacity-cells.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned analysis dependencies
+        run: python -m pip install -r tests/requirements.txt
+      - name: Authenticate exact original Switch v1.70 main
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN=original/atmosphere/contents/0100FA10190A0000/exefs/main
+          test -f "$MAIN"
+          test "$(stat -c %s "$MAIN")" -eq 27701509
+          echo "2579b0cb85b79d5515a2518caeb5d5721168dbc1ec3f92c46eb372d13488ecd9  $MAIN" | sha256sum -c -
+      - name: Compile and reproduce capacity-cell writer scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile tools/portlib/native_fileload_capacity_cells.py tests/test_native_fileload_capacity_cells.py
+          PYTHONPATH=tools python tests/test_native_fileload_capacity_cells.py \
+            --main original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            --output capacity-cell-proof-work
+      - name: Hash analyzer, regression, workflow, main and report
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum \
+            tools/portlib/native_fileload_capacity_cells.py \
+            tests/test_native_fileload_capacity_cells.py \
+            .github/workflows/verify-fileload-capacity-cells.yml \
+            original/atmosphere/contents/0100FA10190A0000/exefs/main \
+            capacity-cell-proof-work/native_fileload_capacity_cells.json \
+            > capacity-cell-proof-work/SOURCE_SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FILELOAD_CAPACITY_CELL_WRITER_SCAN_STATIC_EVIDENCE
+          path: capacity-cell-proof-work/
+          if-no-files-found: error
