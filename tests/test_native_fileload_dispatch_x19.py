@@ -10,7 +10,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from portlib.native_cpk_graph import MAIN_SHA256
 from portlib.native_fileload_call_targets import prove_register_preservation
-from portlib.native_fileload_dispatch_x19 import inspect
+from portlib.native_fileload_dispatch_x19 import (
+    _summarize_x19_preservation, inspect
+)
 
 
 def put_word(code, offset, word):
@@ -51,8 +53,107 @@ def synthetic_register_preservation():
     assert out_of_range["reason"] == "BOUNDED_WINDOW_OUT_OF_RANGE"
 
 
+def synthetic_partial_summary():
+    imports = {
+        "imports": {
+            "acquire": {
+                "callsite": "0x116b7e0",
+                "plt": "0x12f3690",
+                "resolution": "DYNAMIC_SYMBOL_NAME_RESOLVED",
+                "symbol": {"name": "__cxa_guard_acquire"},
+            },
+            "release": {
+                "callsite": "0x116b818",
+                "plt": "0x12f36a0",
+                "resolution": "DYNAMIC_SYMBOL_NAME_RESOLVED",
+                "symbol": {"name": "__cxa_guard_release"},
+            },
+        }
+    }
+    rows = [
+        {
+            "call_site": "0x116b39c",
+            "target": "0x116b7b0",
+            "proof": {
+                "preserved": False,
+                "reason": "NESTED_CALL_STACK_EFFECT_UNPROVEN",
+                "stack_restore_analysis": {
+                    "local_restore_on_all_returns": True,
+                    "nested_call_stack_effects_proven": False,
+                    "nested_call_proofs": [
+                        {
+                            "site": "0x116b7e0", "target": "0x12f3690",
+                            "preserved": False, "reason": "NO_REACHABLE_RETURN",
+                            "unknown_memory_write_count": 0,
+                        },
+                        {
+                            "site": "0x116b810", "target": "0x290",
+                            "preserved": False, "reason": "UNKNOWN_MEMORY_ALIAS_STORE",
+                            "unknown_memory_write_count": 3,
+                            "unknown_memory_writes_while_saved": [
+                                {"pc": "0x290", "base_register": "x9"}
+                            ],
+                        },
+                        {
+                            "site": "0x116b818", "target": "0x12f36a0",
+                            "preserved": False, "reason": "NO_REACHABLE_RETURN",
+                            "unknown_memory_write_count": 0,
+                        },
+                    ],
+                },
+            },
+        },
+        {
+            "call_site": "0x116b3a4", "target": "0x116d380",
+            "proof": {"preserved": True, "reason": "NO_REGISTER_WRITES_ALL_DIRECT_CALLEES_PROVEN"},
+        },
+        {
+            "call_site": "0x116b3b0", "target": "0x116b82c",
+            "proof": {"preserved": True, "reason": "NO_REGISTER_WRITES_ALL_DIRECT_CALLEES_PROVEN"},
+        },
+    ]
+    summary = _summarize_x19_preservation(rows, imports)
+    assert summary["status"] == "PARTIAL_UNRESOLVED"
+    assert (summary["required"], summary["proven"], summary["unresolved"]) == (3, 2, 1)
+    assert summary["complete"] is False
+    blocker = summary["blockers"][0]
+    assert blocker["local_restore_on_all_returns"] is True
+    assert blocker["nested_call_stack_effects_proven"] is False
+    nested = blocker["nested_calls"]
+    assert [x["dynamic_symbol_name"] for x in nested] == [
+        "__cxa_guard_acquire", None, "__cxa_guard_release"
+    ]
+    assert nested[1]["unknown_memory_write_count"] == 3
+    assert nested[1]["symbol_name_source"] is None
+    assert nested[0]["runtime_binding_verified"] is False
+
+    complete_rows = [
+        {"call_site": row["call_site"], "target": row["target"],
+         "proof": {"preserved": True, "reason": "SYNTHETIC_ALL_PATHS_PROVEN"}}
+        for row in rows
+    ]
+    complete = _summarize_x19_preservation(complete_rows, imports)
+    assert complete["status"] == "COMPLETE" and complete["complete"] is True
+    assert complete["proven"] == 3 and complete["blockers"] == []
+
+    wrong_target = {"imports": {"wrong": {
+        "callsite": "0x116b7e0", "plt": "0x12f3694",
+        "resolution": "DYNAMIC_SYMBOL_NAME_RESOLVED",
+        "symbol": {"name": "__cxa_guard_acquire"},
+    }}}
+    rejected_symbol = _summarize_x19_preservation(rows[:1], wrong_target)
+    assert rejected_symbol["blockers"][0]["nested_calls"][0]["dynamic_symbol_name"] is None
+    try:
+        _summarize_x19_preservation([], imports)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Accepted an empty X19 preservation proof set")
+
+
 def run(main, output):
     synthetic_register_preservation()
+    synthetic_partial_summary()
     raw = main.read_bytes()
     report = inspect(raw)
     assert report["original_main_sha256"] == MAIN_SHA256
@@ -61,13 +162,31 @@ def run(main, output):
     assert report["instructions"]["0x116b3c0"]["operands"] == "x1, x19"
     assert report["instructions"]["0x116b3d0"]["word_le"] == "40001fd6"
     assert len(report["direct_call_x19_preservation"]) == 3
-    assert all(row["proof"]["preserved"] is True
-               for row in report["direct_call_x19_preservation"]), (
-        report["direct_call_x19_preservation"]
-    )
+    first = report["direct_call_x19_preservation"][0]["proof"]
+    assert first["preserved"] is False
+    assert first["reason"] == "NESTED_CALL_STACK_EFFECT_UNPROVEN"
+    stack = first["stack_restore_analysis"]
+    assert stack["local_restore_on_all_returns"] is True
+    assert stack["nested_call_stack_effects_proven"] is False
+    nested = report["x19_preservation_summary"]["blockers"][0]["nested_calls"]
+    assert [x["target"] for x in nested] == [
+        "0x12f3690", "0x290", "0x12f36a0"
+    ]
+    assert [x["dynamic_symbol_name"] for x in nested] == [
+        "__cxa_guard_acquire", None, "__cxa_guard_release"
+    ]
+    assert nested[1]["reason"] == "UNKNOWN_MEMORY_ALIAS_STORE"
+    assert nested[1]["unknown_memory_write_count"] == 3
+    assert report["x19_preservation_summary"]["status"] == "PARTIAL_UNRESOLVED"
+    assert report["x19_preservation_summary"]["proven"] == 2
+    assert report["x19_preservation_summary"]["unresolved"] == 1
+    assert report["x19_preservation_summary"]["complete"] is False
+    assert report["direct_call_x19_preservation"][1]["proof"]["preserved"] is True
+    assert report["direct_call_x19_preservation"][2]["proof"]["preserved"] is True
     assert report["second_callee_x20_preservation"]["preserved"] is True
-    assert report["argument_sources"]["indirect_branch_x1"]["source_proven"] is True
-    assert report["argument_sources"]["indirect_branch_x1"]["source"] == "helper-entry X0"
+    assert report["argument_sources"]["indirect_branch_x1"]["source_proven"] is False
+    assert report["argument_sources"]["indirect_branch_x1"]["source"] == "unresolved X19"
+    assert report["argument_sources"]["indirect_branch_x1"]["preservation_summary"] == "PARTIAL_UNRESOLVED"
     assert report["argument_sources"]["third_direct_call_x0"]["preserved_across_second_direct_call"] is True
     assert report["scope"]["callee_windows_are_function_extents"] is False
     assert report["scope"]["platform_or_cross_os_calling_convention_assumed"] is False
@@ -88,8 +207,9 @@ def run(main, output):
         json.dumps(report, indent=2) + "\n"
     )
     print(
-        "PINNED_FILELOAD_DISPATCH_X19_PASS",
-        "x19_callees", len(report["direct_call_x19_preservation"]),
+        "PINNED_FILELOAD_DISPATCH_X19_PARTIAL_PROOF_PASS",
+        "x19_proven", report["x19_preservation_summary"]["proven"],
+        "x19_unresolved", report["x19_preservation_summary"]["unresolved"],
         "x1_entry_x0_proven", report["argument_sources"]["indirect_branch_x1"]["source_proven"],
         "x20_second_callee_preserved", report["argument_sources"]["third_direct_call_x0"]["preserved_across_second_direct_call"],
         "NO_BR_TARGET_NO_ABI_NO_OWNER_NO_LIFECYCLE_NO_UZUY",

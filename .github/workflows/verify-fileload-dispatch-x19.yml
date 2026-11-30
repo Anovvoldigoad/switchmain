@@ -6,7 +6,13 @@ on:
       - port/full-api-v170
     paths:
       - tools/portlib/native_fileload_dispatch_x19.py
+      - tools/portlib/native_fileload_call_targets.py
+      - tools/portlib/native_fileload_imports.py
+      - tools/portlib/native_fileopen_import.py
+      - tools/portlib/native_cpk_graph.py
+      - tools/portlib/native_cpk_indirect.py
       - tests/test_native_fileload_dispatch_x19.py
+      - tests/test_native_fileload_imports.py
       - .github/workflows/verify-fileload-dispatch-x19.yml
       - handoff/evidence_fileload_dispatch_x19_20261130.md
       - handoff/checkpoint.json

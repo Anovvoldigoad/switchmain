@@ -10,6 +10,7 @@ from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 
 from .native_cpk_graph import MAIN_SHA256
 from .native_fileload_call_targets import prove_register_preservation
+from .native_fileload_imports import inspect as inspect_fileload_imports
 from .nso_profile import segments
 
 HELPER_ENTRY = 0x116B390
@@ -81,6 +82,101 @@ def _verify_words(text):
     return result
 
 
+def _summarize_x19_preservation(rows, import_report):
+    if not isinstance(rows, (list, tuple)) or not rows:
+        raise ValueError("X19 preservation rows must be a non-empty sequence")
+    imports = import_report.get("imports") if isinstance(import_report, dict) else None
+    if not isinstance(imports, dict):
+        raise ValueError("PLT import report is missing its imports map")
+
+    def dynamic_symbol_name(site, target):
+        for item in imports.values():
+            if not isinstance(item, dict) or item.get("callsite") != site:
+                continue
+            if (item.get("plt") != target
+                    or item.get("resolution") != "DYNAMIC_SYMBOL_NAME_RESOLVED"):
+                return None
+            symbol = item.get("symbol")
+            name = symbol.get("name") if isinstance(symbol, dict) else None
+            return name if isinstance(name, str) and name else None
+        return None
+
+    per_call = []
+    blockers = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("proof"), dict):
+            raise ValueError("Malformed X19 preservation row")
+        proof = row["proof"]
+        stack = proof.get("stack_restore_analysis")
+        stack = stack if isinstance(stack, dict) else {}
+        nested = stack.get("nested_call_proofs", [])
+        nested_rows = []
+        for child in nested:
+            if not isinstance(child, dict):
+                raise ValueError("Malformed nested-call proof")
+            site = child.get("site")
+            target = child.get("target")
+            symbol_name = dynamic_symbol_name(site, target)
+            nested_rows.append({
+                "site": site,
+                "target": target,
+                "preserved": child.get("preserved") is True,
+                "reason": child.get("reason"),
+                "dynamic_symbol_name": symbol_name,
+                "symbol_name_source": (
+                    "original DT_JMPREL relocation"
+                    if symbol_name else None
+                ),
+                "runtime_binding_verified": False,
+                "unknown_memory_write_count": child.get(
+                    "unknown_memory_write_count", 0
+                ),
+                "unknown_memory_writes_while_saved": child.get(
+                    "unknown_memory_writes_while_saved", []
+                ),
+                "unresolved_control_flow_edges": child.get(
+                    "child_unresolved_control_flow_edges", []
+                ),
+            })
+
+        preserved = proof.get("preserved") is True
+        item = {
+            "call_site": row.get("call_site"),
+            "target": row.get("target"),
+            "preserved": preserved,
+            "reason": proof.get("reason"),
+            "local_restore_on_all_returns": stack.get(
+                "local_restore_on_all_returns"
+            ),
+            "nested_call_stack_effects_proven": stack.get(
+                "nested_call_stack_effects_proven"
+            ),
+            "nested_calls": nested_rows,
+        }
+        per_call.append(item)
+        if not preserved:
+            blockers.append(item)
+
+    proven = sum(1 for item in per_call if item["preserved"])
+    unresolved = len(per_call) - proven
+    complete = unresolved == 0
+    return {
+        "status": "COMPLETE" if complete else "PARTIAL_UNRESOLVED",
+        "required": len(per_call),
+        "proven": proven,
+        "unresolved": unresolved,
+        "complete": complete,
+        "proven_call_sites": [
+            item["call_site"] for item in per_call if item["preserved"]
+        ],
+        "unresolved_call_sites": [
+            item["call_site"] for item in per_call if not item["preserved"]
+        ],
+        "per_call": per_call,
+        "blockers": blockers,
+    }
+
+
 def inspect(nso):
     if not isinstance(nso, (bytes, bytearray, memoryview)):
         raise ValueError("Original main must be bytes-like")
@@ -108,14 +204,19 @@ def inspect(nso):
     x20_second_callee = prove_register_preservation(
         text, X20_SECOND_CALL, "x20", cache
     )
-    x19_all_preserved = all(
-        row["proof"].get("preserved") is True
-        for row in x19_preservation
+    import_report = inspect_fileload_imports(raw)
+    x19_summary = _summarize_x19_preservation(
+        x19_preservation, import_report
     )
+    x19_all_preserved = x19_summary["complete"]
     x20_preserved = x20_second_callee.get("preserved") is True
 
     return {
-        "status": "PINNED_FILELOAD_DISPATCH_X19_STATIC_ONLY",
+        "status": (
+            "PINNED_FILELOAD_DISPATCH_X19_STATIC_ONLY"
+            if x19_all_preserved else
+            "PINNED_FILELOAD_DISPATCH_X19_PARTIAL_STATIC_ONLY"
+        ),
         "original_main_sha256": digest,
         "original_main_bytes": len(raw),
         "text_sha256": hashlib.sha256(text).hexdigest(),
@@ -124,6 +225,7 @@ def inspect(nso):
         ).hexdigest(),
         "instructions": instructions,
         "direct_call_x19_preservation": x19_preservation,
+        "x19_preservation_summary": x19_summary,
         "second_callee_x20_preservation": x20_second_callee,
         "argument_sources": {
             "helper_entry_x0_to_x19": {
@@ -148,6 +250,8 @@ def inspect(nso):
                 "instruction": "MOV X1,X19",
                 "source": "helper-entry X0" if x19_all_preserved else "unresolved X19",
                 "source_proven": x19_all_preserved,
+                "preservation_summary": x19_summary["status"],
+                "unresolved_call_sites": x19_summary["unresolved_call_sites"],
                 "callee_preservation_targets": [
                     hex(target) for _site, target in DIRECT_CALLS
                 ],
@@ -169,12 +273,15 @@ def inspect(nso):
             "indirect_calls_fail_closed": True,
             "out_of_window_edges_fail_closed": True,
             "platform_or_cross_os_calling_convention_assumed": False,
+            "nested_plt_symbols_are_relocation_metadata_only": True,
+            "runtime_import_binding_verified": False,
             "runtime_register_values_resolved": False,
             "loaded_x2_target_value_resolved": False,
             "callback_or_vtable_identity_inferred": False,
         },
         "limits": {
             "br_x2_target_resolved": False,
+            "x1_from_helper_entry_x0_proven": x19_all_preserved,
             "function_identity_or_extent_verified": False,
             "object_type_verified": False,
             "callback_identity_or_invocation_verified": False,
